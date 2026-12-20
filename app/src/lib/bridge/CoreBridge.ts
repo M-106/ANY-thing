@@ -3,7 +3,7 @@
 // Implementations: WasmBridge (web, this phase) and TauriBridge (optional apps, track A1).
 
 import type {
-  Applied, Command, Manifest, Note, NoteRow, NoteType, Outcome, Overview, ProjectMeta, Queue,
+  AnswerCheck, Applied, Command, Manifest, Note, NoteRow, NoteType, Outcome, Overview, ProjectMeta, Queue,
   Rating, RenderedCard, Settings,
 } from './types';
 
@@ -32,6 +32,7 @@ export interface CoreBridge {
   overview(h: Handle, now: number): Promise<Overview>;
   previewAnswers(h: Handle, card: string, now: number): Promise<Outcome[]>;
   render(h: Handle, card: string): Promise<RenderedCard>;
+  checkAnswer(h: Handle, card: string, typed: string): Promise<AnswerCheck>;
   previewNote(h: Handle, noteType: string, fields: Record<string, string>): Promise<RenderedCard[]>;
   notes(h: Handle, filter: string, limit: number): Promise<NoteRow[]>;
   save(h: Handle, now: number): Promise<Uint8Array>;

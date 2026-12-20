@@ -14,7 +14,6 @@ use serde_json::{Map, Value};
 /// Unknown fields preserved on save.
 pub type Extra = Map<String, Value>;
 
-
 // ---------------------------------------------------------------- manifest.json
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

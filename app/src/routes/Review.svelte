@@ -1,6 +1,8 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
-<!-- Review session (F-REV-01, docs/06 §4.3): one card, reveal, four answers. -->
+<!-- Review session (F-REV-01, docs/06 §4.3): one card, reveal, four answers.
+     Optional "type the answer" (F-REV-05): an input on the front, checked by the core on reveal. -->
 <script lang="ts">
+  import Keyboard from '@lucide/svelte/icons/keyboard';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import X from '@lucide/svelte/icons/x';
@@ -10,8 +12,9 @@
   import ProgressBar from '../lib/design/ProgressBar.svelte';
   import CardView from '../lib/components/CardView.svelte';
   import { core } from '../lib/bridge';
-  import type { Outcome, Queue, Rating, RenderedCard, TtsDirective } from '../lib/bridge/types';
+  import type { AnswerCheck, Outcome, Queue, Rating, RenderedCard, TtsDirective } from '../lib/bridge/types';
   import { answer, current, saveNow, undo } from '../lib/stores/project.svelte';
+  import { prefs, savePrefs } from '../lib/stores/prefs.svelte';
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { formatInterval, plural } from '../lib/util/format';
@@ -25,6 +28,20 @@
   let outcomes = $state<Outcome[]>([]);
   let revealed = $state(false);
   let busy = $state(false);
+
+  // Type the answer (F-REV-05). The choice is per device and project: typing on a
+  // laptop but not on a phone is common.
+  let typed = $state('');
+  let check = $state<AnswerCheck | null>(null);
+  let inputEl = $state<HTMLInputElement | null>(null);
+  const typingOn = $derived(!!prefs.typeAnswers[id]);
+  const typeMode = $derived(!!card?.typeAnswer && (card.typeAnswer.explicit || typingOn));
+  const VERDICT: Record<AnswerCheck['verdict'], string> = {
+    correct: 'Correct',
+    almost: 'Almost — check the spelling',
+    wrong: 'Not quite',
+    empty: 'No answer typed',
+  };
   let shownAt = 0;
   let started = false;
 
@@ -56,6 +73,8 @@
     }
     revealed = false;
     outcomes = [];
+    typed = '';
+    check = null;
     if (!queue.next) {
       card = null;
       return;
@@ -83,9 +102,38 @@
     return () => clearInterval(t);
   });
 
-  function reveal() {
-    if (!card || revealed) return;
+  // Focus the answer input whenever a new card asks for typing.
+  $effect(() => {
+    if (typeMode && !revealed && inputEl) inputEl.focus({ preventScroll: true });
+  });
+
+  async function reveal() {
+    if (!card || revealed || !p) return;
+    if (typeMode) {
+      const cardId = card.cardId;
+      try {
+        const result = await core.checkAnswer(p.handle, cardId, typed);
+        if (card?.cardId === cardId) check = result;
+      } catch (e) {
+        toast(errorMessage(e), { kind: 'error' });
+      }
+    }
     revealed = true;
+  }
+
+  function toggleTyping() {
+    prefs.typeAnswers = { ...prefs.typeAnswers, [id]: !typingOn };
+    savePrefs();
+    toast(prefs.typeAnswers[id] ? 'Type answers: on' : 'Type answers: off');
+  }
+
+  function oninputkey(e: KeyboardEvent) {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      void reveal();
+    } else if (e.key === 'Escape') {
+      inputEl?.blur();
+    }
   }
 
   async function rate(r: Rating) {
@@ -110,7 +158,7 @@
       if (await undo()) {
         reviewed = Math.max(0, reviewed - 1);
         await loadNext();
-        reveal();
+        revealed = true;
       }
     } finally {
       busy = false;
@@ -138,11 +186,14 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') { void close(); return; }
     if (e.key.toLowerCase() === 'u') { void undoLast(); return; }
+    if (e.key.toLowerCase() === 't') { e.preventDefault(); toggleTyping(); return; }
     if (!card) return;
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
-      if (!revealed) reveal();
-      else if (e.key === ' ') void rate(3);
+      if (!revealed) {
+        if (typeMode && inputEl) inputEl.focus();
+        else void reveal();
+      } else void rate(check?.suggested ?? 3);
       return;
     }
     if (e.key.toLowerCase() === 'r') speak(revealed ? [...card.ttsFront, ...card.ttsBack] : card.ttsFront);
@@ -162,10 +213,18 @@
       <IconButton label="Close (Esc)" onclick={close}><X /></IconButton>
       <div class="progress"><ProgressBar value={progress} label="Session progress" /></div>
       <span class="count muted" aria-label="Cards left">{remaining}</span>
+      <IconButton label="Type answers (T)" aria-pressed={typingOn} class={typingOn ? 'on' : ''} onclick={toggleTyping}><Keyboard size={20} /></IconButton>
       <IconButton label="Undo (U)" onclick={undoLast} disabled={!p.canUndo || busy}><Undo2 size={20} /></IconButton>
     </header>
 
-    {#if card}
+    {#if p.readOnly}
+      <div class="end">
+        <div class="emoji" aria-hidden="true">🔒</div>
+        <h1>Read-only here</h1>
+        <p class="muted">This project is open in another tab or window (or was made with a newer ANY-thing). Study there, or close it there and reload this page.</p>
+        <div class="end-actions"><Button size="l" href="#/p/{id}">Back to project</Button></div>
+      </div>
+    {:else if card}
       <div class="stage">
         <!-- Tapping the card is a shortcut; keyboard users reveal with Space/Enter or the button below. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -177,8 +236,41 @@
             </span>
           {/if}
           <CardView html={card.front} />
+          {#if typeMode && card.typeAnswer && !revealed}
+            <div class="type">
+              <input
+                bind:this={inputEl}
+                bind:value={typed}
+                class="type-input"
+                lang={card.typeAnswer.lang ?? undefined}
+                aria-label="Your answer: {card.typeAnswer.field}"
+                placeholder="Type the {card.typeAnswer.field.toLowerCase()}…"
+                autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
+                onkeydown={oninputkey}
+                onclick={(e) => e.stopPropagation()}
+              />
+              {#if card.typeAnswer.acceptsPinyin}
+                <small class="muted">Characters or pinyin — with tone marks, numbers (ni3 hao3) or none.</small>
+              {/if}
+            </div>
+          {/if}
           {#if revealed}
             <div class="answer" aria-live="polite">
+              {#if check}
+                <div class="result {check.verdict}">
+                  <span class="verdict">{VERDICT[check.verdict]}{check.viaAlternative ? ' (pinyin)' : ''}</span>
+                  {#if check.verdict !== 'empty'}
+                    <p class="diff" aria-label="Your answer">
+                      {#each check.diff as s, i (i)}{#if s.kind !== 'missing'}<span class={s.kind}>{s.text}</span>{/if}{/each}
+                    </p>
+                    {#if check.verdict !== 'correct'}
+                      <p class="diff" aria-label="Correct answer">
+                        {#each check.diff as s, i (i)}{#if s.kind !== 'extra'}<span class={s.kind}>{s.text}</span>{/if}{/each}
+                      </p>
+                    {/if}
+                  {/if}
+                </div>
+              {/if}
               <CardView html={backOnly} lang={backLang} />
             </div>
           {/if}
@@ -187,11 +279,13 @@
 
       <footer class="controls">
         {#if !revealed}
-          <Button variant="primary" size="l" block onclick={reveal}>Show answer <span class="k"><Kbd>Space</Kbd></span></Button>
+          <Button variant="primary" size="l" block onclick={reveal}>
+            {typeMode ? 'Check' : 'Show answer'} <span class="k"><Kbd>{typeMode ? 'Enter' : 'Space'}</Kbd></span>
+          </Button>
         {:else}
           <div class="ratings">
             {#each RATINGS as { r, label, cls }, i (r)}
-              <button type="button" class="rate {cls}" onclick={() => rate(r)} disabled={busy}
+              <button type="button" class="rate {cls}" class:suggested={check?.suggested === r} onclick={() => rate(r)} disabled={busy}
                 aria-label="{label}, next in {outcomes[i] ? formatInterval(outcomes[i].intervalMs) : ''}">
                 <span class="lbl">{label}</span>
                 <span class="ivl">{outcomes[i] ? formatInterval(outcomes[i].intervalMs) : ''}</span>
@@ -245,6 +339,27 @@
   @media (max-width: 560px) { .card { padding: var(--space-6) var(--space-4); border-radius: var(--radius-l); } }
   .speak { position: absolute; top: var(--space-3); right: var(--space-3); color: var(--text-muted); }
   .answer { animation: expand var(--dur) var(--ease-out); }
+  .top :global(.icon-btn.on) { color: var(--accent-500); background: color-mix(in srgb, var(--accent-500) 14%, transparent); }
+  .type { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); margin-top: var(--space-6); }
+  .type-input {
+    width: min(100%, 420px); font: inherit; font-size: 1.25rem; text-align: center;
+    padding: var(--space-3) var(--space-4); border-radius: var(--radius-m);
+    border: 1px solid var(--border); background: var(--surface-2, var(--surface)); color: var(--text);
+    outline: none; transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
+  }
+  .type-input:focus { border-color: var(--accent-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-500) 25%, transparent); }
+  .type small { font-size: .8125rem; text-align: center; }
+  .result { --c: var(--again); text-align: center; margin: var(--space-4) auto var(--space-2); padding: var(--space-3) var(--space-4); max-width: 520px;
+    border-radius: var(--radius-m); background: color-mix(in srgb, var(--c) 10%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+  .result.correct { --c: var(--good); }
+  .result.almost { --c: var(--hard); }
+  .result.empty { --c: var(--text-muted); }
+  .verdict { font-weight: 650; color: var(--c); }
+  .diff { margin: var(--space-1) 0 0; font-size: 1.25rem; letter-spacing: .02em; overflow-wrap: anywhere; }
+  .diff .ok { color: var(--good); }
+  .diff .extra { color: var(--again); text-decoration: line-through; text-decoration-thickness: 2px; }
+  .diff .missing { color: var(--hard); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .rate.suggested { box-shadow: 0 0 0 2px var(--c); background: color-mix(in srgb, var(--c) 22%, var(--surface)); }
   .controls { padding: var(--space-3) 0 var(--space-5); }
   .ratings { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
   .rate {

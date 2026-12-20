@@ -9,13 +9,50 @@ use std::sync::OnceLock;
 use ammonia::Builder;
 
 const TAGS: &[&str] = &[
-    "b", "i", "u", "s", "strong", "em", "mark", "sub", "sup", "br", "p", "div", "span", "ul", "ol",
-    "li", "hr", "ruby", "rt", "rp", "img", "a", "code", "pre", "table", "thead", "tbody", "tr",
-    "th", "td", "h1", "h2", "h3", "blockquote",
+    "b",
+    "i",
+    "u",
+    "s",
+    "strong",
+    "em",
+    "mark",
+    "sub",
+    "sup",
+    "br",
+    "p",
+    "div",
+    "span",
+    "ul",
+    "ol",
+    "li",
+    "hr",
+    "ruby",
+    "rt",
+    "rp",
+    "img",
+    "a",
+    "code",
+    "pre",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
+    "h1",
+    "h2",
+    "h3",
+    "blockquote",
 ];
 const GENERIC_ATTRS: &[&str] = &["class", "lang", "dir", "style"];
-const STYLE_PROPS: &[&str] =
-    &["color", "background-color", "font-weight", "font-style", "text-align", "text-decoration"];
+const STYLE_PROPS: &[&str] = &[
+    "color",
+    "background-color",
+    "font-weight",
+    "font-style",
+    "text-align",
+    "text-decoration",
+];
 
 fn builder() -> &'static Builder<'static> {
     static B: OnceLock<Builder<'static>> = OnceLock::new();
@@ -115,31 +152,46 @@ mod tests {
 
     #[test]
     fn removes_scripts_and_handlers() {
-        let out = sanitize_html(r#"<b onclick="x()">hi</b><script>alert(1)</script><iframe src="https://e"></iframe>"#);
+        let out = sanitize_html(
+            r#"<b onclick="x()">hi</b><script>alert(1)</script><iframe src="https://e"></iframe>"#,
+        );
         assert_eq!(out, "<b>hi</b>");
     }
 
     #[test]
     fn keeps_ruby_and_allowed_styles() {
-        let out = sanitize_html(r#"<ruby>狗<rt>gǒu</rt></ruby><span style="color: red; position: fixed">x</span>"#);
+        let out = sanitize_html(
+            r#"<ruby>狗<rt>gǒu</rt></ruby><span style="color: red; position: fixed">x</span>"#,
+        );
         assert!(out.contains("<ruby>狗<rt>gǒu</rt></ruby>"), "{out}");
-        assert!(out.contains("color:red") || out.contains("color: red"), "{out}");
+        assert!(
+            out.contains("color:red") || out.contains("color: red"),
+            "{out}"
+        );
         assert!(!out.contains("position"), "{out}");
     }
 
     #[test]
     fn restricts_urls() {
-        let out = sanitize_html(r#"<img src="https://tracker/x.png"><img src="media:abc.webp"><a href="javascript:alert(1)">a</a><a href="https://ok.example">b</a>"#);
+        let out = sanitize_html(
+            r#"<img src="https://tracker/x.png"><img src="media:abc.webp"><a href="javascript:alert(1)">a</a><a href="https://ok.example">b</a>"#,
+        );
         assert!(!out.contains("tracker"), "{out}");
         assert!(out.contains(r#"src="media:abc.webp""#), "{out}");
         assert!(!out.contains("javascript"), "{out}");
         assert!(out.contains(r#"href="https://ok.example""#), "{out}");
-        assert!(out.contains("noopener noreferrer") && out.contains(r#"target="_blank""#), "{out}");
+        assert!(
+            out.contains("noopener noreferrer") && out.contains(r#"target="_blank""#),
+            "{out}"
+        );
     }
 
     #[test]
     fn strips_to_text() {
-        assert_eq!(strip_html("<b>Hund</b>&nbsp;&amp;<br>Katze"), "Hund & Katze");
+        assert_eq!(
+            strip_html("<b>Hund</b>&nbsp;&amp;<br>Katze"),
+            "Hund & Katze"
+        );
         assert_eq!(escape_text("<a&b>"), "&lt;a&amp;b&gt;");
     }
 }

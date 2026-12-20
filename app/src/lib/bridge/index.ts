@@ -6,6 +6,11 @@ import type { CoreBridge } from './CoreBridge';
 
 function createWasmBridge(): CoreBridge {
   const worker = new Worker(new URL('./core.worker.ts', import.meta.url), { type: 'module', name: 'anything-core' });
+  worker.addEventListener('error', (e) => {
+    // Loading the worker or the WebAssembly module failed (very old browser, blocked file).
+    console.error('Core worker failed', e);
+    window.dispatchEvent(new ErrorEvent('error', { message: 'The learning engine could not start. Please update your browser or reload the page.' }));
+  });
   return Comlink.wrap<CoreBridge>(worker) as unknown as CoreBridge;
 }
 

@@ -16,7 +16,11 @@ pub struct Hlc {
 impl Hlc {
     #[must_use]
     pub fn new(device: impl Into<String>) -> Self {
-        Self { device: device.into(), last_ms: 0, counter: 0 }
+        Self {
+            device: device.into(),
+            last_ms: 0,
+            counter: 0,
+        }
     }
 
     #[must_use]
@@ -71,7 +75,10 @@ mod tests {
 
     #[test]
     fn format_matches_spec() {
-        assert_eq!(format_stamp(1_766_224_000_000, 3, "dev_7KQ2M9"), "0001766224000000-0003-dev_7KQ2M9");
+        assert_eq!(
+            format_stamp(1_766_224_000_000, 3, "dev_7KQ2M9"),
+            "0001766224000000-0003-dev_7KQ2M9"
+        );
     }
 
     #[test]

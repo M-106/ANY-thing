@@ -4,13 +4,15 @@
 <script lang="ts">
   import House from '@lucide/svelte/icons/house';
   import Plus from '@lucide/svelte/icons/plus';
+  import Download from '@lucide/svelte/icons/download';
   import SettingsIcon from '@lucide/svelte/icons/settings';
   import Aurora from './lib/design/Aurora.svelte';
   import Logo from './lib/design/Logo.svelte';
   import Toasts from './lib/design/Toasts.svelte';
   import { library, loadLibrary, sortedEntries } from './lib/stores/library.svelte';
   import { applyPrefs } from './lib/stores/prefs.svelte';
-  import { current, openProject } from './lib/stores/project.svelte';
+  import { install, pwa } from './lib/stores/pwa.svelte';
+  import { current, OpenError, openProject } from './lib/stores/project.svelte';
   import { router } from './lib/stores/router.svelte';
   import { errorMessage } from './lib/stores/toast.svelte';
   import AddNote from './routes/AddNote.svelte';
@@ -28,15 +30,20 @@
   const route = $derived(router.route);
   const projectId = $derived('id' in route ? route.id : null);
   let openError = $state<string | null>(null);
+  let damaged = $state(false);
 
   // Open the project the route points at.
   $effect(() => {
     const id = projectId;
     if (!id) return;
     openError = null;
+    damaged = false;
     void ready
       .then(() => openProject(id))
-      .catch((e) => (openError = errorMessage(e)));
+      .catch((e) => {
+        openError = errorMessage(e);
+        damaged = e instanceof OpenError;
+      });
   });
 
   const fullscreen = $derived(route.name === 'review');
@@ -76,6 +83,9 @@
       {/if}
       <a class="nav" class:active={route.name === 'new'} href="#/new"><Plus size={20} /> <span>New project</span></a>
       <div class="grow"></div>
+      {#if pwa.canPrompt && !pwa.installed}
+        <button type="button" class="nav install" onclick={() => void install()}><Download size={20} /> <span>Install app</span></button>
+      {/if}
       <a class="nav" class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={20} /> <span>Settings</span></a>
     </nav>
   {/if}
@@ -83,7 +93,7 @@
   <main class:fullscreen>
     {#await ready then}
       {#if projectId && openError}
-        <NotFound message={openError} />
+        <NotFound message={openError} backupsFor={damaged ? projectId : undefined} />
       {:else if route.name === 'library'}
         <Library />
       {:else if route.name === 'new'}
@@ -144,6 +154,7 @@
   .pn { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .due { font-size: .75rem; font-weight: 650; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: var(--tint); color: #fff; }
   .grow { flex: 1; }
+  .install { border: 0; background: color-mix(in srgb, var(--accent-500) 10%, transparent); color: var(--accent-600); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
   .tabbar { display: none; }
   .boot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 200; }
 

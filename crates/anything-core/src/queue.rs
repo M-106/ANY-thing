@@ -2,11 +2,11 @@
 
 //! Today's study queue (docs/07-scheduling.md §5, F-REV-03).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use serde::Serialize;
 
-use crate::ids::hash64;
+use crate::ids::{FastSet, hash64};
 use crate::model::{CardState, Project, ReviewKind};
 use crate::time::{DAY, MINUTE, study_day_start};
 
@@ -38,43 +38,88 @@ fn count(n: usize) -> u32 {
 /// Build the queue for the study day containing `now`.
 #[must_use]
 pub fn build(project: &Project, now: i64, utc_offset_min: i32) -> Queue {
+    build_with(project, now, utc_offset_min, &first_reviews(project))
+}
+
+/// When each card was first answered (cram and manual reviews excluded).
+/// [`crate::session::ProjectSession`] caches this and updates it on every answer.
+#[must_use]
+pub fn first_reviews(project: &Project) -> HashMap<String, i64> {
+    let mut first: HashMap<String, i64> = HashMap::with_capacity(project.cards.len());
+    for r in &project.reviews {
+        if !matches!(r.kind, ReviewKind::Cram | ReviewKind::Manual) {
+            first
+                .entry(r.card.clone())
+                .and_modify(|t| *t = (*t).min(r.t))
+                .or_insert(r.t);
+        }
+    }
+    first
+}
+
+/// [`build`] with a precomputed [`first_reviews`] map. Expects `project.reviews`
+/// sorted by time (the session keeps them sorted), so only today's reviews are read.
+#[must_use]
+pub fn build_with(
+    project: &Project,
+    now: i64,
+    utc_offset_min: i32,
+    first_review: &HashMap<String, i64>,
+) -> Queue {
     let settings = project.settings();
     let day_start = study_day_start(now, utc_offset_min, settings.day_starts_at_hour);
     let day_end = day_start + DAY;
     let day_seed = day_start.to_le_bytes();
 
-    let note_of: HashMap<&str, &str> = project.cards.iter().map(|c| (c.id.as_str(), c.note.as_str())).collect();
-
     // What happened today.
-    let mut first_review: HashMap<&str, i64> = HashMap::new();
-    let mut notes_today: HashSet<&str> = HashSet::new();
+    let start = project.reviews.partition_point(|r| r.t < day_start);
+    let mut cards_today: FastSet<&str> = FastSet::default();
     let mut reviews_done = 0usize;
     let mut answered_today = 0usize;
-    for r in &project.reviews {
+    for r in project.reviews[start..]
+        .iter()
+        .take_while(|r| r.t < day_end)
+    {
         if matches!(r.kind, ReviewKind::Cram | ReviewKind::Manual) {
             continue;
         }
-        first_review.entry(r.card.as_str()).and_modify(|t| *t = (*t).min(r.t)).or_insert(r.t);
-        if r.t >= day_start && r.t < day_end {
-            answered_today += 1;
-            if r.kind == ReviewKind::Review {
-                reviews_done += 1;
-            }
-            if let Some(note) = note_of.get(r.card.as_str()) {
-                notes_today.insert(note);
-            }
+        answered_today += 1;
+        if r.kind == ReviewKind::Review {
+            reviews_done += 1;
         }
+        cards_today.insert(r.card.as_str());
     }
-    let new_done = first_review.values().filter(|&&t| t >= day_start && t < day_end).count();
+    let new_done = cards_today
+        .iter()
+        .filter(|c| {
+            first_review
+                .get(**c)
+                .is_some_and(|&t| t >= day_start && t < day_end)
+        })
+        .count();
+    let notes_today: FastSet<&str> = if cards_today.is_empty() {
+        FastSet::default()
+    } else {
+        project
+            .cards
+            .iter()
+            .filter(|c| {
+                c.last_review.is_some_and(|t| t >= day_start) && cards_today.contains(c.id.as_str())
+            })
+            .map(|c| c.note.as_str())
+            .collect()
+    };
 
     let mut learning = Vec::new();
     let mut reviews = Vec::new();
     let mut news = Vec::new();
+    // Integer checks first; the id sets are only consulted when something was answered today.
+    let any_today = !notes_today.is_empty();
+    let sibling_today = |c: &crate::model::Card| any_today && notes_today.contains(c.note.as_str());
     for c in &project.cards {
         if c.suspended || c.buried_until.is_some_and(|b| b > now) {
             continue;
         }
-        let answered_sibling = notes_today.contains(c.note.as_str()) && !first_review.contains_key(c.id.as_str());
         match c.state {
             CardState::Learning | CardState::Relearning => {
                 if c.due < day_end {
@@ -82,13 +127,15 @@ pub fn build(project: &Project, now: i64, utc_offset_min: i32) -> Queue {
                 }
             }
             CardState::Review => {
-                let sibling_today = notes_today.contains(c.note.as_str());
-                if c.due < day_end && !(settings.bury_review_siblings && sibling_today) {
+                if c.due < day_end && !(settings.bury_review_siblings && sibling_today(c)) {
                     reviews.push(c);
                 }
             }
             CardState::New => {
-                if !(settings.bury_new_siblings && answered_sibling) {
+                let answered_sibling = settings.bury_new_siblings
+                    && sibling_today(c)
+                    && !first_review.contains_key(c.id.as_str());
+                if !answered_sibling {
                     news.push(c);
                 }
             }
@@ -97,28 +144,39 @@ pub fn build(project: &Project, now: i64, utc_offset_min: i32) -> Queue {
 
     learning.sort_by(|a, b| a.due.cmp(&b.due).then_with(|| a.id.cmp(&b.id)));
 
+    // Most overdue first; ties broken by a per-day hash. Keys are computed once per
+    // card, and only the cards within today's limit are selected (no full sort):
+    // the queue needs the counts and the next card, and runs after every answer.
     #[allow(clippy::cast_precision_loss)]
-    let overdueness = |c: &crate::model::Card| {
-        let last = c.last_review.unwrap_or(c.due - DAY);
-        let interval = (c.due - last).max(1) as f64;
-        (now - last) as f64 / interval
+    let mut reviews: Vec<(f64, u64, &crate::model::Card)> = reviews
+        .into_iter()
+        .map(|c| {
+            let last = c.last_review.unwrap_or(c.due - DAY);
+            let interval = (c.due - last).max(1) as f64;
+            let overdueness = (now - last) as f64 / interval;
+            (-overdueness, hash64(&[&day_seed, c.id.as_bytes()]), c)
+        })
+        .collect();
+    let by_priority = |a: &(f64, u64, &crate::model::Card), b: &(f64, u64, &crate::model::Card)| {
+        a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
     };
-    reviews.sort_by(|a, b| {
-        overdueness(b)
-            .total_cmp(&overdueness(a))
-            .then_with(|| hash64(&[&day_seed, a.id.as_bytes()]).cmp(&hash64(&[&day_seed, b.id.as_bytes()])))
-    });
     let review_left = (settings.reviews_per_day as usize).saturating_sub(reviews_done);
-    reviews.truncate(review_left);
+    if reviews.len() > review_left {
+        if review_left > 0 {
+            reviews.select_nth_unstable_by(review_left - 1, by_priority);
+        }
+        reviews.truncate(review_left);
+    }
+    let first_review_card = reviews.iter().min_by(|a, b| by_priority(a, b)).map(|r| r.2);
 
     if settings.new_card_order == "random" {
-        news.sort_by_key(|c| hash64(&[&day_seed, c.id.as_bytes()]));
+        news.sort_by_cached_key(|c| hash64(&[&day_seed, c.id.as_bytes()]));
     } else {
-        news.sort_by(|a, b| a.id.cmp(&b.id));
+        news.sort_unstable_by(|a, b| a.id.cmp(&b.id));
     }
     // One new card per note per day when burying siblings.
     if settings.bury_new_siblings {
-        let mut seen: HashSet<&str> = reviews.iter().map(|c| c.note.as_str()).collect();
+        let mut seen: FastSet<&str> = reviews.iter().map(|r| r.2.note.as_str()).collect();
         news.retain(|c| seen.insert(c.note.as_str()));
     }
     let new_left = (settings.new_per_day as usize).saturating_sub(new_done);
@@ -139,11 +197,27 @@ pub fn build(project: &Project, now: i64, utc_offset_min: i32) -> Queue {
     };
     let next = due_learning
         .map(|c| c.id.clone())
-        .or_else(|| if pick_new { news.first() } else { reviews.first() }.map(|c| c.id.clone()))
-        .or_else(|| learning.iter().find(|c| c.due <= now + LEARN_AHEAD_MS).map(|c| c.id.clone()));
+        .or_else(|| {
+            if pick_new {
+                news.first().copied()
+            } else {
+                first_review_card
+            }
+            .map(|c| c.id.clone())
+        })
+        .or_else(|| {
+            learning
+                .iter()
+                .find(|c| c.due <= now + LEARN_AHEAD_MS)
+                .map(|c| c.id.clone())
+        });
 
     Queue {
-        counts: QueueCounts { new: count(news.len()), learning: count(learning.len()), review: count(reviews.len()) },
+        counts: QueueCounts {
+            new: count(news.len()),
+            learning: count(learning.len()),
+            review: count(reviews.len()),
+        },
         next_learning_due: learning.first().map(|c| c.due),
         next,
         reviewed_today: count(answered_today),

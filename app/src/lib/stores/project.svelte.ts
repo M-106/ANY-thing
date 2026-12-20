@@ -7,6 +7,7 @@
 import { core, type Handle } from '../bridge';
 import type { Applied, Command, Manifest, NoteType, ProjectMeta, Rating } from '../bridge/types';
 import * as journal from '../storage/journal';
+import { backupAfterSave, backupBeforeRestore, deleteBackups, readBackup } from '../storage/backups';
 import {
   download, forgetProject, pickOpenFiles, pickSaveFile, readProject, rememberHandle, requestPersistence,
   writeProject, type Location,
@@ -17,7 +18,7 @@ import { findEntry, library, removeEntry, updateEntry, upsertEntry } from './lib
 import { errorMessage, toast } from './toast.svelte';
 import type { SampleNote } from '../sample';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 const APP = `ANY-thing ${APP_VERSION} (web)`;
 
 export type SyncStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'readonly';
@@ -39,9 +40,34 @@ export const current = $state<{ p: OpenProject | null }>({ p: null });
 
 let opening: Promise<OpenProject> | null = null;
 
-function need(): OpenProject {
+function need0(): OpenProject {
   if (!current.p) throw new Error('No project is open');
   return current.p;
+}
+
+// ------------------------------------------------------------------ one tab per project
+// Two tabs saving the same project would overwrite each other's changes. The first tab
+// holds a Web Lock; others open the project read-only until it is closed there.
+
+let releaseLock: (() => void) | null = null;
+
+async function acquireLock(projectId: string): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return true;
+  return new Promise((resolve) => {
+    void navigator.locks.request(`anything:project:${projectId}`, { ifAvailable: true }, (lock) => {
+      if (!lock) {
+        resolve(false);
+        return;
+      }
+      resolve(true);
+      return new Promise<void>((release) => (releaseLock = release));
+    });
+  });
+}
+
+function unlock(): void {
+  releaseLock?.();
+  releaseLock = null;
 }
 
 // ------------------------------------------------------------------ open / close
@@ -64,12 +90,21 @@ async function doOpen(projectId: string): Promise<OpenProject> {
   await closeProject();
   const entry = findEntry(projectId);
   if (!entry) throw new Error('This project is not in your library on this device.');
-  const bytes = await readProject(projectId, entry.location);
-  const handle = await core.open(bytes, library.deviceId, APP, randomSeed(), utcOffsetMinutes());
+  const owner = await acquireLock(projectId);
+  let handle: Handle;
+  try {
+    const bytes = await readProject(projectId, entry.location);
+    handle = await core.open(bytes, library.deviceId, APP, randomSeed(), utcOffsetMinutes());
+  } catch (e) {
+    if (owner) unlock();
+    throw new OpenError(errorMessage(e), projectId);
+  }
   const manifest = await core.manifest(handle);
-  const readOnly = await core.isReadOnly(handle);
+  const newerFormat = await core.isReadOnly(handle);
+  const readOnly = newerFormat || !owner;
 
   // Replay changes that were journaled but not yet saved (crash or closed tab).
+  // Only the tab that owns the project does this: the journal is that tab's.
   let recovered = 0;
   if (!readOnly) {
     for (const e of await journal.read(projectId)) {
@@ -104,8 +139,22 @@ async function doOpen(projectId: string): Promise<OpenProject> {
   } else {
     void refreshLibraryCounts();
   }
-  if (readOnly) toast('This project was made with a newer ANY-thing and opens read-only.', { kind: 'error' });
+  if (newerFormat) toast('This project was made with a newer ANY-thing and opens read-only.', { kind: 'error' });
+  else if (!owner) {
+    toast('This project is open in another tab or window, so it opens read-only here. Close it there and reload this page to edit.', {
+      kind: 'error',
+      ms: 10000,
+    });
+  }
   return current.p;
+}
+
+/** Opening failed (missing, unreadable or damaged file). The UI offers backups. */
+export class OpenError extends Error {
+  constructor(message: string, readonly projectId: string) {
+    super(message);
+    this.name = 'OpenError';
+  }
 }
 
 export async function closeProject(): Promise<void> {
@@ -114,6 +163,15 @@ export async function closeProject(): Promise<void> {
   await saveNow();
   current.p = null;
   await core.close(p.handle);
+  unlock();
+}
+
+function need(writable = true): OpenProject {
+  const p = need0();
+  if (writable && p.readOnly) {
+    throw new Error('This project is read-only here (open in another tab, or made with a newer ANY-thing).');
+  }
+  return p;
 }
 
 // ------------------------------------------------------------------ mutations
@@ -192,6 +250,7 @@ export async function saveNow(): Promise<void> {
       const bytes = await core.save(p.handle, t);
       await writeProject(p.projectId, p.location, bytes);
       await journal.truncate(p.projectId, t);
+      void backupAfterSave(p.projectId, bytes).catch(() => undefined);
       answersSinceSave = 0;
       p.status = changes === changesAtStart ? 'saved' : 'unsaved';
       await refreshLibraryCounts();
@@ -318,9 +377,9 @@ export async function importFiles(): Promise<string | undefined> {
 
 /** Download the open project as a `.anything` file (F-STO-06). */
 export async function exportCurrent(): Promise<void> {
-  const p = need();
+  const p = need(false);
   await saveNow();
-  const bytes = await core.save(p.handle, now());
+  const bytes = await core.save(p.handle, now()).catch(async () => readProject(p.projectId, p.location));
   download(bytes, fileName(p.manifest.name));
 }
 
@@ -332,8 +391,38 @@ export async function forget(projectId: string): Promise<void> {
     const p = current.p;
     current.p = null;
     await core.close(p.handle);
+    unlock();
   }
   await forgetProject(projectId, entry.location);
   await journal.clear(projectId);
+  await deleteBackups(projectId);
   await removeEntry(projectId);
+}
+
+/**
+ * Replace a project with one of its backups (F-STO-09). The backup is validated first,
+ * and the current version is kept as a new backup, so a restore can itself be undone.
+ */
+export async function restoreBackup(projectId: string, name: string): Promise<void> {
+  const entry = findEntry(projectId);
+  if (!entry) throw new Error('This project is not in your library on this device.');
+  const bytes = await readBackup(projectId, name);
+  const check = await core.open(bytes, library.deviceId, APP, randomSeed(), utcOffsetMinutes());
+  await core.close(check);
+
+  if (current.p?.projectId === projectId) {
+    if (current.p.readOnly) throw new Error('This project is open in another tab. Close it there first.');
+    await closeProject();
+  }
+  if (!(await acquireLock(projectId))) throw new Error('This project is open in another tab. Close it there first.');
+  try {
+    const old = await readProject(projectId, entry.location).catch(() => null);
+    if (old) await backupBeforeRestore(projectId, old);
+    await writeProject(projectId, entry.location, bytes);
+    await journal.clear(projectId);
+  } finally {
+    unlock();
+  }
+  await openProject(projectId);
+  toast('Backup restored. The version it replaced is kept as a backup.', { kind: 'success' });
 }

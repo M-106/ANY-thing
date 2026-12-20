@@ -54,18 +54,27 @@
     return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, textToHtml(v ?? '')]));
   }
 
-  // Live preview, debounced.
+  // Live preview, debounced. Only the newest request may update it (responses can
+  // arrive out of order), and an empty form clears it at once.
+  let previewSeq = 0;
   $effect(() => {
     if (!p || !noteType) return;
     const fields = fieldsAsHtml();
+    const seq = ++previewSeq;
+    if (Object.values(fields).every((v) => !v.trim())) {
+      previews = [];
+      return;
+    }
     const h = p.handle;
     const nt = noteType.id;
     const t = setTimeout(async () => {
+      let result: RenderedCard[] = [];
       try {
-        previews = await core.previewNote(h, nt, fields);
+        result = await core.previewNote(h, nt, fields);
       } catch {
-        previews = [];
+        /* invalid input: show no preview */
       }
+      if (seq === previewSeq) previews = result;
     }, 150);
     return () => clearTimeout(t);
   });

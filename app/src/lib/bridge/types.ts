@@ -92,6 +92,27 @@ export interface RenderedCard {
   back: string;
   ttsFront: TtsDirective[];
   ttsBack: TtsDirective[];
+  /** The field the user can type as answer, if the card has one. */
+  typeAnswer: TypeSpec | null;
+}
+
+export interface TypeSpec {
+  field: string;
+  lang: string | null;
+  /** The template has {{type:Field}}: typing is always on for this card. */
+  explicit: boolean;
+  acceptsPinyin: boolean;
+}
+
+export type Verdict = 'correct' | 'almost' | 'wrong' | 'empty';
+export interface DiffSeg { kind: 'ok' | 'extra' | 'missing'; text: string }
+export interface AnswerCheck {
+  verdict: Verdict;
+  suggested: Rating | null;
+  expected: string;
+  comparedWith: string;
+  viaAlternative: boolean;
+  diff: DiffSeg[];
 }
 
 export interface NoteRow {

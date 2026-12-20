@@ -6,18 +6,20 @@
 //! stamped with the hybrid logical clock, can be undone, and can be replayed from
 //! the crash journal kept by the app.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
 use crate::FORMAT_VERSION;
+use crate::answer::{self, AnswerCheck};
 use crate::builtin;
 use crate::format::{self, FormatError};
 use crate::hlc::Hlc;
 use crate::ids::{Rng, ulid};
 use crate::model::{
-    Card, CardState, Counts, Extra, Manifest, ModifiedBy, Note, NoteType, Project, ProjectJson, Rating,
-    ReviewLog, Settings, Template, Tombstone,
+    Card, CardState, Counts, Extra, Manifest, ModifiedBy, Note, NoteType, Project, ProjectJson,
+    Rating, ReviewLog, Settings, Template, Tombstone,
 };
 use crate::queue::{self, Queue};
 use crate::sanitize::{sanitize_html, strip_html};
@@ -58,18 +60,35 @@ pub struct ProjectMeta {
 impl ProjectMeta {
     #[must_use]
     pub fn named(name: &str) -> Self {
-        Self { name: name.into(), ..Self::default() }
+        Self {
+            name: name.into(),
+            ..Self::default()
+        }
     }
 }
 
 /// Mutations. JSON shape: `{"type": "addNote", "noteType": "...", ...}`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum Command {
     /// Fields are keyed by field id; values are HTML (sanitized on apply).
-    AddNote { note_type: String, fields: BTreeMap<String, String>, tags: Vec<String> },
-    UpdateNote { id: String, fields: BTreeMap<String, String>, tags: Vec<String> },
-    DeleteNote { id: String },
+    AddNote {
+        note_type: String,
+        fields: BTreeMap<String, String>,
+        tags: Vec<String>,
+    },
+    UpdateNote {
+        id: String,
+        fields: BTreeMap<String, String>,
+        tags: Vec<String>,
+    },
+    DeleteNote {
+        id: String,
+    },
     UpdateMeta {
         #[serde(default)]
         name: Option<String>,
@@ -88,7 +107,10 @@ pub enum Command {
         #[serde(default)]
         reviews_per_day: Option<u32>,
     },
-    SetSuspended { card: String, suspended: bool },
+    SetSuspended {
+        card: String,
+        suspended: bool,
+    },
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -109,6 +131,22 @@ pub struct RenderedCard {
     pub back: String,
     pub tts_front: Vec<TtsDirective>,
     pub tts_back: Vec<TtsDirective>,
+    /// The field the user can type as answer (F-REV-05), if the card has one.
+    pub type_answer: Option<TypeSpec>,
+}
+
+/// Which field a "type the answer" input checks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TypeSpec {
+    /// Field name.
+    pub field: String,
+    /// BCP-47 language of the field (for the input's `lang` and IME).
+    pub lang: Option<String>,
+    /// The template has `{{type:Field}}`: typing is always on for this card.
+    pub explicit: bool,
+    /// Pinyin is accepted as an alternative answer.
+    pub accepts_pinyin: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -142,13 +180,32 @@ pub struct Overview {
 
 #[derive(Clone, Debug)]
 enum Undo {
-    Answer { card: Card, review_id: String, note: Option<Note> },
-    AddNote { note_id: String },
-    UpdateNote { note: Note, added_cards: Vec<String> },
-    DeleteNote { note: Note, cards: Vec<Card>, reviews: Vec<ReviewLog> },
-    Meta { manifest: Manifest },
-    Settings { settings: Settings },
-    Card { card: Card },
+    Answer {
+        card: Card,
+        review_id: String,
+        note: Option<Note>,
+    },
+    AddNote {
+        note_id: String,
+    },
+    UpdateNote {
+        note: Note,
+        added_cards: Vec<String>,
+    },
+    DeleteNote {
+        note: Note,
+        cards: Vec<Card>,
+        reviews: Vec<ReviewLog>,
+    },
+    Meta {
+        manifest: Manifest,
+    },
+    Settings {
+        settings: Settings,
+    },
+    Card {
+        card: Card,
+    },
 }
 
 #[derive(Debug)]
@@ -161,6 +218,9 @@ pub struct ProjectSession {
     undo: Vec<Undo>,
     dirty: bool,
     read_only: bool,
+    /// Cache of [`queue::first_reviews`]: updated on answers, dropped on other changes
+    /// to the review history (undo, delete). Keeps the queue fast with long histories.
+    first_review: RefCell<Option<HashMap<String, i64>>>,
 }
 
 fn count(n: usize) -> u32 {
@@ -178,12 +238,21 @@ impl ProjectSession {
         let mut rng = Rng::new(seed);
         let mut hlc = Hlc::new(device_id);
         let m = hlc.tick(now);
-        let front = if meta.front_lang.is_empty() { "de".to_owned() } else { meta.front_lang.clone() };
-        let back = if meta.back_lang.is_empty() { "zh-CN".to_owned() } else { meta.back_lang.clone() };
+        let front = if meta.front_lang.is_empty() {
+            "de".to_owned()
+        } else {
+            meta.front_lang.clone()
+        };
+        let back = if meta.back_lang.is_empty() {
+            "zh-CN".to_owned()
+        } else {
+            meta.back_lang.clone()
+        };
         let note_types = vec![
             builtin::language(ulid(now, &mut rng), &front, &back, &m),
             builtin::basic(ulid(now, &mut rng), &m),
             builtin::basic_reverse(ulid(now, &mut rng), &m),
+            builtin::type_answer(ulid(now, &mut rng), &m),
         ];
         let name = match meta.name.trim() {
             "" => "Untitled project".to_owned(),
@@ -196,12 +265,24 @@ impl ProjectSession {
             project_id: ulid(now, &mut rng),
             name,
             description: meta.description,
-            icon: if meta.icon.is_empty() { "📚".into() } else { meta.icon },
-            color: if meta.color.is_empty() { "#6E56F8".into() } else { meta.color },
+            icon: if meta.icon.is_empty() {
+                "📚".into()
+            } else {
+                meta.icon
+            },
+            color: if meta.color.is_empty() {
+                "#6E56F8".into()
+            } else {
+                meta.color
+            },
             language: Some(serde_json::json!({ "front": front, "back": back })),
             created_at: now,
             modified_at: now,
-            modified_by: ModifiedBy { device_id: device_id.into(), app: app.into(), extra: Extra::new() },
+            modified_by: ModifiedBy {
+                device_id: device_id.into(),
+                app: app.into(),
+                extra: Extra::new(),
+            },
             counts: Counts::default(),
             has_review_history: false,
             template: false,
@@ -209,10 +290,18 @@ impl ProjectSession {
             author: None,
             extra: Extra::new(),
         };
-        let settings = Settings { m, ..Settings::default() };
+        let settings = Settings {
+            m,
+            ..Settings::default()
+        };
         let mut project = Project {
             manifest,
-            project: ProjectJson { settings, note_types, extra: Extra::new(), unknown: Extra::new() },
+            project: ProjectJson {
+                settings,
+                note_types,
+                extra: Extra::new(),
+                unknown: Extra::new(),
+            },
             notes: Vec::new(),
             cards: Vec::new(),
             reviews: Vec::new(),
@@ -221,7 +310,17 @@ impl ProjectSession {
             blobs: BTreeMap::new(),
         };
         project.refresh_counts();
-        Self { project, hlc, rng, app: app.into(), utc_offset_min: 0, undo: Vec::new(), dirty: true, read_only: false }
+        Self {
+            project,
+            hlc,
+            rng,
+            app: app.into(),
+            utc_offset_min: 0,
+            undo: Vec::new(),
+            dirty: true,
+            read_only: false,
+            first_review: RefCell::new(None),
+        }
     }
 
     /// Open a project from `.anything` bytes.
@@ -229,7 +328,14 @@ impl ProjectSession {
     /// # Errors
     /// Returns an error for invalid or unsafe files (the app then offers a backup).
     pub fn open(bytes: &[u8], device_id: &str, app: &str, seed: u64) -> Result<Self, SessionError> {
-        let format::Loaded { mut project, read_only } = format::read(bytes)?;
+        let format::Loaded {
+            mut project,
+            read_only,
+        } = format::read(bytes)?;
+        // The queue reads today's reviews with a binary search: keep them sorted by time.
+        project
+            .reviews
+            .sort_by(|a, b| (a.t, &a.id).cmp(&(b.t, &b.id)));
         let mut hlc = Hlc::new(device_id);
         hlc.observe(&project.project.settings.m);
         for t in &project.project.note_types {
@@ -257,6 +363,7 @@ impl ProjectSession {
             undo: Vec::new(),
             dirty: false,
             read_only,
+            first_review: RefCell::new(None),
         })
     }
 
@@ -286,7 +393,10 @@ impl ProjectSession {
     }
 
     fn scheduler(&self) -> Result<Scheduler, SessionError> {
-        Ok(Scheduler::new(self.project.settings(), self.utc_offset_min)?)
+        Ok(Scheduler::new(
+            self.project.settings(),
+            self.utc_offset_min,
+        )?)
     }
 
     fn push_undo(&mut self, u: Undo) {
@@ -298,18 +408,32 @@ impl ProjectSession {
     }
 
     fn check_writable(&self) -> Result<(), SessionError> {
-        if self.read_only { Err(SessionError::ReadOnly) } else { Ok(()) }
+        if self.read_only {
+            Err(SessionError::ReadOnly)
+        } else {
+            Ok(())
+        }
     }
 
     fn note_type_of(&self, id: &str) -> Result<&NoteType, SessionError> {
-        self.project.note_type(id).ok_or_else(|| not_found("note type", id))
+        self.project
+            .note_type(id)
+            .ok_or_else(|| not_found("note type", id))
     }
 
     /// Sanitize field values and keep only fields that exist in the note type.
     fn clean_fields(nt: &NoteType, fields: &BTreeMap<String, String>) -> BTreeMap<String, String> {
         nt.fields
             .iter()
-            .map(|f| (f.id.clone(), fields.get(&f.id).map(|v| sanitize_html(v.trim())).unwrap_or_default()))
+            .map(|f| {
+                (
+                    f.id.clone(),
+                    fields
+                        .get(&f.id)
+                        .map(|v| sanitize_html(v.trim()))
+                        .unwrap_or_default(),
+                )
+            })
             .collect()
     }
 
@@ -362,10 +486,19 @@ impl ProjectSession {
     pub fn apply(&mut self, cmd: Command, now: i64) -> Result<Applied, SessionError> {
         self.check_writable()?;
         match cmd {
-            Command::AddNote { note_type, fields, tags } => self.add_note(&note_type, &fields, &tags, now),
+            Command::AddNote {
+                note_type,
+                fields,
+                tags,
+            } => self.add_note(&note_type, &fields, &tags, now),
             Command::UpdateNote { id, fields, tags } => self.update_note(&id, &fields, &tags, now),
             Command::DeleteNote { id } => self.delete_note(&id, now),
-            Command::UpdateMeta { name, description, icon, color } => {
+            Command::UpdateMeta {
+                name,
+                description,
+                icon,
+                color,
+            } => {
                 let before = self.project.manifest.clone();
                 let mf = &mut self.project.manifest;
                 if let Some(n) = name.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()) {
@@ -381,11 +514,18 @@ impl ProjectSession {
                     mf.color = c;
                 }
                 let m = self.hlc.tick(now);
-                self.project.project.extra.insert("manifestM".into(), m.into());
+                self.project
+                    .project
+                    .extra
+                    .insert("manifestM".into(), m.into());
                 self.push_undo(Undo::Meta { manifest: before });
                 Ok(Applied::default())
             }
-            Command::UpdateSettings { desired_retention, new_per_day, reviews_per_day } => {
+            Command::UpdateSettings {
+                desired_retention,
+                new_per_day,
+                reviews_per_day,
+            } => {
                 let before = self.project.project.settings.clone();
                 let s = &mut self.project.project.settings;
                 if let Some(r) = desired_retention {
@@ -403,7 +543,12 @@ impl ProjectSession {
             }
             Command::SetSuspended { card, suspended } => {
                 let m = self.hlc.tick(now);
-                let c = self.project.cards.iter_mut().find(|c| c.id == card).ok_or_else(|| not_found("card", &card))?;
+                let c = self
+                    .project
+                    .cards
+                    .iter_mut()
+                    .find(|c| c.id == card)
+                    .ok_or_else(|| not_found("card", &card))?;
                 let before = c.clone();
                 c.suspended = suspended;
                 c.m = m;
@@ -413,12 +558,20 @@ impl ProjectSession {
         }
     }
 
-    fn add_note(&mut self, note_type: &str, fields: &BTreeMap<String, String>, tags: &[String], now: i64) -> Result<Applied, SessionError> {
+    fn add_note(
+        &mut self,
+        note_type: &str,
+        fields: &BTreeMap<String, String>,
+        tags: &[String],
+        now: i64,
+    ) -> Result<Applied, SessionError> {
         let nt = self.note_type_of(note_type)?.clone();
         let fields = Self::clean_fields(&nt, fields);
         let templates = Self::templates_with_content(&nt, &fields);
         if templates.is_empty() {
-            return Err(SessionError::Invalid("This note would not create any card. Fill in the first field.".into()));
+            return Err(SessionError::Invalid(
+                "This note would not create any card. Fill in the first field.".into(),
+            ));
         }
         let note = Note {
             id: ulid(now, &mut self.rng),
@@ -436,21 +589,41 @@ impl ProjectSession {
             ids.push(card.id.clone());
             self.project.cards.push(card);
         }
-        self.push_undo(Undo::AddNote { note_id: note.id.clone() });
+        self.push_undo(Undo::AddNote {
+            note_id: note.id.clone(),
+        });
         self.project.notes.push(note);
         Ok(Applied { ids, leech: false })
     }
 
-    fn update_note(&mut self, id: &str, fields: &BTreeMap<String, String>, tags: &[String], now: i64) -> Result<Applied, SessionError> {
-        let idx = self.project.notes.iter().position(|n| n.id == id).ok_or_else(|| not_found("note", id))?;
+    fn update_note(
+        &mut self,
+        id: &str,
+        fields: &BTreeMap<String, String>,
+        tags: &[String],
+        now: i64,
+    ) -> Result<Applied, SessionError> {
+        let idx = self
+            .project
+            .notes
+            .iter()
+            .position(|n| n.id == id)
+            .ok_or_else(|| not_found("note", id))?;
         let before = self.project.notes[idx].clone();
         let nt = self.note_type_of(&before.note_type)?.clone();
         let fields = Self::clean_fields(&nt, fields);
-        let existing: Vec<String> =
-            self.project.cards.iter().filter(|c| c.note == id).map(|c| c.template.clone()).collect();
+        let existing: Vec<String> = self
+            .project
+            .cards
+            .iter()
+            .filter(|c| c.note == id)
+            .map(|c| c.template.clone())
+            .collect();
         let wanted = Self::templates_with_content(&nt, &fields);
         if wanted.is_empty() {
-            return Err(SessionError::Invalid("The first field cannot be empty.".into()));
+            return Err(SessionError::Invalid(
+                "The first field cannot be empty.".into(),
+            ));
         }
         // Cards whose template becomes empty are kept (like Anki's "empty cards"); new ones are added.
         let mut added = Vec::new();
@@ -465,23 +638,48 @@ impl ProjectSession {
         note.fields = fields;
         note.tags = Self::clean_tags(tags);
         note.m = m;
-        self.push_undo(Undo::UpdateNote { note: before, added_cards: added.clone() });
-        Ok(Applied { ids: added, leech: false })
+        self.push_undo(Undo::UpdateNote {
+            note: before,
+            added_cards: added.clone(),
+        });
+        Ok(Applied {
+            ids: added,
+            leech: false,
+        })
     }
 
     fn delete_note(&mut self, id: &str, now: i64) -> Result<Applied, SessionError> {
-        let idx = self.project.notes.iter().position(|n| n.id == id).ok_or_else(|| not_found("note", id))?;
+        let idx = self
+            .project
+            .notes
+            .iter()
+            .position(|n| n.id == id)
+            .ok_or_else(|| not_found("note", id))?;
         let note = self.project.notes.remove(idx);
-        let (cards, keep): (Vec<Card>, Vec<Card>) =
-            std::mem::take(&mut self.project.cards).into_iter().partition(|c| c.note == id);
+        let (cards, keep): (Vec<Card>, Vec<Card>) = std::mem::take(&mut self.project.cards)
+            .into_iter()
+            .partition(|c| c.note == id);
         self.project.cards = keep;
         let card_ids: HashSet<&str> = cards.iter().map(|c| c.id.as_str()).collect();
         let (reviews, keep): (Vec<ReviewLog>, Vec<ReviewLog>) =
-            std::mem::take(&mut self.project.reviews).into_iter().partition(|r| card_ids.contains(r.card.as_str()));
+            std::mem::take(&mut self.project.reviews)
+                .into_iter()
+                .partition(|r| card_ids.contains(r.card.as_str()));
         self.project.reviews = keep;
+        *self.first_review.get_mut() = None;
         let m = self.hlc.tick(now);
-        self.project.tombstones.push(Tombstone { id: id.into(), kind: "note".into(), deleted_at: now, m, extra: Extra::new() });
-        self.push_undo(Undo::DeleteNote { note, cards, reviews });
+        self.project.tombstones.push(Tombstone {
+            id: id.into(),
+            kind: "note".into(),
+            deleted_at: now,
+            m,
+            extra: Extra::new(),
+        });
+        self.push_undo(Undo::DeleteNote {
+            note,
+            cards,
+            reviews,
+        });
         Ok(Applied::default())
     }
 
@@ -490,10 +688,21 @@ impl ProjectSession {
     ///
     /// # Errors
     /// Returns an error for unknown cards or read-only projects.
-    pub fn answer(&mut self, card_id: &str, rating: Rating, elapsed_ms: u32, now: i64) -> Result<Applied, SessionError> {
+    pub fn answer(
+        &mut self,
+        card_id: &str,
+        rating: Rating,
+        elapsed_ms: u32,
+        now: i64,
+    ) -> Result<Applied, SessionError> {
         self.check_writable()?;
         let sched = self.scheduler()?;
-        let idx = self.project.cards.iter().position(|c| c.id == card_id).ok_or_else(|| not_found("card", card_id))?;
+        let idx = self
+            .project
+            .cards
+            .iter()
+            .position(|c| c.id == card_id)
+            .ok_or_else(|| not_found("card", card_id))?;
         let before = self.project.cards[idx].clone();
         let outcome = sched.answer(card_id, &Schedule::of(&before), rating, now)?;
         let m = self.hlc.tick(now);
@@ -516,8 +725,9 @@ impl ProjectSession {
         // Leech detection (docs/07-scheduling.md §6).
         let threshold = settings.leech_threshold.max(1);
         let lapses = card.lapses;
-        let is_leech =
-            outcome.lapsed && lapses >= threshold && (lapses - threshold) % (threshold / 2).max(1) == 0;
+        let is_leech = outcome.lapsed
+            && lapses >= threshold
+            && (lapses - threshold) % (threshold / 2).max(1) == 0;
         let mut note_before = None;
         if is_leech {
             if settings.leech_action == "suspend" {
@@ -533,18 +743,43 @@ impl ProjectSession {
                 }
             }
         }
-        self.push_undo(Undo::Answer { card: before, review_id: review.id.clone(), note: note_before });
-        self.project.reviews.push(review);
-        Ok(Applied { ids: Vec::new(), leech: is_leech })
+        self.push_undo(Undo::Answer {
+            card: before,
+            review_id: review.id.clone(),
+            note: note_before,
+        });
+        if let Some(first) = self.first_review.get_mut().as_mut() {
+            first
+                .entry(review.card.clone())
+                .and_modify(|t| *t = (*t).min(review.t))
+                .or_insert(review.t);
+        }
+        // Keep reviews sorted by time (normally an append).
+        let at = self
+            .project
+            .reviews
+            .partition_point(|r| (r.t, &r.id) <= (review.t, &review.id));
+        self.project.reviews.insert(at, review);
+        Ok(Applied {
+            ids: Vec::new(),
+            leech: is_leech,
+        })
     }
 
     /// Undo the last action (F-NOTE-09). Restored records get a fresh stamp so the
     /// restored version wins a later merge.
     pub fn undo(&mut self, now: i64) -> bool {
-        let Some(entry) = self.undo.pop() else { return false };
+        let Some(entry) = self.undo.pop() else {
+            return false;
+        };
         self.dirty = true;
+        *self.first_review.get_mut() = None;
         match entry {
-            Undo::Answer { mut card, review_id, note } => {
+            Undo::Answer {
+                mut card,
+                review_id,
+                note,
+            } => {
                 self.project.reviews.retain(|r| r.id != review_id);
                 card.m = self.hlc.tick(now);
                 self.replace_card(card);
@@ -557,22 +792,34 @@ impl ProjectSession {
                 self.project.notes.retain(|n| n.id != note_id);
                 self.project.cards.retain(|c| c.note != note_id);
             }
-            Undo::UpdateNote { mut note, added_cards } => {
+            Undo::UpdateNote {
+                mut note,
+                added_cards,
+            } => {
                 self.project.cards.retain(|c| !added_cards.contains(&c.id));
                 note.m = self.hlc.tick(now);
                 self.replace_note(note);
             }
-            Undo::DeleteNote { mut note, cards, reviews } => {
+            Undo::DeleteNote {
+                mut note,
+                cards,
+                reviews,
+            } => {
                 self.project.tombstones.retain(|t| t.id != note.id);
                 note.m = self.hlc.tick(now);
                 self.project.notes.push(note);
                 self.project.cards.extend(cards);
                 self.project.reviews.extend(reviews);
-                self.project.reviews.sort_by(|a, b| (a.t, &a.id).cmp(&(b.t, &b.id)));
+                self.project
+                    .reviews
+                    .sort_by(|a, b| (a.t, &a.id).cmp(&(b.t, &b.id)));
             }
             Undo::Meta { manifest } => {
                 let m = self.hlc.tick(now);
-                self.project.project.extra.insert("manifestM".into(), m.into());
+                self.project
+                    .project
+                    .extra
+                    .insert("manifestM".into(), m.into());
                 let mf = &mut self.project.manifest;
                 mf.name = manifest.name;
                 mf.description = manifest.description;
@@ -606,7 +853,9 @@ impl ProjectSession {
     /// Today's queue and the next card to show.
     #[must_use]
     pub fn queue(&self, now: i64) -> Queue {
-        queue::build(&self.project, now, self.utc_offset_min)
+        let mut cache = self.first_review.borrow_mut();
+        let first = cache.get_or_insert_with(|| queue::first_reviews(&self.project));
+        queue::build_with(&self.project, now, self.utc_offset_min, first)
     }
 
     /// The four possible outcomes for the answer buttons.
@@ -614,8 +863,13 @@ impl ProjectSession {
     /// # Errors
     /// Returns an error for unknown cards.
     pub fn preview_answers(&self, card_id: &str, now: i64) -> Result<[Outcome; 4], SessionError> {
-        let card = self.project.card(card_id).ok_or_else(|| not_found("card", card_id))?;
-        Ok(self.scheduler()?.preview(card_id, &Schedule::of(card), now)?)
+        let card = self
+            .project
+            .card(card_id)
+            .ok_or_else(|| not_found("card", card_id))?;
+        Ok(self
+            .scheduler()?
+            .preview(card_id, &Schedule::of(card), now)?)
     }
 
     /// Render a card's front and back as sanitized HTML.
@@ -623,18 +877,62 @@ impl ProjectSession {
     /// # Errors
     /// Returns an error for unknown cards, notes or templates.
     pub fn render(&self, card_id: &str) -> Result<RenderedCard, SessionError> {
-        let card = self.project.card(card_id).ok_or_else(|| not_found("card", card_id))?;
-        let note = self.project.note(&card.note).ok_or_else(|| not_found("note", &card.note))?;
+        let card = self
+            .project
+            .card(card_id)
+            .ok_or_else(|| not_found("card", card_id))?;
+        let note = self
+            .project
+            .note(&card.note)
+            .ok_or_else(|| not_found("note", &card.note))?;
         let nt = self.note_type_of(&note.note_type)?;
-        let tpl = nt.templates.iter().find(|t| t.id == card.template).ok_or_else(|| not_found("template", &card.template))?;
+        let tpl = nt
+            .templates
+            .iter()
+            .find(|t| t.id == card.template)
+            .ok_or_else(|| not_found("template", &card.template))?;
         Ok(render_template(card_id, tpl, nt, &note.fields))
+    }
+
+    /// Check a typed answer for a card (F-REV-05).
+    ///
+    /// # Errors
+    /// Returns an error for unknown cards or cards without a field to type.
+    pub fn check_answer(&self, card_id: &str, typed: &str) -> Result<AnswerCheck, SessionError> {
+        let card = self
+            .project
+            .card(card_id)
+            .ok_or_else(|| not_found("card", card_id))?;
+        let note = self
+            .project
+            .note(&card.note)
+            .ok_or_else(|| not_found("note", &card.note))?;
+        let nt = self.note_type_of(&note.note_type)?;
+        let tpl = nt
+            .templates
+            .iter()
+            .find(|t| t.id == card.template)
+            .ok_or_else(|| not_found("template", &card.template))?;
+        let target = type_target(tpl, nt, &note.fields)
+            .ok_or_else(|| not_found("answer field of card", card_id))?;
+        let expected = note.fields.get(&target.field_id).map_or("", String::as_str);
+        let pinyin = target
+            .pinyin_field_id
+            .as_ref()
+            .and_then(|id| note.fields.get(id))
+            .map(String::as_str);
+        Ok(answer::check(expected, typed, pinyin))
     }
 
     /// Render what a not-yet-saved note would look like (live preview in the editor).
     ///
     /// # Errors
     /// Returns an error for unknown note types.
-    pub fn preview_note(&self, note_type: &str, fields: &BTreeMap<String, String>) -> Result<Vec<RenderedCard>, SessionError> {
+    pub fn preview_note(
+        &self,
+        note_type: &str,
+        fields: &BTreeMap<String, String>,
+    ) -> Result<Vec<RenderedCard>, SessionError> {
         let nt = self.note_type_of(note_type)?;
         let fields = Self::clean_fields(nt, fields);
         let with_content = Self::templates_with_content(nt, &fields);
@@ -662,7 +960,11 @@ impl ProjectSession {
             .filter_map(|n| {
                 let nt = self.project.note_type(&n.note_type)?;
                 let text = |i: usize| {
-                    nt.fields.get(i).and_then(|f| n.fields.get(&f.id)).map(|v| strip_html(v)).unwrap_or_default()
+                    nt.fields
+                        .get(i)
+                        .and_then(|f| n.fields.get(&f.id))
+                        .map(|v| strip_html(v))
+                        .unwrap_or_default()
                 };
                 let row = NoteRow {
                     id: n.id.clone(),
@@ -673,7 +975,13 @@ impl ProjectSession {
                     cards: cards_per_note.get(n.id.as_str()).copied().unwrap_or(0),
                     created: n.created,
                 };
-                let hay = format!("{} {} {}", row.sort_text, row.second_text, row.tags.join(" ")).to_lowercase();
+                let hay = format!(
+                    "{} {} {}",
+                    row.sort_text,
+                    row.second_text,
+                    row.tags.join(" ")
+                )
+                .to_lowercase();
                 (filter.is_empty() || hay.contains(&filter)).then_some(row)
             })
             .take(limit)
@@ -705,7 +1013,10 @@ impl ProjectSession {
                 CardState::Review => {
                     o.review_cards += 1;
                     let day = (c.due - today).div_euclid(DAY).max(0);
-                    if let Some(slot) = usize::try_from(day).ok().and_then(|d| o.forecast.get_mut(d)) {
+                    if let Some(slot) = usize::try_from(day)
+                        .ok()
+                        .and_then(|d| o.forecast.get_mut(d))
+                    {
                         *slot += 1;
                     }
                 }
@@ -744,10 +1055,23 @@ impl ProjectSession {
 }
 
 fn field_map<'a>(nt: &'a NoteType, fields: &'a BTreeMap<String, String>) -> FieldMap<'a> {
-    nt.fields.iter().map(|f| (f.name.as_str(), fields.get(&f.id).map_or("", String::as_str))).collect()
+    nt.fields
+        .iter()
+        .map(|f| {
+            (
+                f.name.as_str(),
+                fields.get(&f.id).map_or("", String::as_str),
+            )
+        })
+        .collect()
 }
 
-fn render_template(card_id: &str, tpl: &Template, nt: &NoteType, fields: &BTreeMap<String, String>) -> RenderedCard {
+fn render_template(
+    card_id: &str,
+    tpl: &Template,
+    nt: &NoteType,
+    fields: &BTreeMap<String, String>,
+) -> RenderedCard {
     let map = field_map(nt, fields);
     let front = template::render(&tpl.front, &map, None);
     let back = template::render(&tpl.back, &map, Some(&front.html));
@@ -758,7 +1082,72 @@ fn render_template(card_id: &str, tpl: &Template, nt: &NoteType, fields: &BTreeM
         back: sanitize_html(&back.html),
         tts_front: front.tts,
         tts_back: back.tts,
+        type_answer: type_target(tpl, nt, fields).map(|t| t.spec),
     }
+}
+
+struct TypeTarget {
+    spec: TypeSpec,
+    field_id: String,
+    pinyin_field_id: Option<String>,
+}
+
+fn is_typeable(value: &str) -> bool {
+    let text = strip_html(value);
+    let text = text.trim();
+    !text.is_empty() && !text.starts_with("[sound:")
+}
+
+/// The field a card asks the user to type: the `{{type:Field}}` field if the template
+/// has one, otherwise the first field shown on the back but not on the front.
+fn type_target(
+    tpl: &Template,
+    nt: &NoteType,
+    fields: &BTreeMap<String, String>,
+) -> Option<TypeTarget> {
+    let value_of = |name: &str| {
+        let f = nt.fields.iter().find(|f| f.name == name)?;
+        fields.get(&f.id).map(|v| (f, v.as_str()))
+    };
+    let explicit = template::explicit_type_field(&tpl.front);
+    let name = match &explicit {
+        Some(n) => n.clone(),
+        None => {
+            let front = template::referenced_fields(&tpl.front);
+            template::referenced_fields(&tpl.back)
+                .into_iter()
+                .find(|n| !front.contains(n) && value_of(n).is_some_and(|(_, v)| is_typeable(v)))?
+        }
+    };
+    let (field, value) = value_of(&name)?;
+    if !is_typeable(value) {
+        return None;
+    }
+    let is_chinese = field
+        .lang
+        .as_deref()
+        .is_some_and(|l| l.starts_with("zh") && !l.contains("Latn"));
+    let pinyin_field_id = if is_chinese {
+        nt.fields
+            .iter()
+            .find(|f| {
+                f.lang.as_deref().is_some_and(|l| l.contains("pinyin"))
+                    && fields.get(&f.id).is_some_and(|v| is_typeable(v))
+            })
+            .map(|f| f.id.clone())
+    } else {
+        None
+    };
+    Some(TypeTarget {
+        spec: TypeSpec {
+            field: name,
+            lang: field.lang.clone(),
+            explicit: explicit.is_some(),
+            accepts_pinyin: pinyin_field_id.is_some(),
+        },
+        field_id: field.id.clone(),
+        pinyin_field_id,
+    })
 }
 
 #[cfg(test)]
@@ -769,7 +1158,8 @@ mod tests {
     const NOW: i64 = 1_766_224_000_000;
 
     fn session() -> ProjectSession {
-        let mut s = ProjectSession::new_project(ProjectMeta::named("HSK 1"), "dev_T", "test", NOW, 1);
+        let mut s =
+            ProjectSession::new_project(ProjectMeta::named("HSK 1"), "dev_T", "test", NOW, 1);
         s.set_utc_offset(60);
         s
     }
@@ -781,7 +1171,77 @@ mod tests {
             ("f_trans".to_string(), trans.to_string()),
             ("f_pron".to_string(), pron.to_string()),
         ]);
-        s.apply(Command::AddNote { note_type: nt, fields, tags: vec!["hsk1".into()] }, NOW).unwrap()
+        s.apply(
+            Command::AddNote {
+                note_type: nt,
+                fields,
+                tags: vec!["hsk1".into()],
+            },
+            NOW,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn typed_answers_pick_the_back_field_and_accept_pinyin() {
+        let mut s = session();
+        let a = add_word(&mut s, "Hund", "狗", "gǒu");
+        let fwd = s.render(&a.ids[1]).unwrap();
+        let spec = fwd.type_answer.expect("forward card has an answer field");
+        assert_eq!(spec.field, "Translation");
+        assert!(spec.accepts_pinyin && !spec.explicit);
+        assert_eq!(
+            s.check_answer(&a.ids[1], "狗").unwrap().verdict,
+            answer::Verdict::Correct
+        );
+        assert_eq!(
+            s.check_answer(&a.ids[1], "gou3").unwrap().verdict,
+            answer::Verdict::Correct
+        );
+        assert_eq!(
+            s.check_answer(&a.ids[1], "mao1").unwrap().verdict,
+            answer::Verdict::Wrong
+        );
+        let rev = s.render(&a.ids[2]).unwrap().type_answer.unwrap();
+        assert_eq!(rev.field, "Term");
+        assert!(!rev.accepts_pinyin);
+        assert_eq!(
+            s.check_answer(&a.ids[2], "hund").unwrap().suggested,
+            Some(3)
+        );
+
+        // Explicit {{type:Back}} note type.
+        let nt = s
+            .project()
+            .project
+            .note_types
+            .iter()
+            .find(|t| t.name == "Type the answer")
+            .unwrap()
+            .id
+            .clone();
+        let fields = BTreeMap::from([
+            ("f_front".to_string(), "Hauptstadt von Italien".to_string()),
+            ("f_back".to_string(), "Rom".to_string()),
+        ]);
+        let b = s
+            .apply(
+                Command::AddNote {
+                    note_type: nt,
+                    fields,
+                    tags: vec![],
+                },
+                NOW,
+            )
+            .unwrap();
+        let card = s.render(&b.ids[1]).unwrap();
+        assert!(card.type_answer.unwrap().explicit);
+        assert!(!card.front.contains("type:"));
+        assert_eq!(
+            s.check_answer(&b.ids[1], "Rim").unwrap().verdict,
+            answer::Verdict::Wrong,
+            "3 letters: no typo allowance"
+        );
     }
 
     #[test]
@@ -804,7 +1264,14 @@ mod tests {
         let note = s.project().note(&a.ids[0]).unwrap();
         assert_eq!(note.fields["f_term"], "Katze");
         let nt = s.project().project.note_types[0].id.clone();
-        let err = s.apply(Command::AddNote { note_type: nt, fields: BTreeMap::new(), tags: vec![] }, NOW);
+        let err = s.apply(
+            Command::AddNote {
+                note_type: nt,
+                fields: BTreeMap::new(),
+                tags: vec![],
+            },
+            NOW,
+        );
         assert!(matches!(err, Err(SessionError::Invalid(_))));
     }
 
@@ -820,7 +1287,11 @@ mod tests {
         let q = s.queue(NOW + 1000);
         assert_eq!(q.counts.learning, 1);
         assert_eq!(q.counts.new, 1);
-        assert_ne!(q.next.as_deref(), Some(first.as_str()), "learning card not due yet");
+        assert_ne!(
+            q.next.as_deref(),
+            Some(first.as_str()),
+            "learning card not due yet"
+        );
         assert_eq!(q.reviewed_today, 1);
     }
 
@@ -847,7 +1318,13 @@ mod tests {
         let mut s = session();
         let a = add_word(&mut s, "Hund", "狗", "gǒu");
         s.answer(&a.ids[1], Rating::Good, 1000, NOW).unwrap();
-        s.apply(Command::DeleteNote { id: a.ids[0].clone() }, NOW + 1).unwrap();
+        s.apply(
+            Command::DeleteNote {
+                id: a.ids[0].clone(),
+            },
+            NOW + 1,
+        )
+        .unwrap();
         assert!(s.project().cards.is_empty() && s.project().reviews.is_empty());
         assert_eq!(s.project().tombstones.len(), 1);
         s.undo(NOW + 2);
@@ -884,7 +1361,13 @@ mod tests {
         }
         assert!(leech_seen);
         assert_eq!(s.project().card(&card).unwrap().lapses, 8);
-        assert!(s.project().note(&a.ids[0]).unwrap().tags.contains(&"leech".to_string()));
+        assert!(
+            s.project()
+                .note(&a.ids[0])
+                .unwrap()
+                .tags
+                .contains(&"leech".to_string())
+        );
     }
 
     #[test]
@@ -902,10 +1385,19 @@ mod tests {
 
     #[test]
     fn commands_deserialize_from_camel_case_json() {
-        let c: Command =
-            serde_json::from_str(r#"{"type":"addNote","noteType":"x","fields":{"f_term":"a"},"tags":[]}"#).unwrap();
+        let c: Command = serde_json::from_str(
+            r#"{"type":"addNote","noteType":"x","fields":{"f_term":"a"},"tags":[]}"#,
+        )
+        .unwrap();
         assert!(matches!(c, Command::AddNote { .. }));
-        let c: Command = serde_json::from_str(r#"{"type":"updateSettings","newPerDay":5}"#).unwrap();
-        assert!(matches!(c, Command::UpdateSettings { new_per_day: Some(5), .. }));
+        let c: Command =
+            serde_json::from_str(r#"{"type":"updateSettings","newPerDay":5}"#).unwrap();
+        assert!(matches!(
+            c,
+            Command::UpdateSettings {
+                new_per_day: Some(5),
+                ..
+            }
+        ));
     }
 }

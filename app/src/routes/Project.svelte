@@ -16,6 +16,7 @@
   import Sparkline from '../lib/components/Sparkline.svelte';
   import { core } from '../lib/bridge';
   import type { NoteRow, Overview, Settings as ProjectSettings } from '../lib/bridge/types';
+  import Backups from '../lib/components/Backups.svelte';
   import { apply, current, exportCurrent, forget, undo } from '../lib/stores/project.svelte';
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
@@ -144,6 +145,10 @@
           <Button variant="ghost" onclick={() => (showSettings = false)}>Cancel</Button>
           <Button variant="primary" type="submit">Save</Button>
         </div>
+        <details class="backups-box">
+          <summary>Backups</summary>
+          <Backups projectId={p.projectId} />
+        </details>
       </form>
     {/if}
 
@@ -203,6 +208,8 @@
 {/if}
 
 <style>
+  .backups-box { border-top: 1px solid var(--border); padding-top: var(--space-3); }
+  .backups-box summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; }
   .page { max-width: 880px; margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); }
   .head {
     border-radius: var(--radius-xl); padding: var(--space-3) var(--space-3) var(--space-6);

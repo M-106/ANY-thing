@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod answer;
 pub mod builtin;
 pub mod format;
 pub mod hlc;

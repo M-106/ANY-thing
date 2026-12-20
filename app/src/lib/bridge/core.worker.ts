@@ -50,6 +50,7 @@ const api: CoreBridge = {
   async overview(h, now) { return get(h).overview(now); },
   async previewAnswers(h, card, now) { return get(h).previewAnswers(card, now); },
   async render(h, card) { return get(h).render(card); },
+  async checkAnswer(h, card, typed) { return get(h).checkAnswer(card, typed); },
   async previewNote(h, noteType, fields) { return get(h).previewNote(noteType, fields); },
   async notes(h, filter, limit) { return get(h).notes(filter, limit); },
   async save(h, now) {

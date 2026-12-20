@@ -115,7 +115,12 @@ impl Scheduler {
     ///
     /// # Errors
     /// Propagates FSRS errors.
-    pub fn preview(&self, card_id: &str, cur: &Schedule, now: i64) -> Result<[Outcome; 4], SchedError> {
+    pub fn preview(
+        &self,
+        card_id: &str,
+        cur: &Schedule,
+        now: i64,
+    ) -> Result<[Outcome; 4], SchedError> {
         Ok([
             self.answer(card_id, cur, Rating::Again, now)?,
             self.answer(card_id, cur, Rating::Hard, now)?,
@@ -128,12 +133,20 @@ impl Scheduler {
     ///
     /// # Errors
     /// Propagates FSRS errors.
-    pub fn answer(&self, card_id: &str, cur: &Schedule, rating: Rating, now: i64) -> Result<Outcome, SchedError> {
+    pub fn answer(
+        &self,
+        card_id: &str,
+        cur: &Schedule,
+        rating: Rating,
+        now: i64,
+    ) -> Result<Outcome, SchedError> {
         let memory = match (cur.state, cur.stability, cur.difficulty) {
             (CardState::New, _, _) => None,
-            (_, Some(stability), Some(difficulty)) => {
-                Some(MemoryState { stability, difficulty, stability_fast: stability })
-            }
+            (_, Some(stability), Some(difficulty)) => Some(MemoryState {
+                stability,
+                difficulty,
+                stability_fast: stability,
+            }),
             _ => None,
         };
         #[allow(clippy::cast_precision_loss)]
@@ -154,7 +167,12 @@ impl Scheduler {
         let review_days = self.review_days(
             card_id,
             cur.reps,
-            [next.again.interval, next.hard.interval, next.good.interval, next.easy.interval],
+            [
+                next.again.interval,
+                next.hard.interval,
+                next.good.interval,
+                next.easy.interval,
+            ],
         );
         let today = study_day_start(now, self.utc_offset_min, self.day_start_hour);
         let due_in_days = |days: u32| today + i64::from(days) * DAY;
@@ -201,7 +219,11 @@ impl Scheduler {
                 } else {
                     &self.learning_steps
                 };
-                let idx = if cur.state == CardState::New { 0 } else { cur.step_index.unwrap_or(0) as usize };
+                let idx = if cur.state == CardState::New {
+                    0
+                } else {
+                    cur.step_index.unwrap_or(0) as usize
+                };
                 let into_steps = |s: &mut Schedule, i: usize, delay: i64| {
                     s.state = if cur.state == CardState::Relearning {
                         CardState::Relearning
@@ -242,7 +264,13 @@ impl Scheduler {
             }
         }
 
-        Ok(Outcome { rating: rating.as_u8(), interval_ms: s.due - now, schedule: s, kind, lapsed })
+        Ok(Outcome {
+            rating: rating.as_u8(),
+            interval_ms: s.due - now,
+            schedule: s,
+            kind,
+            lapsed,
+        })
     }
 
     /// Interval in days for each rating when the card is (or graduates to) review:
@@ -262,7 +290,11 @@ impl Scheduler {
     /// Rebuild a card's schedule from its full review history (after merge/import).
     /// Cram reviews are ignored; manual entries reset or reschedule.
     #[must_use]
-    pub fn replay<'a>(&self, card_id: &str, history: impl IntoIterator<Item = &'a ReviewLog>) -> Schedule {
+    pub fn replay<'a>(
+        &self,
+        card_id: &str,
+        history: impl IntoIterator<Item = &'a ReviewLog>,
+    ) -> Schedule {
         let mut s = Schedule::default();
         for r in history {
             match r.kind {
@@ -271,7 +303,10 @@ impl Scheduler {
                     let set = r.set.as_ref();
                     if set.and_then(|v| v.get("state")).and_then(|v| v.as_str()) == Some("new") {
                         s = Schedule::default();
-                    } else if let Some(due) = set.and_then(|v| v.get("due")).and_then(serde_json::Value::as_i64) {
+                    } else if let Some(due) = set
+                        .and_then(|v| v.get("due"))
+                        .and_then(serde_json::Value::as_i64)
+                    {
                         s.due = due;
                     }
                 }
@@ -293,7 +328,11 @@ fn fuzz(days: f64, f: f64) -> u32 {
     if !days.is_finite() || days < 2.5 {
         return round_days(days);
     }
-    let bands = [(2.5, 7.0, 0.15), (7.0, 20.0, 0.10), (20.0, f64::INFINITY, 0.05)];
+    let bands = [
+        (2.5, 7.0, 0.15),
+        (7.0, 20.0, 0.10),
+        (20.0, f64::INFINITY, 0.05),
+    ];
     let delta: f64 = 1.0
         + bands
             .iter()
@@ -336,7 +375,10 @@ mod tests {
         assert_eq!(good.interval_ms, 10 * MINUTE);
         assert_eq!(good.schedule.step_index, Some(1));
         assert_eq!(easy.schedule.state, CardState::Review);
-        assert!(easy.interval_ms >= DAY - 24 * 3_600_000, "easy graduates to at least the next study day");
+        assert!(
+            easy.interval_ms >= DAY - 24 * 3_600_000,
+            "easy graduates to at least the next study day"
+        );
         assert!(again.schedule.stability.is_some());
     }
 
@@ -345,10 +387,14 @@ mod tests {
         let s = sched();
         let mut cur = Schedule::default();
         cur = s.answer("c1", &cur, Rating::Good, NOW).unwrap().schedule; // -> step 1 (10m)
-        let grad = s.answer("c1", &cur, Rating::Good, NOW + 10 * MINUTE).unwrap();
+        let grad = s
+            .answer("c1", &cur, Rating::Good, NOW + 10 * MINUTE)
+            .unwrap();
         assert_eq!(grad.schedule.state, CardState::Review);
         assert_eq!(grad.kind, ReviewKind::Learn);
-        let lapse = s.answer("c1", &grad.schedule, Rating::Again, grad.schedule.due).unwrap();
+        let lapse = s
+            .answer("c1", &grad.schedule, Rating::Again, grad.schedule.due)
+            .unwrap();
         assert!(lapse.lapsed);
         assert_eq!(lapse.kind, ReviewKind::Review);
         assert_eq!(lapse.schedule.state, CardState::Relearning);
@@ -369,7 +415,9 @@ mod tests {
     #[test]
     fn due_dates_of_reviews_are_study_day_starts() {
         let s = sched();
-        let out = s.answer("c1", &Schedule::default(), Rating::Easy, NOW).unwrap();
+        let out = s
+            .answer("c1", &Schedule::default(), Rating::Easy, NOW)
+            .unwrap();
         let due = out.schedule.due;
         assert_eq!(study_day_start(due, 60, 4), due);
     }
@@ -382,7 +430,9 @@ mod tests {
         let mut log = Vec::new();
         let mut t = NOW;
         for (i, &r) in ratings.iter().enumerate() {
-            let o = s.answer("cardX", &live, Rating::from_u8(r).unwrap(), t).unwrap();
+            let o = s
+                .answer("cardX", &live, Rating::from_u8(r).unwrap(), t)
+                .unwrap();
             log.push(ReviewLog {
                 id: format!("r{i:02}"),
                 card: "cardX".into(),

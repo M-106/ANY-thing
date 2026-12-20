@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Device preferences (theme, transparency, motion). Stored in localStorage so the
+// Device preferences (theme, transparency, motion, typing answers). Stored in localStorage so the
 // theme can be applied before first paint (see index.html).
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -8,12 +8,14 @@ interface Prefs {
   theme: Theme;
   transparency: boolean;
   reducedMotion: boolean;
+  /** Projects (by id) in which this device asks to type answers (F-REV-05). */
+  typeAnswers: Record<string, boolean>;
 }
 
 const KEY = 'anything.prefs';
 
 function load(): Prefs {
-  const defaults: Prefs = { theme: 'system', transparency: true, reducedMotion: false };
+  const defaults: Prefs = { theme: 'system', transparency: true, reducedMotion: false, typeAnswers: {} };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
   } catch {

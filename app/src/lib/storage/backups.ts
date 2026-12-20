@@ -1,0 +1,104 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Automatic local backups (F-STO-09, docs/05-storage-and-sync.md §5.1):
+// keep the 10 most recent versions and one per day for 7 days, in the Origin Private
+// File System of this browser — for projects in the browser and for local files alike.
+//
+// The app saves every few seconds, so a "recent" backup is taken at most every 30 minutes.
+
+export interface BackupInfo {
+  name: string;
+  kind: 'daily' | 'recent';
+  time: number;
+  size: number;
+}
+
+const RECENT_KEEP = 10;
+const DAILY_KEEP = 7;
+const RECENT_EVERY_MS = 30 * 60_000;
+
+async function backupDir(projectId: string, create: boolean): Promise<FileSystemDirectoryHandle | null> {
+  try {
+    if (!navigator.storage?.getDirectory) return null;
+    const root = await navigator.storage.getDirectory();
+    const all = await root.getDirectoryHandle('backups', { create });
+    return await all.getDirectoryHandle(projectId, { create });
+  } catch {
+    return null;
+  }
+}
+
+function localDate(t: number): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function entries(dir: FileSystemDirectoryHandle): Promise<BackupInfo[]> {
+  const out: BackupInfo[] = [];
+  const iterable = dir as unknown as { values(): AsyncIterable<FileSystemHandle> };
+  for await (const h of iterable.values()) {
+    if (h.kind !== 'file' || !h.name.endsWith('.anything')) continue;
+    const kind = h.name.startsWith('daily-') ? 'daily' : h.name.startsWith('recent-') ? 'recent' : null;
+    if (!kind) continue;
+    const file = await (h as FileSystemFileHandle).getFile();
+    out.push({ name: h.name, kind, time: file.lastModified, size: file.size });
+  }
+  return out.sort((a, b) => b.time - a.time);
+}
+
+async function write(dir: FileSystemDirectoryHandle, name: string, bytes: Uint8Array): Promise<boolean> {
+  const fh = await dir.getFileHandle(name, { create: true });
+  if (!('createWritable' in fh)) return false;
+  const w = await fh.createWritable();
+  await w.write(bytes as BufferSource);
+  await w.close();
+  return true;
+}
+
+/** Called after every successful save. Cheap when no backup is due. */
+export async function backupAfterSave(projectId: string, bytes: Uint8Array, now = Date.now()): Promise<void> {
+  const dir = await backupDir(projectId, true);
+  if (!dir) return;
+  const list = await entries(dir);
+  const daily = `daily-${localDate(now)}.anything`;
+  if (!list.some((b) => b.name === daily)) await write(dir, daily, bytes);
+  const recent = list.filter((b) => b.kind === 'recent');
+  if (!recent[0] || now - recent[0].time >= RECENT_EVERY_MS) {
+    await write(dir, `recent-${now}.anything`, bytes);
+  }
+  // Rotation.
+  const after = await entries(dir);
+  const remove = [
+    ...after.filter((b) => b.kind === 'recent').slice(RECENT_KEEP),
+    ...after.filter((b) => b.kind === 'daily').slice(DAILY_KEEP),
+  ];
+  for (const b of remove) await dir.removeEntry(b.name).catch(() => undefined);
+}
+
+/** Backups of a project, newest first. */
+export async function listBackups(projectId: string): Promise<BackupInfo[]> {
+  const dir = await backupDir(projectId, false);
+  return dir ? entries(dir) : [];
+}
+
+export async function readBackup(projectId: string, name: string): Promise<Uint8Array> {
+  const dir = await backupDir(projectId, false);
+  if (!dir) throw new Error('No backups are stored in this browser.');
+  const fh = await dir.getFileHandle(name);
+  return new Uint8Array(await (await fh.getFile()).arrayBuffer());
+}
+
+/** Store the current version before it is replaced by a restore. */
+export async function backupBeforeRestore(projectId: string, bytes: Uint8Array): Promise<void> {
+  const dir = await backupDir(projectId, true);
+  if (dir) await write(dir, `recent-${Date.now()}.anything`, bytes);
+}
+
+export async function deleteBackups(projectId: string): Promise<void> {
+  try {
+    const root = await navigator.storage.getDirectory();
+    const all = await root.getDirectoryHandle('backups');
+    await all.removeEntry(projectId, { recursive: true });
+  } catch {
+    /* nothing stored */
+  }
+}

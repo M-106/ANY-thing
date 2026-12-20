@@ -5,8 +5,9 @@
 //! Supported in phase 1: `{{Field}}`, `{{FrontSide}}`, `{{#Field}}…{{/Field}}`,
 //! `{{^Field}}…{{/Field}}`, `{{text:Field}}`, `{{ruby:Base|Annotation}}` and
 //! `{{tts lang=xx:Field}}` (removed from the HTML and returned as a TTS directive).
-//! Other filters (`cloze:`, `type:`, `furigana:`) render the plain field for now;
-//! they get their real behaviour in phase 3.
+//! `{{type:Field}}` renders nothing: the UI shows an input there and the session
+//! checks the typed answer (see [`crate::answer`]). `cloze:` renders the plain field
+//! for now.
 
 use std::collections::HashMap;
 
@@ -92,7 +93,13 @@ fn render_tag(
     if tag == "FrontSide" {
         return front_side.unwrap_or_default().to_owned();
     }
-    let field = |name: &str| fields.get(name.trim()).copied().unwrap_or_default().to_owned();
+    let field = |name: &str| {
+        fields
+            .get(name.trim())
+            .copied()
+            .unwrap_or_default()
+            .to_owned()
+    };
 
     let Some((filter, arg)) = tag.rsplit_once(':') else {
         return field(tag);
@@ -111,11 +118,16 @@ fn render_tag(
         return String::new();
     }
     match filter {
+        "type" => String::new(),
         "text" => escape_text(&strip_html(&field(arg))),
         "ruby" | "furigana" => {
             let (base, annotation) = arg.split_once('|').unwrap_or((arg, ""));
             let base = field(base);
-            let annotation = if annotation.is_empty() { String::new() } else { field(annotation) };
+            let annotation = if annotation.is_empty() {
+                String::new()
+            } else {
+                field(annotation)
+            };
             if strip_html(&annotation).is_empty() {
                 base
             } else {
@@ -126,12 +138,57 @@ fn render_tag(
     }
 }
 
+/// Field names a template refers to, in order of first appearance
+/// (`{{Field}}`, `{{#Field}}`, `{{filter:Field}}`, `{{ruby:A|B}}`). Excludes `FrontSide`.
+#[must_use]
+pub fn referenced_fields(template: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = template;
+    while let Some(start) = rest.find("{{") {
+        let after = &rest[start + 2..];
+        let Some(end) = after.find("}}") else { break };
+        let tag = after[..end].trim();
+        rest = &after[end + 2..];
+        let tag = tag.trim_start_matches(['#', '^', '/']).trim();
+        let arg = tag.rsplit_once(':').map_or(tag, |(_, a)| a);
+        for name in arg.split('|').map(str::trim) {
+            if !name.is_empty() && name != "FrontSide" && !out.iter().any(|n| n == name) {
+                out.push(name.to_owned());
+            }
+        }
+    }
+    out
+}
+
+/// The field of the first `{{type:Field}}` tag, if any.
+#[must_use]
+pub fn explicit_type_field(template: &str) -> Option<String> {
+    let mut rest = template;
+    while let Some(start) = rest.find("{{") {
+        let after = &rest[start + 2..];
+        let end = after.find("}}")?;
+        let tag = after[..end].trim();
+        rest = &after[end + 2..];
+        if let Some((filter, arg)) = tag.rsplit_once(':') {
+            if filter.trim() == "type" && !arg.trim().is_empty() {
+                return Some(arg.trim().to_owned());
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn fields() -> FieldMap<'static> {
-        HashMap::from([("German", "Hund"), ("Chinese", "狗"), ("Pinyin", "gǒu"), ("Explanation", "")])
+        HashMap::from([
+            ("German", "Hund"),
+            ("Chinese", "狗"),
+            ("Pinyin", "gǒu"),
+            ("Explanation", ""),
+        ])
     }
 
     #[test]
@@ -146,17 +203,58 @@ mod tests {
     #[test]
     fn conditionals() {
         let f = fields();
-        assert_eq!(render("{{#Explanation}}<p>{{Explanation}}</p>{{/Explanation}}", &f, None).html, "");
-        assert_eq!(render("{{^Explanation}}none{{/Explanation}}", &f, None).html, "none");
-        assert_eq!(render("{{#Pinyin}}[{{Pinyin}}]{{/Pinyin}}", &f, None).html, "[gǒu]");
+        assert_eq!(
+            render(
+                "{{#Explanation}}<p>{{Explanation}}</p>{{/Explanation}}",
+                &f,
+                None
+            )
+            .html,
+            ""
+        );
+        assert_eq!(
+            render("{{^Explanation}}none{{/Explanation}}", &f, None).html,
+            "none"
+        );
+        assert_eq!(
+            render("{{#Pinyin}}[{{Pinyin}}]{{/Pinyin}}", &f, None).html,
+            "[gǒu]"
+        );
     }
 
     #[test]
     fn ruby_and_tts() {
         let f = fields();
-        let r = render("{{ruby:Chinese|Pinyin}}{{tts lang=zh-CN:Chinese}}", &f, None);
+        let r = render(
+            "{{ruby:Chinese|Pinyin}}{{tts lang=zh-CN:Chinese}}",
+            &f,
+            None,
+        );
         assert_eq!(r.html, "<ruby>狗<rp>(</rp><rt>gǒu</rt><rp>)</rp></ruby>");
-        assert_eq!(r.tts, vec![TtsDirective { lang: "zh-CN".into(), text: "狗".into() }]);
+        assert_eq!(
+            r.tts,
+            vec![TtsDirective {
+                lang: "zh-CN".into(),
+                text: "狗".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn type_tag_and_references() {
+        let f = fields();
+        assert_eq!(render("{{German}}{{type:Chinese}}", &f, None).html, "Hund");
+        assert_eq!(
+            explicit_type_field("{{German}}{{type:Chinese}}").as_deref(),
+            Some("Chinese")
+        );
+        assert_eq!(explicit_type_field("{{German}}"), None);
+        assert_eq!(
+            referenced_fields(
+                "{{FrontSide}}{{ruby:Chinese|Pinyin}}{{#Explanation}}{{Explanation}}{{/Explanation}}"
+            ),
+            vec!["Chinese", "Pinyin", "Explanation"]
+        );
     }
 
     #[test]

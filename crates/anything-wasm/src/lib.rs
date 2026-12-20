@@ -61,9 +61,17 @@ impl Session {
     /// # Errors
     /// Throws if `meta` has the wrong shape.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    pub fn create(meta: JsValue, device_id: &str, app: &str, now: f64, seed: f64) -> Result<Session, JsError> {
+    pub fn create(
+        meta: JsValue,
+        device_id: &str,
+        app: &str,
+        now: f64,
+        seed: f64,
+    ) -> Result<Session, JsError> {
         let meta: ProjectMeta = from_js(meta)?;
-        Ok(Session { inner: ProjectSession::new_project(meta, device_id, app, ms(now), seed as u64) })
+        Ok(Session {
+            inner: ProjectSession::new_project(meta, device_id, app, ms(now), seed as u64),
+        })
     }
 
     /// Open a project from `.anything` bytes.
@@ -72,7 +80,9 @@ impl Session {
     /// Throws for invalid, unsafe or corrupt files.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     pub fn open(bytes: &[u8], device_id: &str, app: &str, seed: f64) -> Result<Session, JsError> {
-        Ok(Session { inner: ProjectSession::open(bytes, device_id, app, seed as u64).map_err(err)? })
+        Ok(Session {
+            inner: ProjectSession::open(bytes, device_id, app, seed as u64).map_err(err)?,
+        })
     }
 
     #[wasm_bindgen(js_name = setUtcOffset)]
@@ -102,7 +112,12 @@ impl Session {
     /// # Errors
     /// Throws for unknown notes.
     pub fn note(&self, id: &str) -> Result<JsValue, JsError> {
-        to_js(self.inner.project().note(id).ok_or_else(|| err(format!("note {id} not found")))?)
+        to_js(
+            self.inner
+                .project()
+                .note(id)
+                .ok_or_else(|| err(format!("note {id} not found")))?,
+        )
     }
 
     #[wasm_bindgen(js_name = isDirty)]
@@ -134,9 +149,20 @@ impl Session {
 
     /// # Errors
     /// Throws for unknown cards or invalid ratings.
-    pub fn answer(&mut self, card_id: &str, rating: u8, elapsed_ms: u32, now: f64) -> Result<JsValue, JsError> {
+    pub fn answer(
+        &mut self,
+        card_id: &str,
+        rating: u8,
+        elapsed_ms: u32,
+        now: f64,
+    ) -> Result<JsValue, JsError> {
         let rating = Rating::from_u8(rating).ok_or_else(|| err("rating must be 1–4"))?;
-        to_js(&self.inner.answer(card_id, rating, elapsed_ms, ms(now)).map_err(err)?)
+        to_js(
+            &self
+                .inner
+                .answer(card_id, rating, elapsed_ms, ms(now))
+                .map_err(err)?,
+        )
     }
 
     pub fn undo(&mut self, now: f64) -> bool {
@@ -166,6 +192,15 @@ impl Session {
     /// Throws for unknown cards.
     pub fn render(&self, card_id: &str) -> Result<JsValue, JsError> {
         to_js(&self.inner.render(card_id).map_err(err)?)
+    }
+
+    /// Check a typed answer (F-REV-05).
+    ///
+    /// # Errors
+    /// Throws for unknown cards or cards without an answer field.
+    #[wasm_bindgen(js_name = checkAnswer)]
+    pub fn check_answer(&self, card_id: &str, typed: &str) -> Result<JsValue, JsError> {
+        to_js(&self.inner.check_answer(card_id, typed).map_err(err)?)
     }
 
     /// # Errors

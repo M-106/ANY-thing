@@ -34,7 +34,11 @@ fn main() -> ExitCode {
                     loaded.project.notes.len(),
                     loaded.project.cards.len(),
                     loaded.project.reviews.len(),
-                    if loaded.read_only { " (read-only: newer format)" } else { "" }
+                    if loaded.read_only {
+                        " (read-only: newer format)"
+                    } else {
+                        ""
+                    }
                 );
                 ExitCode::SUCCESS
             }
