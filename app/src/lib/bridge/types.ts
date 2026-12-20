@@ -44,6 +44,8 @@ export interface Note {
   type: string;
   fields: Record<string, string>;
   tags: string[];
+  /** Deck id; missing = in no deck. */
+  deck?: string;
   created: number;
 }
 
@@ -75,6 +77,23 @@ export interface Overview {
   reviewsTotal: number;
   forecast: number[];
   streak: number;
+  /** One row per deck, plus id "" for notes in no deck (if any). Empty without decks. */
+  decks: DeckRow[];
+}
+
+export interface Deck {
+  id: string;
+  name: string;
+  created: number;
+}
+
+export interface DeckRow {
+  /** "" = notes in no deck. */
+  id: string;
+  name: string;
+  notes: number;
+  cards: number;
+  queue: Queue['counts'];
 }
 
 export interface Outcome {
@@ -125,6 +144,7 @@ export interface NoteRow {
   tags: string[];
   cards: number;
   created: number;
+  deck: string | null;
 }
 
 /** `created`: every id the command made, in order; journaled so a replay makes the same records. */
@@ -141,7 +161,7 @@ export interface ProjectMeta {
 }
 
 export type Command =
-  | { type: 'addNote'; noteType: string; fields: Record<string, string>; tags: string[] }
+  | { type: 'addNote'; noteType: string; fields: Record<string, string>; tags: string[]; deck?: string | null }
   | { type: 'updateNote'; id: string; fields: Record<string, string>; tags: string[] }
   | { type: 'deleteNote'; id: string }
   | { type: 'updateMeta'; name?: string; description?: string; icon?: string; color?: string }
@@ -151,7 +171,11 @@ export type Command =
   | { type: 'updateText'; id: string; title?: string; body?: string }
   | { type: 'deleteText'; id: string }
   | ({ type: 'saveWord' } & WordInput)
-  | { type: 'deleteWord'; word: string; lang: string };
+  | { type: 'deleteWord'; word: string; lang: string }
+  | { type: 'addDeck'; name: string }
+  | { type: 'renameDeck'; id: string; name: string }
+  | { type: 'deleteDeck'; id: string; deleteNotes?: boolean }
+  | { type: 'moveNotes'; ids: string[]; deck: string | null };
 
 // ---------------------------------------------------------------- language extension
 

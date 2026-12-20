@@ -354,6 +354,7 @@ mod tests {
                 note_type: nt.id.clone(),
                 fields,
                 tags: vec!["animals".into()],
+                deck: None,
             },
             NOW,
         )

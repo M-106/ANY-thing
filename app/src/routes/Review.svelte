@@ -20,6 +20,7 @@
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { formatInterval } from '../lib/util/format';
   import { messages } from '../lib/i18n/i18n.svelte';
+  import { studyDecks } from '../lib/stores/decks.svelte';
 
   const m = messages({
     en: {
@@ -172,7 +173,8 @@
 
   async function loadNext() {
     if (!p) return;
-    queue = await core.queue(p.handle, Date.now());
+    // Only the decks chosen on the project page (none chosen = all).
+    queue = await core.queue(p.handle, Date.now(), studyDecks(p.projectId, p.decks));
     if (!started) {
       started = true;
       total = queue.counts.new + queue.counts.learning + queue.counts.review;

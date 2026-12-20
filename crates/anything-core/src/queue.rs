@@ -66,6 +66,19 @@ pub fn build_with(
     utc_offset_min: i32,
     first_review: &HashMap<String, i64>,
 ) -> Queue {
+    build_scoped(project, now, utc_offset_min, first_review, None)
+}
+
+/// [`build_with`] limited to the cards of some notes (a deck selection). The daily
+/// limits still count everything answered today in the whole project.
+#[must_use]
+pub fn build_scoped(
+    project: &Project,
+    now: i64,
+    utc_offset_min: i32,
+    first_review: &HashMap<String, i64>,
+    scope: Option<&FastSet<&str>>,
+) -> Queue {
     let settings = project.settings();
     let day_start = study_day_start(now, utc_offset_min, settings.day_starts_at_hour);
     let day_end = day_start + DAY;
@@ -118,6 +131,9 @@ pub fn build_with(
     let sibling_today = |c: &crate::model::Card| any_today && notes_today.contains(c.note.as_str());
     for c in &project.cards {
         if c.suspended || c.buried_until.is_some_and(|b| b > now) {
+            continue;
+        }
+        if scope.is_some_and(|s| !s.contains(c.note.as_str())) {
             continue;
         }
         match c.state {

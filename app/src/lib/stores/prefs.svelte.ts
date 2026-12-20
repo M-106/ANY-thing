@@ -17,12 +17,16 @@ interface Prefs {
   typeAnswers: Record<string, boolean>;
   /** How words are copied to the clipboard (F-LANG-03). */
   copyFormat: CopyFormat;
+  /** Per project: the decks chosen for studying (empty = all). */
+  studyDecks: Record<string, string[]>;
+  /** Per project: the deck new notes go into ("" = none). */
+  newNoteDeck: Record<string, string>;
 }
 
 const KEY = 'anything.prefs';
 
 function load(): Prefs {
-  const defaults: Prefs = { language: 'system', theme: 'system', transparency: true, reducedMotion: false, typeAnswers: {}, copyFormat: 'plain' };
+  const defaults: Prefs = { language: 'system', theme: 'system', transparency: true, reducedMotion: false, typeAnswers: {}, copyFormat: 'plain', studyDecks: {}, newNoteDeck: {} };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
   } catch {

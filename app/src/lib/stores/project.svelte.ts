@@ -5,7 +5,7 @@
 //          → core.save() → atomic write → journal truncate → status "Saved".
 
 import { core, type Handle } from '../bridge';
-import type { Applied, Command, Manifest, NoteType, ProjectMeta, Rating } from '../bridge/types';
+import type { Applied, Command, Deck, Manifest, NoteType, ProjectMeta, Rating } from '../bridge/types';
 import * as journal from '../storage/journal';
 import { backupAfterSave, backupBeforeRestore, deleteBackups, readBackup } from '../storage/backups';
 import {
@@ -74,7 +74,7 @@ const m = messages({
   },
 });
 
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 const APP = `ANY-thing ${APP_VERSION} (${platformName()})`;
 
 export type SyncStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'readonly';
@@ -84,6 +84,8 @@ export interface OpenProject {
   handle: Handle;
   manifest: Manifest;
   noteTypes: NoteType[];
+  /** The project's decks (kept up to date after every change). */
+  decks: Deck[];
   location: Location;
   status: SyncStatus;
   readOnly: boolean;
@@ -188,6 +190,7 @@ async function doOpen(projectId: string): Promise<OpenProject> {
     handle,
     manifest,
     noteTypes: await core.noteTypes(handle),
+    decks: await core.decks(handle),
     location: entry.location,
     status: readOnly ? 'readonly' : recovered ? 'unsaved' : 'saved',
     readOnly,
@@ -243,6 +246,7 @@ function need(writable = true): OpenProject {
 // ------------------------------------------------------------------ mutations
 
 async function afterChange(p: OpenProject, isAnswer: boolean, immediate = false): Promise<void> {
+  if (!isAnswer) p.decks = await core.decks(p.handle);
   p.rev++;
   p.canUndo = await core.canUndo(p.handle);
   changes++;

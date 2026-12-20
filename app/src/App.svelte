@@ -108,6 +108,10 @@
   {/if}
 
   <main class:fullscreen>
+    <!-- Phones have no sidebar: the brand sits on top of the main screens. -->
+    {#if !fullscreen && (route.name === 'library' || route.name === 'new' || route.name === 'settings' || route.name === 'help')}
+      <header class="mobile-brand"><a href="#/" aria-label={m.t.home}><Logo size={30} /></a></header>
+    {/if}
     {#await ready then}
       {#if projectId && openError}
         <NotFound message={openError} backupsFor={damaged ? projectId : undefined} />
@@ -181,11 +185,14 @@
   .grow { flex: 1; }
   .install { border: 0; background: color-mix(in srgb, var(--accent-500) 10%, transparent); color: var(--accent-600); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
   .tabbar { display: none; }
+  .mobile-brand { display: none; }
   .boot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 200; }
 
   @media (max-width: 767px) {
     .shell { grid-template-columns: 1fr; }
     .sidebar { display: none; }
+    .mobile-brand { display: flex; justify-content: center; padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-4) 0; }
+    .mobile-brand a { color: inherit; text-decoration: none; }
     main:not(.fullscreen) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
     :global(:root) { --toast-bottom: 100px; }
     .tabbar {

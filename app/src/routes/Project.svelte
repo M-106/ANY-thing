@@ -17,8 +17,10 @@
   import SyncStatus from '../lib/components/SyncStatus.svelte';
   import Sparkline from '../lib/components/Sparkline.svelte';
   import { core } from '../lib/bridge';
-  import { isLanguageProject, type NoteRow, type Overview, type Settings as ProjectSettings, type Word } from '../lib/bridge/types';
+  import { isLanguageProject, type NoteRow, type Overview, type Queue, type Settings as ProjectSettings, type Word } from '../lib/bridge/types';
   import Backups from '../lib/components/Backups.svelte';
+  import DeckBar from '../lib/components/DeckBar.svelte';
+  import { studyDecks } from '../lib/stores/decks.svelte';
   import { apply, current, exportCurrent, forget, undo } from '../lib/stores/project.svelte';
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
@@ -83,6 +85,10 @@
       edit: 'Edit',
       delete: 'Delete',
       noMatch: (f: string) => `No notes match "${f}".`,
+      studying: (names: string) => `Studying: ${names}`,
+      noDeck: 'No deck',
+      moveMode: 'Move to a deck', picked: (n: number) => (n === 1 ? '1 selected' : `${n} selected`), pickAll: 'Select all', moveTo: 'Move to', moveBtn: 'Move', pick: (t: string) => `Select "${t}"`,
+      moved: (n: number, d: string) => (n === 1 ? `1 note moved to "${d}"` : `${n} notes moved to "${d}"`),
       noNotes: 'No notes yet. Each note becomes one or more cards — a language note creates cards in both directions.',
     },
     de: {
@@ -143,6 +149,10 @@
       edit: 'Bearbeiten',
       delete: 'Löschen',
       noMatch: (f) => `Keine Notiz passt zu „${f}“.`,
+      studying: (names) => `Du lernst: ${names}`,
+      noDeck: 'Ohne Stapel',
+      moveMode: 'In Stapel verschieben', picked: (n) => `${n} ausgewählt`, pickAll: 'Alle auswählen', moveTo: 'Verschieben nach', moveBtn: 'Verschieben', pick: (t) => `„${t}“ auswählen`,
+      moved: (n, d) => (n === 1 ? `1 Notiz nach „${d}“ verschoben` : `${n} Notizen nach „${d}“ verschoben`),
       noNotes: 'Noch keine Notizen. Aus jeder Notiz werden eine oder mehrere Karten – eine Sprachnotiz erzeugt Karten in beide Richtungen.',
     },
     zh: {
@@ -203,6 +213,10 @@
       edit: '编辑',
       delete: '删除',
       noMatch: (f) => `没有符合“${f}”的笔记。`,
+      studying: (names) => `正在学习：${names}`,
+      noDeck: '未分组',
+      moveMode: '移到卡组', picked: (n) => `已选 ${n} 条`, pickAll: '全选', moveTo: '移到', moveBtn: '移动', pick: (t) => `选择“${t}”`,
+      moved: (n, d) => `已将 ${n} 条笔记移到“${d}”`,
       noNotes: '还没有笔记。每条笔记会生成一张或多张卡片——语言笔记会生成双向卡片。',
     },
   });
@@ -220,6 +234,12 @@
   let editColor = $state('');
   let words = $state<Word[]>([]);
   let textCount = $state(0);
+  let studyCounts = $state<Queue['counts'] | null>(null);
+  let picking = $state(false);
+  let picked = $state<string[]>([]);
+  let moveTo = $state('');
+  // Decks chosen for studying on this device (empty = all).
+  const selected = $derived(p ? studyDecks(id, p.decks) : []);
   const language = $derived(p ? isLanguageProject(p.manifest) : false);
 
   $effect(() => {
@@ -228,9 +248,12 @@
     const f = filter;
     const h = p.handle;
     const isLang = language;
+    const sel = selected;
     void (async () => {
       const ov = await core.overview(h, Date.now());
-      const ns = await core.notes(h, f, 200);
+      const qs = sel.length ? (await core.queue(h, Date.now(), sel)).counts : ov.queue.counts;
+      // One deck chosen: the note list shows that deck.
+      const ns = await core.notes(h, f, 200, sel.length === 1 ? sel[0] : null);
       // Load the language data before showing anything, so the "How to start" box does not
       // flash for a project that already has texts.
       if (isLang) {
@@ -238,11 +261,15 @@
         textCount = (await core.texts(h)).length;
       }
       notes = ns;
+      studyCounts = qs;
       overview = ov;
     })();
   });
 
-  const q = $derived(overview?.queue.counts);
+  const q = $derived(studyCounts ?? overview?.queue.counts);
+  const all = $derived(overview ? overview.queue.counts.new + overview.queue.counts.learning + overview.queue.counts.review : 0);
+  const deckName = (deckId: string | null) => (deckId ? p?.decks.find((d) => d.id === deckId)?.name ?? '' : m.t.noDeck);
+  const selectedNames = $derived(selected.map((d) => deckName(d || null)).join(', '));
   const toStudy = $derived(q ? q.new + q.learning + q.review : 0);
   const showStart = $derived(!!overview && overview.cards === 0 && (!language || textCount === 0));
 
@@ -277,6 +304,27 @@
     try {
       await apply({ type: 'deleteNote', id: row.id });
       toast(m.t.deleted(row.sortText), { action: { label: m.t.undo, run: () => void undo() } });
+    } catch (err) {
+      toast(errorMessage(err), { kind: 'error' });
+    }
+  }
+
+  function togglePick(noteId: string) {
+    picked = picked.includes(noteId) ? picked.filter((x) => x !== noteId) : [...picked, noteId];
+  }
+
+  function stopPicking() {
+    picking = false;
+    picked = [];
+  }
+
+  async function moveNotes() {
+    if (!picked.length) return;
+    try {
+      const n = picked.length;
+      await apply({ type: 'moveNotes', ids: $state.snapshot(picked), deck: moveTo || null });
+      toast(m.t.moved(n, deckName(moveTo || null)), { kind: 'success', action: { label: m.t.undo, run: () => void undo() } });
+      stopPicking();
     } catch (err) {
       toast(errorMessage(err), { kind: 'error' });
     }
@@ -383,7 +431,12 @@
       </div>
     {/if}
 
+    {#if overview && !showStart}
+      <DeckBar projectId={id} rows={overview.decks} total={all} {selected} readOnly={p.readOnly} />
+    {/if}
+
     <div class="study panel">
+      {#if selected.length}<p class="studying">{m.t.studying(selectedNames)}</p>{/if}
       <div class="nums">
         <div class="num new"><span class="n">{q?.new ?? '–'}</span><span class="l">{m.t.new}</span></div>
         <div class="num learn"><span class="n">{q?.learning ?? '–'}</span><span class="l">{m.t.learning}</span></div>
@@ -408,8 +461,26 @@
     <div class="notes panel">
       <div class="notes-head">
         <h2>{m.t.notes}</h2>
-        <Button variant="primary" size="s" href="#/p/{id}/add"><Plus size={16} /> {m.t.add}</Button>
+        <div class="head-actions">
+          {#if p.decks.length && notes.length && !p.readOnly}
+            <Button variant="ghost" size="s" aria-pressed={picking} onclick={() => (picking ? stopPicking() : (picking = true))}>{picking ? m.t.cancel : m.t.moveMode}</Button>
+          {/if}
+          <Button variant="primary" size="s" href="#/p/{id}/add"><Plus size={16} /> {m.t.add}</Button>
+        </div>
       </div>
+      {#if picking}
+        <div class="pickbar">
+          <span class="muted">{m.t.picked(picked.length)}</span>
+          <Button variant="ghost" size="s" onclick={() => (picked = notes.map((n) => n.id))}>{m.t.pickAll}</Button>
+          <span class="spacer"></span>
+          <label class="visually-hidden" for="move-to">{m.t.moveTo}</label>
+          <select id="move-to" bind:value={moveTo}>
+            <option value="">{m.t.noDeck}</option>
+            {#each p.decks as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+          </select>
+          <Button variant="primary" size="s" disabled={!picked.length} onclick={moveNotes}>{m.t.moveBtn}</Button>
+        </div>
+      {/if}
       {#if overview && overview.notes > 0}
         <label class="search">
           <Search size={16} aria-hidden="true" />
@@ -419,11 +490,15 @@
         <ul>
           {#each notes as row (row.id)}
             <li>
+              {#if picking}<input type="checkbox" class="pick" checked={picked.includes(row.id)} aria-label={m.t.pick(row.sortText)} onchange={() => togglePick(row.id)} />{/if}
               <a class="note" href="#/p/{id}/edit/{row.id}">
                 <span class="t1">{row.sortText}</span>
                 <span class="t2 muted">{row.secondText}</span>
               </a>
-              <span class="tags">{#each row.tags.slice(0, 3) as t (t)}<span class="tag">{t}</span>{/each}</span>
+              <span class="tags">
+                {#if p.decks.length && selected.length !== 1}<span class="tag deck">{deckName(row.deck)}</span>{/if}
+                {#each row.tags.slice(0, 3) as t (t)}<span class="tag">{t}</span>{/each}
+              </span>
               <IconButton label={m.t.edit} href="#/p/{id}/edit/{row.id}"><Pencil size={16} /></IconButton>
               <IconButton label={m.t.delete} onclick={() => deleteNote(row)}><Trash2 size={16} /></IconButton>
             </li>
@@ -492,6 +567,12 @@
   .t2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-card); }
   .tags { display: flex; gap: 4px; }
   .tag { font-size: .6875rem; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--project) 12%, transparent); color: var(--text-muted); }
+  .tag.deck { color: var(--text); font-weight: 550; }
+  .head-actions { display: flex; gap: var(--space-2); align-items: center; }
+  .pickbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3); margin-bottom: var(--space-2); border-radius: var(--radius-m); background: color-mix(in srgb, var(--project) 8%, transparent); }
+  .pickbar select { width: auto; min-width: 140px; }
+  .pick { width: 20px; height: 20px; margin: 0 var(--space-2) 0 0; flex: none; accent-color: var(--project); }
+  .studying { margin: 0 0 var(--space-2); text-align: center; font-weight: 550; color: var(--text-muted); }
   @media (max-width: 560px) { .tags { display: none; } }
   .settings h2 { margin-bottom: var(--space-4); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }

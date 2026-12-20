@@ -32,6 +32,11 @@
           'The time on each button tells you when the card comes back. <em>New</em> cards are ones you have never seen, <em>Learning</em> ones you are just learning, <em>Due</em> ones that are ready for a review. How many new cards per day is set in the project settings.',
           'Optional: press <kbd>T</kbd> to <strong>type the answer</strong> instead of only thinking it — ANY-thing checks it for you. Made a mistake? <em>Undo</em> (<kbd>Z</kbd>) takes your last answer back.',
         ] },
+        { id: 'decks', title: 'Decks: study parts of a project', body: [
+          'A project can be split into <strong>decks</strong>, e.g. “Lesson 1”, “Lesson 2”. On the project page, <em>Decks → Create a deck</em> makes one.',
+          'Tap one or more decks to study only those; <em>All</em> studies everything together. Your choice is remembered on this device, and new cards go into the chosen deck (you can change it when adding a card).',
+          'To sort existing cards, use <em>Move to a deck</em> above the note list. The gear button next to “Decks” renames or deletes decks — when deleting, you choose whether the cards are kept (in “No deck”) or deleted too.',
+        ] },
         { id: 'storage', title: 'Where are my projects saved?', body: [
           '<strong>In this browser (recommended).</strong> The simplest way: saved automatically, works in every browser and offline. Keep in mind: another browser or device does not see it, and deleting the browser data (“clear site data”) deletes it too. So export a file now and then.',
           '<strong>As a file on this device.</strong> You pick a <code>.anything</code> file, for example in a Google Drive, OneDrive or Dropbox folder, so it is synced. Only in Chrome and Edge, and the browser may ask for permission when you open it.',
@@ -77,6 +82,11 @@
           'Die Zeit auf jedem Knopf sagt dir, wann die Karte wiederkommt. <em>Neu</em> sind Karten, die du noch nie gesehen hast, <em>Lernen</em> solche, die du gerade lernst, <em>Fällig</em> solche, die zur Wiederholung bereit sind. Wie viele neue Karten pro Tag kommen, stellst du in den Projekteinstellungen ein.',
           'Optional: Drücke <kbd>T</kbd>, um die <strong>Antwort einzutippen</strong>, statt sie nur zu denken – ANY-thing prüft sie für dich. Vertan? <em>Rückgängig</em> (<kbd>Z</kbd>) nimmt deine letzte Antwort zurück.',
         ] },
+        { id: 'decks', title: 'Stapel: Teile eines Projekts lernen', body: [
+          'Ein Projekt lässt sich in <strong>Stapel</strong> aufteilen, z. B. „Lektion 1“, „Lektion 2“. In der Projektansicht legst du mit <em>Stapel → Stapel anlegen</em> einen an.',
+          'Tippe einen oder mehrere Stapel an, um nur diese zu lernen; <em>Alle</em> lernt alles zusammen. Deine Auswahl merkt sich das Gerät, und neue Karten landen im gewählten Stapel (beim Hinzufügen kannst du ihn ändern).',
+          'Vorhandene Karten sortierst du mit <em>In Stapel verschieben</em> über der Notizliste. Über das Zahnrad neben „Stapel“ benennst du Stapel um oder löschst sie – beim Löschen wählst du, ob die Karten bleiben (unter „Ohne Stapel“) oder mitgelöscht werden.',
+        ] },
         { id: 'storage', title: 'Wo werden meine Projekte gespeichert?', body: [
           '<strong>In diesem Browser (empfohlen).</strong> Der einfachste Weg: wird automatisch gespeichert, klappt in jedem Browser und offline. Beachte: Ein anderer Browser oder ein anderes Gerät sieht es nicht, und wenn du die Browserdaten löschst („Websitedaten löschen“), ist es auch weg. Exportiere also ab und zu eine Datei.',
           '<strong>Als Datei auf diesem Gerät.</strong> Du wählst eine <code>.anything</code>-Datei, z. B. in einem Google-Drive-, OneDrive- oder Dropbox-Ordner, damit sie synchronisiert wird. Nur in Chrome und Edge, und der Browser fragt beim Öffnen evtl. nach Erlaubnis.',
@@ -121,6 +131,11 @@
           '<ul><li><strong>重来</strong>——忘了。卡片几分钟后再次出现。</li><li><strong>困难</strong>——记得，但很费劲。</li><li><strong>良好</strong>——记得。最常用的选择。</li><li><strong>简单</strong>——太简单了。卡片会隔更久再出现。</li></ul>',
           '每个按钮上的时间表示卡片何时再次出现。<em>新卡片</em>是从未见过的，<em>学习中</em>是正在学习的，<em>待复习</em>是可以复习的。每天学习多少张新卡片，可以在项目设置中调整。',
           '可选：按 <kbd>T</kbd> <strong>输入答案</strong>，而不只是在心里想——ANY-thing 会帮你检查。选错了？<em>撤销</em>（<kbd>Z</kbd>）可以收回上一个回答。',
+        ] },
+        { id: 'decks', title: '卡组：分部分学习', body: [
+          '一个项目可以分成多个<strong>卡组</strong>，例如“第 1 课”“第 2 课”。在项目页面点<em>卡组 → 新建卡组</em>即可创建。',
+          '点击一个或多个卡组，就只学习这些卡组；<em>全部</em>会一起学习所有内容。你的选择会保存在此设备上，新卡片会放进所选的卡组（添加卡片时可以更改）。',
+          '已有的卡片可以用笔记列表上方的<em>移到卡组</em>来整理。“卡组”旁的齿轮按钮可以重命名或删除卡组——删除时可以选择保留卡片（移到“未分组”）还是一起删除。',
         ] },
         { id: 'storage', title: '我的项目保存在哪里？', body: [
           '<strong>保存在此浏览器（推荐）。</strong>最简单的方式：自动保存，所有浏览器都可用，也能离线使用。请注意：其他浏览器或设备看不到它；清除浏览器数据（“清除网站数据”）也会把它删除。所以请偶尔导出一个文件。',

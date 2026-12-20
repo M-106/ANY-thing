@@ -2,6 +2,7 @@
 <!-- Details of a clicked word (F-LANG-02): meaning, pronunciation, word type, examples, the
      sentence from the text; mark it, add a note, make a card, copy it, or ask the AI. -->
 <script lang="ts">
+  import { deckForNewNotes } from '../stores/decks.svelte';
   import Bookmark from '@lucide/svelte/icons/bookmark';
   import Check from '@lucide/svelte/icons/check';
   import Copy from '@lucide/svelte/icons/copy';
@@ -251,7 +252,7 @@
     try {
       await chain;
       const w = base();
-      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }), tags: ['reader'] });
+      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }), tags: ['reader'], deck: deckForNewNotes(p.projectId, p.decks) || null });
       await save({ noteId: res.ids[0], status: w.status || 'learn', note }, m.t.cardCreated);
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });

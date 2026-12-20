@@ -131,6 +131,10 @@ Written only when the project has reader texts or words, so general projects sta
 
 `kind` ∈ `standard`, `cloze`, `occlusion` (future). Template `css` is sanitized and scoped to the card container before rendering.
 
+### 4.1 Decks (since 0.5)
+
+Optional `"decks": [{"id":"01K…","name":"Lektion 1","created":1766221000000,"m":"…"}]` groups notes inside a project, so parts can be studied alone or together. Omitted when empty. Decks are merged per id, last writer wins by `m`; a deleted deck leaves a tombstone with `kind: "deck"`. Readers older than 0.5 keep the key unchanged (unknown keys are preserved).
+
 ## 5. `notes.jsonl`
 
 ```json
@@ -139,6 +143,7 @@ Written only when the project has reader texts or words, so general projects sta
 
 - `fields` keys are field **ids**, not names (renaming a field does not touch notes).
 - Field values are a sanitized HTML subset (see §9). Media references: `<img src="media:SHA.webp">` and `[sound:SHA.mp3]`.
+- Optional `deck`: the id of a deck in `project.json` (§4.1). Missing, or pointing to a deck that no longer exists, means "in no deck". Moving a note to another deck bumps the note's `m`.
 
 ## 6. `cards.jsonl`
 

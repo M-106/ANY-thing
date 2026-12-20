@@ -13,6 +13,7 @@
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { htmlToText, textToHtml } from '../lib/util/format';
   import { messages } from '../lib/i18n/i18n.svelte';
+  import { deckForNewNotes, rememberDeckForNewNotes } from '../lib/stores/decks.svelte';
 
   const m = messages({
     en: {
@@ -24,6 +25,8 @@
       addCards: 'Add cards',
       noteType: 'Note type',
       tags: 'Tags',
+      deck: 'Deck',
+      noDeck: 'No deck',
       tagsHint: '(separated by spaces)',
       tagsPlaceholder: 'e.g. hsk1 animals',
       addedSession: (n: number) => `${n} added this session`,
@@ -48,6 +51,8 @@
       addCards: 'Karten hinzufügen',
       noteType: 'Notiztyp',
       tags: 'Schlagwörter',
+      deck: 'Stapel',
+      noDeck: 'Ohne Stapel',
       tagsHint: '(durch Leerzeichen getrennt)',
       tagsPlaceholder: 'z. B. hsk1 tiere',
       addedSession: (n) => `${n} in dieser Sitzung hinzugefügt`,
@@ -72,6 +77,8 @@
       addCards: '添加卡片',
       noteType: '笔记类型',
       tags: '标签',
+      deck: '卡组',
+      noDeck: '未分组',
       tagsHint: '（用空格分隔）',
       tagsPlaceholder: '例如 hsk1 动物',
       addedSession: (n) => `本次已添加 ${n} 条`,
@@ -98,6 +105,8 @@
   let noteTypeId = $state('');
   let values = $state<Record<string, string>>({});
   let tags = $state('');
+  let deck = $state('');
+  let deckBefore = '';
   let previews = $state<RenderedCard[]>([]);
   let busy = $state(false);
   let loadedFor = '';
@@ -118,11 +127,13 @@
         noteTypeId = n.type;
         values = Object.fromEntries(Object.entries(n.fields).map(([k, v]) => [k, htmlToText(v)]));
         tags = n.tags.join(' ');
+        deck = deckBefore = n.deck && p.decks.some((d) => d.id === n.deck) ? n.deck : '';
       }).catch((e) => toast(errorMessage(e), { kind: 'error' }));
     } else {
       noteTypeId = localStorage.getItem(`anything.lastType.${p.projectId}`) ?? p.noteTypes[0]?.id ?? '';
       if (!p.noteTypes.some((t) => t.id === noteTypeId)) noteTypeId = p.noteTypes[0]?.id ?? '';
       values = {};
+      deck = deckForNewNotes(p.projectId, p.decks);
     }
   });
 
@@ -163,10 +174,12 @@
       const tagList = tags.split(/\s+/).filter(Boolean);
       if (noteId) {
         await apply({ type: 'updateNote', id: noteId, fields: fieldsAsHtml(), tags: tagList });
+        if (deck !== deckBefore) await apply({ type: 'moveNotes', ids: [noteId], deck: deck || null });
         toast(m.t.noteSaved, { kind: 'success' });
         go(`/p/${id}`);
       } else {
-        const res = await apply({ type: 'addNote', noteType: noteType.id, fields: fieldsAsHtml(), tags: tagList });
+        const res = await apply({ type: 'addNote', noteType: noteType.id, fields: fieldsAsHtml(), tags: tagList, deck: deck || null });
+        rememberDeckForNewNotes(p.projectId, deck);
         localStorage.setItem(`anything.lastType.${p.projectId}`, noteType.id);
         added++;
         toast(m.t.added(res.ids.length - 1), { action: { label: m.t.undo, run: () => void undo() } });
@@ -220,6 +233,16 @@
             {/if}
           </div>
         {/each}
+
+        {#if p.decks.length}
+          <div class="field">
+            <label for="deck">{m.t.deck}</label>
+            <select id="deck" bind:value={deck}>
+              <option value="">{m.t.noDeck}</option>
+              {#each p.decks as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+            </select>
+          </div>
+        {/if}
 
         <div class="field">
           <label for="tags">{m.t.tags} <span class="muted">{m.t.tagsHint}</span></label>

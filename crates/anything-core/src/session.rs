@@ -16,10 +16,10 @@ use crate::answer::{self, AnswerCheck};
 use crate::builtin;
 use crate::format::{self, FormatError};
 use crate::hlc::Hlc;
-use crate::ids::{Rng, ulid};
+use crate::ids::{FastSet, Rng, ulid};
 use crate::model::{
-    Card, CardState, Counts, Extra, Manifest, ModifiedBy, Note, NoteType, Project, ProjectJson,
-    Rating, ReviewLog, Settings, Template, Tombstone,
+    Card, CardState, Counts, Deck, Extra, Manifest, ModifiedBy, Note, NoteType, Project,
+    ProjectJson, Rating, ReviewLog, Settings, Template, Tombstone,
 };
 use crate::queue::{self, Queue};
 use crate::reader::{self, ReaderText, TextRow, Word};
@@ -84,6 +84,9 @@ pub enum Command {
         note_type: String,
         fields: BTreeMap<String, String>,
         tags: Vec<String>,
+        /// Deck id (`None` or empty: in no deck).
+        #[serde(default)]
+        deck: Option<String>,
     },
     UpdateNote {
         id: String,
@@ -158,6 +161,26 @@ pub enum Command {
         word: String,
         lang: String,
     },
+    /// Create a deck. Returns its id in `ids`.
+    AddDeck {
+        name: String,
+    },
+    RenameDeck {
+        id: String,
+        name: String,
+    },
+    /// Delete a deck. Its notes leave the deck, or are deleted too with `delete_notes`.
+    DeleteDeck {
+        id: String,
+        #[serde(default)]
+        delete_notes: bool,
+    },
+    /// Put notes into a deck (`None` or empty: into no deck).
+    MoveNotes {
+        ids: Vec<String>,
+        #[serde(default)]
+        deck: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -209,6 +232,7 @@ pub struct NoteRow {
     pub tags: Vec<String>,
     pub cards: u32,
     pub created: i64,
+    pub deck: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -226,6 +250,32 @@ pub struct Overview {
     pub forecast: Vec<u32>,
     /// Consecutive study days with at least one answer, ending today (or yesterday).
     pub streak: u32,
+    /// One row per deck (and one with an empty id for notes in no deck, if there are
+    /// any). Empty when the project has no decks.
+    pub decks: Vec<DeckRow>,
+}
+
+/// A deck in the project overview, with what is to study in it today.
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeckRow {
+    /// Empty for "in no deck".
+    pub id: String,
+    pub name: String,
+    pub notes: u32,
+    pub cards: u32,
+    /// Today's queue counts for this deck alone.
+    pub queue: queue::QueueCounts,
+}
+
+/// Everything a deck deletion can change, kept for undo.
+#[derive(Clone, Debug)]
+struct DeckData {
+    notes: Vec<Note>,
+    cards: Vec<Card>,
+    reviews: Vec<ReviewLog>,
+    tombstones: Vec<Tombstone>,
+    touched: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -264,6 +314,15 @@ enum Undo {
     Word {
         id: String,
         before: Option<Word>,
+    },
+    /// Deck list before the change; `data` when notes were changed or deleted too.
+    Decks {
+        decks: Vec<Deck>,
+        data: Option<Box<DeckData>>,
+    },
+    /// Which deck each moved note was in.
+    MoveNotes {
+        before: Vec<(String, Option<String>)>,
     },
 }
 
@@ -367,6 +426,7 @@ impl ProjectSession {
             project: ProjectJson {
                 settings,
                 note_types,
+                decks: Vec::new(),
                 extra: Extra::new(),
                 unknown: Extra::new(),
             },
@@ -605,7 +665,8 @@ impl ProjectSession {
                 note_type,
                 fields,
                 tags,
-            } => self.add_note(&note_type, &fields, &tags, now),
+                deck,
+            } => self.add_note(&note_type, &fields, &tags, deck.as_deref(), now),
             Command::UpdateNote { id, fields, tags } => self.update_note(&id, &fields, &tags, now),
             Command::DeleteNote { id } => self.delete_note(&id, now),
             Command::UpdateMeta {
@@ -703,7 +764,214 @@ impl ProjectSession {
                 now,
             ),
             Command::DeleteWord { word, lang } => self.delete_word(&word, &lang, now),
+            Command::AddDeck { name } => self.add_deck(&name, now),
+            Command::RenameDeck { id, name } => self.rename_deck(&id, &name, now),
+            Command::DeleteDeck { id, delete_notes } => self.delete_deck(&id, delete_notes, now),
+            Command::MoveNotes { ids, deck } => self.move_notes(&ids, deck.as_deref(), now),
         }
+    }
+
+    // ------------------------------------------------------------ decks
+
+    fn clean_deck_name(name: &str) -> Result<String, SessionError> {
+        let name: String = name.trim().chars().take(120).collect();
+        if name.is_empty() {
+            return Err(SessionError::Invalid("A deck needs a name.".into()));
+        }
+        Ok(name)
+    }
+
+    /// A deck id given by the app: must exist (empty means "no deck").
+    fn valid_deck(&self, deck: Option<&str>) -> Result<Option<String>, SessionError> {
+        match deck.filter(|d| !d.is_empty()) {
+            None => Ok(None),
+            Some(d) if self.project.project.decks.iter().any(|x| x.id == d) => {
+                Ok(Some(d.to_owned()))
+            }
+            Some(d) => Err(not_found("deck", d)),
+        }
+    }
+
+    fn add_deck(&mut self, name: &str, now: i64) -> Result<Applied, SessionError> {
+        let name = Self::clean_deck_name(name)?;
+        if self.project.project.decks.len() >= 1000 {
+            return Err(SessionError::Invalid(
+                "A project can have at most 1000 decks.".into(),
+            ));
+        }
+        let before = self.project.project.decks.clone();
+        let deck = Deck {
+            id: self.new_id(now),
+            name,
+            created: now,
+            m: self.hlc.tick(now),
+            extra: Extra::new(),
+        };
+        let id = deck.id.clone();
+        self.project.project.decks.push(deck);
+        self.push_undo(Undo::Decks {
+            decks: before,
+            data: None,
+        });
+        Ok(Applied {
+            ids: vec![id],
+            ..Applied::default()
+        })
+    }
+
+    fn rename_deck(&mut self, id: &str, name: &str, now: i64) -> Result<Applied, SessionError> {
+        let name = Self::clean_deck_name(name)?;
+        let before = self.project.project.decks.clone();
+        let m = self.hlc.tick(now);
+        let deck = self
+            .project
+            .project
+            .decks
+            .iter_mut()
+            .find(|d| d.id == id)
+            .ok_or_else(|| not_found("deck", id))?;
+        deck.name = name;
+        deck.m = m;
+        self.push_undo(Undo::Decks {
+            decks: before,
+            data: None,
+        });
+        Ok(Applied::default())
+    }
+
+    fn delete_deck(
+        &mut self,
+        id: &str,
+        delete_notes: bool,
+        now: i64,
+    ) -> Result<Applied, SessionError> {
+        if !self.project.project.decks.iter().any(|d| d.id == id) {
+            return Err(not_found("deck", id));
+        }
+        let in_deck: Vec<String> = self
+            .project
+            .notes
+            .iter()
+            .filter(|n| n.deck.as_deref() == Some(id))
+            .map(|n| n.id.clone())
+            .collect();
+        let before = self.project.project.decks.clone();
+        let data = Box::new(DeckData {
+            notes: self.project.notes.clone(),
+            cards: if delete_notes {
+                self.project.cards.clone()
+            } else {
+                Vec::new()
+            },
+            reviews: if delete_notes {
+                self.project.reviews.clone()
+            } else {
+                Vec::new()
+            },
+            tombstones: self.project.tombstones.clone(),
+            touched: in_deck.clone(),
+        });
+        self.project.project.decks.retain(|d| d.id != id);
+        self.tombstone(id, "deck", now);
+        if delete_notes {
+            let gone: HashSet<&str> = in_deck.iter().map(String::as_str).collect();
+            self.project.notes.retain(|n| !gone.contains(n.id.as_str()));
+            let card_ids: HashSet<String> = self
+                .project
+                .cards
+                .iter()
+                .filter(|c| gone.contains(c.note.as_str()))
+                .map(|c| c.id.clone())
+                .collect();
+            self.project.cards.retain(|c| !card_ids.contains(&c.id));
+            self.project.reviews.retain(|r| !card_ids.contains(&r.card));
+            *self.first_review.get_mut() = None;
+            for n in &in_deck {
+                self.tombstone(n, "note", now);
+            }
+        } else {
+            for n in self
+                .project
+                .notes
+                .iter_mut()
+                .filter(|n| n.deck.as_deref() == Some(id))
+            {
+                n.deck = None;
+                n.m = self.hlc.tick(now);
+            }
+        }
+        self.push_undo(Undo::Decks {
+            decks: before,
+            data: Some(data),
+        });
+        Ok(Applied::default())
+    }
+
+    fn move_notes(
+        &mut self,
+        ids: &[String],
+        deck: Option<&str>,
+        now: i64,
+    ) -> Result<Applied, SessionError> {
+        let deck = self.valid_deck(deck)?;
+        if let Some(missing) = ids.iter().find(|id| self.project.note(id).is_none()) {
+            return Err(not_found("note", missing));
+        }
+        let wanted: HashSet<&str> = ids.iter().map(String::as_str).collect();
+        let mut before = Vec::new();
+        for n in self
+            .project
+            .notes
+            .iter_mut()
+            .filter(|n| wanted.contains(n.id.as_str()))
+        {
+            if n.deck == deck {
+                continue;
+            }
+            before.push((n.id.clone(), n.deck.clone()));
+            n.deck.clone_from(&deck);
+            n.m = self.hlc.tick(now);
+        }
+        if !before.is_empty() {
+            self.push_undo(Undo::MoveNotes { before });
+        }
+        Ok(Applied::default())
+    }
+
+    /// The deck a note counts as in: its deck if that still exists, else "" (no deck).
+    fn deck_of<'a>(&self, known: &HashSet<&str>, note: &'a Note) -> &'a str {
+        note.deck
+            .as_deref()
+            .filter(|d| known.contains(d))
+            .unwrap_or("")
+    }
+
+    fn deck_ids(&self) -> HashSet<&str> {
+        self.project
+            .project
+            .decks
+            .iter()
+            .map(|d| d.id.as_str())
+            .collect()
+    }
+
+    /// Notes in the selected decks ("" = in no deck); `None` = no selection (all).
+    fn scope(&self, decks: &[String]) -> Option<FastSet<&str>> {
+        if decks.is_empty() {
+            return None;
+        }
+        let known = self.deck_ids();
+        Some(
+            self.project
+                .notes
+                .iter()
+                .filter(|n| {
+                    let d = self.deck_of(&known, n);
+                    decks.iter().any(|x| x == d)
+                })
+                .map(|n| n.id.as_str())
+                .collect(),
+        )
     }
 
     fn add_note(
@@ -711,8 +979,10 @@ impl ProjectSession {
         note_type: &str,
         fields: &BTreeMap<String, String>,
         tags: &[String],
+        deck: Option<&str>,
         now: i64,
     ) -> Result<Applied, SessionError> {
+        let deck = self.valid_deck(deck)?;
         let nt = self.note_type_of(note_type)?.clone();
         let fields = Self::clean_fields(&nt, fields);
         let templates = Self::templates_with_content(&nt, &fields);
@@ -726,6 +996,7 @@ impl ProjectSession {
             note_type: nt.id.clone(),
             fields,
             tags: Self::clean_tags(tags),
+            deck,
             created: now,
             m: self.hlc.tick(now),
             extra: Extra::new(),
@@ -1256,6 +1527,40 @@ impl ProjectSession {
                     self.project.reader.words.push(w);
                 }
             }
+            Undo::Decks { mut decks, data } => {
+                for d in &mut decks {
+                    d.m = self.hlc.tick(now);
+                }
+                self.project.project.decks = decks;
+                if let Some(d) = data {
+                    let DeckData {
+                        mut notes,
+                        cards,
+                        reviews,
+                        tombstones,
+                        touched,
+                    } = *d;
+                    for n in notes.iter_mut().filter(|n| touched.contains(&n.id)) {
+                        n.m = self.hlc.tick(now);
+                    }
+                    self.project.notes = notes;
+                    // Empty when the deletion kept the notes (cards and reviews unchanged).
+                    if !cards.is_empty() || !reviews.is_empty() {
+                        self.project.cards = cards;
+                        self.project.reviews = reviews;
+                    }
+                    self.project.tombstones = tombstones;
+                }
+            }
+            Undo::MoveNotes { before } => {
+                for (id, deck) in before {
+                    let m = self.hlc.tick(now);
+                    if let Some(n) = self.project.notes.iter_mut().find(|n| n.id == id) {
+                        n.deck = deck;
+                        n.m = m;
+                    }
+                }
+            }
         }
         true
     }
@@ -1272,12 +1577,31 @@ impl ProjectSession {
         }
     }
 
+    /// The project's decks, in the order they were made.
+    #[must_use]
+    pub fn decks(&self) -> &[Deck] {
+        &self.project.project.decks
+    }
+
     /// Today's queue and the next card to show.
     #[must_use]
     pub fn queue(&self, now: i64) -> Queue {
+        self.queue_in(now, &[])
+    }
+
+    /// Today's queue for some decks only (deck ids; "" = notes in no deck; empty = all).
+    #[must_use]
+    pub fn queue_in(&self, now: i64, decks: &[String]) -> Queue {
+        let scope = self.scope(decks);
         let mut cache = self.first_review.borrow_mut();
         let first = cache.get_or_insert_with(|| queue::first_reviews(&self.project));
-        queue::build_with(&self.project, now, self.utc_offset_min, first)
+        queue::build_scoped(
+            &self.project,
+            now,
+            self.utc_offset_min,
+            first,
+            scope.as_ref(),
+        )
     }
 
     /// The four possible outcomes for the answer buttons.
@@ -1370,6 +1694,13 @@ impl ProjectSession {
     /// substring (the full search language arrives with Browse in phase 2).
     #[must_use]
     pub fn notes(&self, filter: &str, limit: usize) -> Vec<NoteRow> {
+        self.notes_in(filter, None, limit)
+    }
+
+    /// [`Self::notes`] in one deck only ("" = in no deck; `None` = all notes).
+    #[must_use]
+    pub fn notes_in(&self, filter: &str, deck: Option<&str>, limit: usize) -> Vec<NoteRow> {
+        let known = self.deck_ids();
         let filter = filter.trim().to_lowercase();
         let mut cards_per_note: HashMap<&str, u32> = HashMap::new();
         for c in &self.project.cards {
@@ -1379,6 +1710,7 @@ impl ProjectSession {
             .notes
             .iter()
             .rev()
+            .filter(|n| deck.is_none_or(|d| self.deck_of(&known, n) == d))
             .filter_map(|n| {
                 let nt = self.project.note_type(&n.note_type)?;
                 let text = |i: usize| {
@@ -1396,6 +1728,9 @@ impl ProjectSession {
                     tags: n.tags.clone(),
                     cards: cards_per_note.get(n.id.as_str()).copied().unwrap_or(0),
                     created: n.created,
+                    deck: Some(self.deck_of(&known, n))
+                        .filter(|d| !d.is_empty())
+                        .map(str::to_owned),
                 };
                 let hay = format!(
                     "{} {} {}",
@@ -1454,7 +1789,46 @@ impl ProjectSession {
             o.streak += 1;
             d -= 1;
         }
+        o.decks = self.deck_rows(now);
         o
+    }
+
+    fn deck_rows(&self, now: i64) -> Vec<DeckRow> {
+        let p = &self.project;
+        if p.project.decks.is_empty() {
+            return Vec::new();
+        }
+        let known = self.deck_ids();
+        let mut notes: HashMap<&str, u32> = HashMap::new();
+        let mut deck_of_note: HashMap<&str, &str> = HashMap::new();
+        for n in &p.notes {
+            let d = self.deck_of(&known, n);
+            *notes.entry(d).or_default() += 1;
+            deck_of_note.insert(n.id.as_str(), d);
+        }
+        let mut cards: HashMap<&str, u32> = HashMap::new();
+        for c in &p.cards {
+            if let Some(d) = deck_of_note.get(c.note.as_str()) {
+                *cards.entry(d).or_default() += 1;
+            }
+        }
+        let mut rows: Vec<DeckRow> = p
+            .project
+            .decks
+            .iter()
+            .map(|d| (d.id.as_str(), d.name.as_str()))
+            .chain(notes.contains_key("").then_some(("", "")))
+            .map(|(id, name)| DeckRow {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                notes: notes.get(id).copied().unwrap_or(0),
+                cards: cards.get(id).copied().unwrap_or(0),
+                queue: self.queue_in(now, &[id.to_owned()]).counts,
+            })
+            .collect();
+        // Decks in the order they were made; "no deck" last.
+        rows.sort_by_key(|r| r.id.is_empty());
+        rows
     }
 
     /// Serialize the project to `.anything` bytes.
@@ -1598,6 +1972,7 @@ mod tests {
                 note_type: nt,
                 fields,
                 tags: vec!["hsk1".into()],
+                deck: None,
             },
             NOW,
         )
@@ -1652,6 +2027,7 @@ mod tests {
                     note_type: nt,
                     fields,
                     tags: vec![],
+                    deck: None,
                 },
                 NOW,
             )
@@ -1691,6 +2067,7 @@ mod tests {
                 note_type: nt,
                 fields: BTreeMap::new(),
                 tags: vec![],
+                deck: None,
             },
             NOW,
         );
@@ -1893,6 +2270,7 @@ mod tests {
                         ("f_pron".to_string(), "xuéxí".to_string()),
                     ]),
                     tags: vec![],
+                    deck: None,
                 },
                 NOW,
             )
@@ -2048,5 +2426,208 @@ mod tests {
         let bytes = s.save(NOW).unwrap();
         let text = String::from_utf8_lossy(&bytes);
         assert!(!text.contains("x-reader"));
+    }
+
+    fn add_deck(s: &mut ProjectSession, name: &str) -> String {
+        s.apply(Command::AddDeck { name: name.into() }, NOW)
+            .unwrap()
+            .ids[0]
+            .clone()
+    }
+
+    fn add_in(s: &mut ProjectSession, deck: Option<&str>, term: &str) -> String {
+        let nt = s.project().project.note_types[0].id.clone();
+        let fields = BTreeMap::from([
+            ("f_term".to_string(), term.to_string()),
+            ("f_trans".to_string(), format!("{term}-x")),
+        ]);
+        s.apply(
+            Command::AddNote {
+                note_type: nt,
+                fields,
+                tags: vec![],
+                deck: deck.map(str::to_owned),
+            },
+            NOW,
+        )
+        .unwrap()
+        .ids[0]
+            .clone()
+    }
+
+    #[test]
+    fn decks_limit_the_queue_and_show_in_the_overview() {
+        let mut s = session();
+        assert!(s.overview(NOW).decks.is_empty());
+        let a = add_deck(&mut s, "Lektion 1");
+        let b = add_deck(&mut s, " Lektion 2 ");
+        add_in(&mut s, Some(&a), "Hund");
+        add_in(&mut s, Some(&a), "Katze");
+        add_in(&mut s, Some(&b), "Maus");
+        add_in(&mut s, None, "Haus");
+        let all = s.queue(NOW).counts.new;
+        let in_a = s.queue_in(NOW, std::slice::from_ref(&a)).counts.new;
+        let in_b = s.queue_in(NOW, std::slice::from_ref(&b)).counts.new;
+        let none = s.queue_in(NOW, &[String::new()]).counts.new;
+        assert!(in_a > 0 && in_b > 0 && none > 0);
+        assert_eq!(in_a + in_b + none, all);
+        assert_eq!(in_a, 2 * in_b);
+        assert_eq!(
+            s.queue_in(NOW, &[a.clone(), b.clone()]).counts.new,
+            in_a + in_b
+        );
+        // The next card comes from the selection.
+        let next = s.queue_in(NOW, std::slice::from_ref(&b)).next.unwrap();
+        let note = &s.project().card(&next).unwrap().note;
+        assert_eq!(
+            s.project().note(note).unwrap().deck.as_deref(),
+            Some(b.as_str())
+        );
+
+        let rows = s.overview(NOW).decks;
+        assert_eq!(
+            rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
+            ["Lektion 1", "Lektion 2", ""]
+        );
+        assert_eq!(rows[0].notes, 2);
+        assert_eq!(rows[0].queue.new, in_a);
+        assert_eq!(s.notes_in("", Some(&a), 50).len(), 2);
+        assert_eq!(s.notes_in("", Some(""), 50).len(), 1);
+        assert_eq!(s.notes_in("", None, 50).len(), 4);
+    }
+
+    #[test]
+    fn deck_commands_validate_and_undo() {
+        let mut s = session();
+        assert!(
+            s.apply(Command::AddDeck { name: "  ".into() }, NOW)
+                .is_err()
+        );
+        let a = add_deck(&mut s, "A");
+        let nt = s.project().project.note_types[0].id.clone();
+        let bad = s.apply(
+            Command::AddNote {
+                note_type: nt,
+                fields: BTreeMap::from([("f_term".to_string(), "x".to_string())]),
+                tags: vec![],
+                deck: Some("nope".into()),
+            },
+            NOW,
+        );
+        assert!(bad.is_err());
+        s.apply(
+            Command::RenameDeck {
+                id: a.clone(),
+                name: "Basics".into(),
+            },
+            NOW,
+        )
+        .unwrap();
+        assert_eq!(s.project().project.decks[0].name, "Basics");
+        assert!(s.undo(NOW));
+        assert_eq!(s.project().project.decks[0].name, "A");
+
+        let n = add_in(&mut s, None, "Hund");
+        s.apply(
+            Command::MoveNotes {
+                ids: vec![n.clone()],
+                deck: Some(a.clone()),
+            },
+            NOW,
+        )
+        .unwrap();
+        assert_eq!(
+            s.project().note(&n).unwrap().deck.as_deref(),
+            Some(a.as_str())
+        );
+        assert!(s.undo(NOW));
+        assert_eq!(s.project().note(&n).unwrap().deck, None);
+        assert!(
+            s.apply(
+                Command::MoveNotes {
+                    ids: vec!["missing".into()],
+                    deck: None
+                },
+                NOW
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn deleting_a_deck_keeps_or_deletes_its_notes() {
+        let mut s = session();
+        let a = add_deck(&mut s, "A");
+        let n = add_in(&mut s, Some(&a), "Hund");
+        add_in(&mut s, None, "Haus");
+        let card = s.queue_in(NOW, std::slice::from_ref(&a)).next.unwrap();
+        s.answer(&card, Rating::Good, 1000, NOW).unwrap();
+
+        // Keep the notes: they leave the deck.
+        s.apply(
+            Command::DeleteDeck {
+                id: a.clone(),
+                delete_notes: false,
+            },
+            NOW,
+        )
+        .unwrap();
+        assert!(s.project().project.decks.is_empty());
+        assert_eq!(s.project().note(&n).unwrap().deck, None);
+        assert_eq!(s.project().notes.len(), 2);
+        assert!(s.undo(NOW));
+        assert_eq!(
+            s.project().note(&n).unwrap().deck.as_deref(),
+            Some(a.as_str())
+        );
+
+        // Delete the notes too: cards and reviews go, and undo brings everything back.
+        let reviews = s.project().reviews.len();
+        s.apply(
+            Command::DeleteDeck {
+                id: a.clone(),
+                delete_notes: true,
+            },
+            NOW,
+        )
+        .unwrap();
+        assert!(s.project().note(&n).is_none());
+        assert_eq!(s.project().notes.len(), 1);
+        assert!(s.project().cards.iter().all(|c| c.note != n));
+        assert!(s.project().reviews.len() < reviews);
+        assert!(
+            s.project()
+                .tombstones
+                .iter()
+                .any(|t| t.id == n && t.kind == "note")
+        );
+        assert!(s.undo(NOW));
+        assert_eq!(s.project().notes.len(), 2);
+        assert_eq!(s.project().reviews.len(), reviews);
+        assert_eq!(s.project().project.decks.len(), 1);
+        assert!(!s.project().tombstones.iter().any(|t| t.id == n));
+    }
+
+    #[test]
+    fn decks_survive_save_and_open() {
+        let mut s = session();
+        let a = add_deck(&mut s, "Lektion 1");
+        let n = add_in(&mut s, Some(&a), "Hund");
+        let bytes = s.save(NOW).unwrap();
+        let r = ProjectSession::open(&bytes, "dev_U", "test", 2).unwrap();
+        assert_eq!(r.project().project.decks.len(), 1);
+        assert_eq!(r.project().project.decks[0].name, "Lektion 1");
+        assert_eq!(
+            r.project().note(&n).unwrap().deck.as_deref(),
+            Some(a.as_str())
+        );
+        // A note in a deck that no longer exists counts as "no deck".
+        let mut s = r;
+        s.project.project.decks.clear();
+        assert_eq!(s.notes_in("", Some(""), 10).len(), 1);
+        assert_eq!(
+            s.queue_in(NOW, &[String::new()]).counts.new,
+            s.queue(NOW).counts.new
+        );
     }
 }

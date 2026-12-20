@@ -44,6 +44,7 @@ fn large_project_stays_fast() {
                     note_type: nt.clone(),
                     fields,
                     tags: vec!["bench".into()],
+                    deck: None,
                 },
                 NOW,
             )

@@ -2,6 +2,7 @@
 <!-- Word list of a language project (F-LANG-04/05): filter by status, text or search; copy
      one, the selection or everything shown; make cards; edit meaning and note. -->
 <script lang="ts">
+  import { deckForNewNotes } from '../lib/stores/decks.svelte';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Copy from '@lucide/svelte/icons/copy';
   import Plus from '@lucide/svelte/icons/plus';
@@ -226,7 +227,7 @@
     let made = 0;
     for (const w of list.map((x) => fresh.get(x.id) ?? x).filter((x) => !x.noteId)) {
       try {
-        const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, w), tags: ['reader'] });
+        const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, w), tags: ['reader'], deck: p ? deckForNewNotes(p.projectId, p.decks) || null : null });
         await apply({ type: 'saveWord', ...toInput(w), noteId: res.ids[0], status: w.status || 'learn' });
         made++;
       } catch (e) {

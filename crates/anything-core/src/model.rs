@@ -87,6 +87,9 @@ pub struct ProjectJson {
     pub settings: Settings,
     #[serde(default)]
     pub note_types: Vec<NoteType>,
+    /// Decks ("packs") inside the project. Notes refer to one by id; empty = no decks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decks: Vec<Deck>,
     #[serde(default)]
     pub extra: Extra,
     #[serde(flatten)]
@@ -192,6 +195,22 @@ impl NoteType {
     }
 }
 
+// ---------------------------------------------------------------- decks
+
+/// A deck groups notes inside a project (e.g. "Lesson 1"), so they can be studied
+/// on their own or together with the others.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Deck {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub created: i64,
+    #[serde(default)]
+    pub m: String,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
 // ---------------------------------------------------------------- notes / cards / reviews
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -204,6 +223,9 @@ pub struct Note {
     pub fields: BTreeMap<String, String>,
     #[serde(default)]
     pub tags: Vec<String>,
+    /// The deck this note belongs to (`None`: in no deck).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck: Option<String>,
     #[serde(default)]
     pub created: i64,
     #[serde(default)]

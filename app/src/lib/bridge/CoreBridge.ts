@@ -3,6 +3,7 @@
 // Implementations: WasmBridge (web, this phase) and TauriBridge (optional apps, track A1).
 
 import type {
+  Deck,
   AnswerCheck, Applied, Command, Manifest, Note, NoteRow, NoteType, Outcome, Overview, ProjectMeta, Queue,
   Rating, ReaderText, RenderedCard, Settings, TextRow, Word,
 } from './types';
@@ -30,13 +31,16 @@ export interface CoreBridge {
   /** Ids for the records the next apply/answer creates (crash-journal replay). */
   reuseIds(h: Handle, ids: string[]): Promise<void>;
 
-  queue(h: Handle, now: number): Promise<Queue>;
+  /** `decks`: deck ids to study ("" = notes in no deck); empty or missing = all. */
+  queue(h: Handle, now: number, decks?: string[]): Promise<Queue>;
+  decks(h: Handle): Promise<Deck[]>;
   overview(h: Handle, now: number): Promise<Overview>;
   previewAnswers(h: Handle, card: string, now: number): Promise<Outcome[]>;
   render(h: Handle, card: string): Promise<RenderedCard>;
   checkAnswer(h: Handle, card: string, typed: string): Promise<AnswerCheck>;
   previewNote(h: Handle, noteType: string, fields: Record<string, string>): Promise<RenderedCard[]>;
-  notes(h: Handle, filter: string, limit: number): Promise<NoteRow[]>;
+  /** `deck`: only notes in this deck ("" = in no deck). */
+  notes(h: Handle, filter: string, limit: number, deck?: string | null): Promise<NoteRow[]>;
   texts(h: Handle): Promise<TextRow[]>;
   text(h: Handle, id: string): Promise<ReaderText>;
   words(h: Handle): Promise<Word[]>;

@@ -175,10 +175,20 @@ impl Session {
         self.inner.undo(ms(now))
     }
 
+    /// The project's decks (`[{ id, name, created }]`).
+    ///
     /// # Errors
     /// Never in practice.
-    pub fn queue(&self, now: f64) -> Result<JsValue, JsError> {
-        to_js(&self.inner.queue(ms(now)))
+    pub fn decks(&self) -> Result<JsValue, JsError> {
+        to_js(self.inner.decks())
+    }
+
+    /// Today's queue for the given decks (deck ids, "" = notes in no deck; empty = all).
+    ///
+    /// # Errors
+    /// Never in practice.
+    pub fn queue(&self, now: f64, decks: Vec<String>) -> Result<JsValue, JsError> {
+        to_js(&self.inner.queue_in(ms(now), &decks))
     }
 
     /// # Errors
@@ -217,10 +227,17 @@ impl Session {
         to_js(&self.inner.preview_note(note_type, &fields).map_err(err)?)
     }
 
+    /// Notes matching `filter`, newest first; `deck` limits them to one deck ("" = in no deck).
+    ///
     /// # Errors
     /// Never in practice.
-    pub fn notes(&self, filter: &str, limit: u32) -> Result<JsValue, JsError> {
-        to_js(&self.inner.notes(filter, limit as usize))
+    pub fn notes(
+        &self,
+        filter: &str,
+        limit: u32,
+        deck: Option<String>,
+    ) -> Result<JsValue, JsError> {
+        to_js(&self.inner.notes_in(filter, deck.as_deref(), limit as usize))
     }
 
     /// Reader texts (language projects), newest first, without bodies.
