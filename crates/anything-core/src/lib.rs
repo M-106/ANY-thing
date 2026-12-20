@@ -15,6 +15,7 @@ pub mod hlc;
 pub mod ids;
 pub mod model;
 pub mod queue;
+pub mod reader;
 pub mod sanitize;
 pub mod scheduler;
 pub mod session;

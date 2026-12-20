@@ -1,0 +1,325 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- Details of a clicked word (F-LANG-02): meaning, pronunciation, word type, examples, the
+     sentence from the text; mark it, add a note, make a card, copy it, or ask the AI. -->
+<script lang="ts">
+  import Bookmark from '@lucide/svelte/icons/bookmark';
+  import Check from '@lucide/svelte/icons/check';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Flame from '@lucide/svelte/icons/flame';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import Volume2 from '@lucide/svelte/icons/volume-2';
+  import X from '@lucide/svelte/icons/x';
+  import Button from '../design/Button.svelte';
+  import IconButton from '../design/IconButton.svelte';
+  import type { Word, WordInput, WordStatus } from '../bridge/types';
+  import { aiReady, explain, loadAi, type Explanation } from '../language/ai';
+  import { copyText, formatWords } from '../language/copy';
+  import { isWordType, posLabel, summarize, type Lookup } from '../language/dict';
+  import { dictionary, lookup } from '../language/dictionary.svelte';
+  import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../language/project';
+  import { germanForms, isChinese } from '../language/segment';
+  import type { Entry } from '../language/dict';
+  import { canSpeak, speak } from '../language/speech';
+  import { apply, current } from '../stores/project.svelte';
+  import { prefs } from '../stores/prefs.svelte';
+  import { errorMessage, toast } from '../stores/toast.svelte';
+
+  let {
+    word,
+    lang,
+    userLang,
+    sentence = '',
+    source = null,
+    saved,
+    onclose,
+  }: {
+    word: string;
+    lang: string;
+    userLang: string;
+    sentence?: string;
+    source?: string | null;
+    /** The word-list entry, if this word is saved. */
+    saved: Word | undefined;
+    onclose: () => void;
+  } = $props();
+
+  const p = $derived(current.p);
+  let result = $state<Lookup | null>(null);
+  let note = $state('');
+  let ai = $state<Explanation | null>(null);
+  let aiBusy = $state(false);
+  let aiError = $state('');
+  let aiAbort: AbortController | null = null;
+  const aiSettings = loadAi();
+  const zh = $derived(isChinese(lang));
+  const nt = $derived(p ? languageNoteType(p.noteTypes) : undefined);
+
+  // Look the word up whenever it (or the dictionary) changes.
+  $effect(() => {
+    const w = word;
+    const l = lang;
+    void dictionary.status;
+    result = null;
+    ai = null;
+    aiError = '';
+    aiAbort?.abort();
+    void lookup(w, l).then((r) => {
+      if (w === word) result = r;
+    });
+  });
+
+  $effect(() => {
+    note = saved?.note ?? '';
+  });
+
+  const first = $derived(result?.entries[0]);
+  const pron = $derived(saved?.pron || (zh ? (first?.pinyin ?? '') : ''));
+  // Word types only (Noun, Verb …); subject tags such as "Lit" or "Med" are left out.
+  // For a German word, show the meanings that contain it (家 has many others).
+  const forms = $derived(zh ? [] : germanForms(word));
+  function senses(e: Entry) {
+    if (zh) return e.senses.slice(0, 6);
+    const hit = e.senses.filter((s) => forms.some((f) => s.text.toLowerCase().includes(f)));
+    return (hit.length ? hit : e.senses).slice(0, 2);
+  }
+
+  const posList = $derived(!zh ? [] : [...new Set((first?.senses ?? []).flatMap((s) => s.pos).filter(isWordType))].map(posLabel).slice(0, 4));
+
+  /** The entry saved for this word: what the user has, or what the dictionary says. */
+  function base(): WordInput {
+    if (saved) return toInput(saved);
+    const s = result ? summarize(result, lang) : { pron: '', pos: '', meaning: '', examples: [] };
+    const examples = sentence && !s.examples.some((e) => e.startsWith(sentence)) ? [sentence, ...s.examples] : s.examples;
+    return { word, lang, status: '', note: '', ...s, examples: examples.slice(0, 3), source, noteId: null };
+  }
+
+  async function save(patch: Partial<WordInput>, message?: string) {
+    if (!p) return;
+    const next = { ...base(), ...patch };
+    try {
+      if (!next.status && !next.note.trim() && !next.noteId) {
+        if (saved) await apply({ type: 'deleteWord', word: saved.word, lang: saved.lang });
+      } else {
+        await apply({ type: 'saveWord', ...next });
+      }
+      if (message) toast(message, { kind: 'success' });
+    } catch (e) {
+      toast(errorMessage(e), { kind: 'error' });
+    }
+  }
+
+  function setStatus(s: WordStatus) {
+    const status = saved?.status === s ? '' : s;
+    void save({ status });
+  }
+
+  function saveNote() {
+    if (note.trim() === (saved?.note ?? '').trim()) return;
+    void save({ note });
+  }
+
+  async function makeCard() {
+    if (!p || !nt) return;
+    const w = base();
+    try {
+      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }), tags: ['reader'] });
+      await save({ noteId: res.ids[0], status: w.status || 'learn', note }, 'Card created — it appears in your next study session.');
+    } catch (e) {
+      toast(errorMessage(e), { kind: 'error' });
+    }
+  }
+
+  async function copy() {
+    try {
+      await copyText(formatWords([{ ...base(), note }], prefs.copyFormat));
+      toast('Copied');
+    } catch (e) {
+      toast(errorMessage(e), { kind: 'error' });
+    }
+  }
+
+  async function askAi() {
+    aiAbort?.abort();
+    aiAbort = new AbortController();
+    aiBusy = true;
+    aiError = '';
+    try {
+      ai = await explain(aiSettings, { word, sentence: sentence || word, lang, userLang }, aiAbort.signal);
+    } catch (e) {
+      if ((e as DOMException)?.name !== 'AbortError') aiError = errorMessage(e);
+    } finally {
+      aiBusy = false;
+    }
+  }
+
+  function useAi() {
+    if (!ai) return;
+    const w = base();
+    const examples = [...w.examples, ...ai.examples.filter((x) => !w.examples.includes(x))].slice(0, 5);
+    void save(
+      {
+        status: w.status || 'learn',
+        meaning: w.meaning || ai.meaning,
+        pos: w.pos || ai.pos,
+        examples,
+        note: note || '',
+      },
+      'Saved to your word list',
+    );
+  }
+
+</script>
+
+<aside class="panel" aria-label="Word details">
+  <header>
+    <div class="headword">
+      <span class="word" lang={lang}>{word}</span>
+      {#if pron}<span class="pron">{pron}</span>{/if}
+    </div>
+    <div class="tools">
+      {#if canSpeak}<IconButton label="Listen" onclick={() => speak(word, lang)}><Volume2 size={18} /></IconButton>{/if}
+      <IconButton label="Copy" onclick={copy}><Copy size={18} /></IconButton>
+      <IconButton label="Close (Esc)" onclick={onclose}><X size={18} /></IconButton>
+    </div>
+  </header>
+
+  {#if posList.length}<div class="chips">{#each posList as l (l)}<span class="chip">{l}</span>{/each}</div>{/if}
+
+  <div class="status" role="group" aria-label="Mark this word">
+    <button type="button" class="st learn" class:on={saved?.status === 'learn'} aria-pressed={saved?.status === 'learn'} onclick={() => setStatus('learn')}><Bookmark size={16} /> {STATUS_LABELS.learn}</button>
+    <button type="button" class="st hard" class:on={saved?.status === 'hard'} aria-pressed={saved?.status === 'hard'} onclick={() => setStatus('hard')}><Flame size={16} /> {STATUS_LABELS.hard}</button>
+    <button type="button" class="st known" class:on={saved?.status === 'known'} aria-pressed={saved?.status === 'known'} onclick={() => setStatus('known')}><Check size={16} /> {STATUS_LABELS.known}</button>
+  </div>
+
+  <section class="meanings">
+    {#if dictionary.status === 'loading'}
+      <p class="muted">Loading the dictionary…</p>
+    {:else if dictionary.status !== 'ready'}
+      <p class="muted">No dictionary loaded{dictionary.status === 'missing' ? ' on this site' : ''}. You can still mark the word, add a note{aiReady(aiSettings) ? ' or ask the AI' : ''}.</p>
+    {:else if result && result.entries.length}
+      {#if !zh && result.found && result.found !== word.toLowerCase()}<p class="muted small">Dictionary form: <strong>{result.found}</strong></p>{/if}
+      {#each zh ? result.entries.slice(0, 3) : result.entries.slice(0, 6) as e, ei (ei)}
+        <div class="entry">
+          {#if !zh || result.entries.length > 1}
+            <div class="ehead">
+              <span class="ezh" lang="zh-CN">{e.simp}</span>
+              {#if e.trad !== e.simp}<span class="muted small" lang="zh-TW">{e.trad}</span>{/if}
+              <span class="epin">{e.pinyin}</span>
+              {#if canSpeak && !zh}<IconButton label="Listen to {e.simp}" onclick={() => speak(e.simp, 'zh-CN')}><Volume2 size={14} /></IconButton>{/if}
+            </div>
+          {/if}
+          {#if e.senses.length}
+            <ol>
+              {#each senses(e) as s, si (si)}
+                <li>
+                  {s.text}{#if s.pos.some(isWordType)}<span class="muted small sp">· {s.pos.filter(isWordType).map(posLabel).join(', ')}</span>{/if}
+                  {#each s.examples.slice(0, 2) as x, xi (xi)}
+                    <div class="ex"><span lang="zh-CN">{x.zh}</span> <span class="muted">— {x.de}</span></div>
+                  {/each}
+                </li>
+              {/each}
+            </ol>
+          {:else if e.en}
+            <p><span class="chip en">English</span> {e.en}</p>
+          {/if}
+        </div>
+      {/each}
+    {:else if result && result.parts.length}
+      <p class="muted small">Not in the dictionary as one word. Its characters:</p>
+      {#each result.parts as part (part.word)}
+        <div class="entry part">
+          <span class="ezh" lang="zh-CN">{part.word}</span>
+          {#if part.entries[0]}
+            <span class="epin">{part.entries[0].pinyin}</span>
+            <span>{part.entries[0].senses[0]?.text ?? part.entries[0].en}</span>
+          {:else}<span class="muted">—</span>{/if}
+        </div>
+      {/each}
+    {:else if result}
+      <p class="muted">Not found in the dictionary.</p>
+    {/if}
+  </section>
+
+  {#if sentence}
+    <section class="context">
+      <h3>In your text</h3>
+      <p lang={lang}>
+        {sentence}
+        {#if canSpeak}<IconButton label="Listen to the sentence" onclick={() => speak(sentence, lang)}><Volume2 size={14} /></IconButton>{/if}
+      </p>
+    </section>
+  {/if}
+
+  <label class="note">
+    <span>Your note</span>
+    <textarea rows="2" bind:value={note} onblur={saveNote} placeholder="e.g. a memory hook, where you saw it…" maxlength="4000"></textarea>
+  </label>
+
+  <div class="actions">
+    {#if nt}
+      {#if saved?.noteId}
+        <Button size="s" href="#/p/{p?.projectId}/edit/{saved.noteId}"><Check size={16} /> Card made · edit</Button>
+      {:else}
+        <Button variant="primary" size="s" onclick={makeCard}><Plus size={16} /> Make card</Button>
+      {/if}
+    {/if}
+    {#if aiReady(aiSettings)}
+      <Button size="s" onclick={askAi} disabled={aiBusy}><Sparkles size={16} /> {aiBusy ? 'Asking…' : 'Explain in context'}</Button>
+    {:else}
+      <a class="small muted setup" href="#/settings#ai">Set up the AI helper</a>
+    {/if}
+  </div>
+
+  {#if aiError}<p class="error small">{aiError}</p>{/if}
+  {#if ai}
+    <section class="ai" aria-live="polite">
+      <h3><Sparkles size={14} /> AI explanation <span class="muted small">(can be wrong)</span></h3>
+      {#if ai.meaning}<p><strong>{ai.meaning}</strong>{#if ai.pos} <span class="muted small">· {ai.pos}</span>{/if}</p>{/if}
+      {#if ai.explanation}<p class="pre">{ai.explanation}</p>{/if}
+      {#if ai.translation}<p class="muted">„{ai.translation}“</p>{/if}
+      {#each ai.examples as x, i (i)}<div class="ex" lang={lang}>{x}</div>{/each}
+      {#if ai.meaning || ai.examples.length}<Button size="s" variant="ghost" onclick={useAi}>Save to word list</Button>{/if}
+    </section>
+  {/if}
+</aside>
+
+<style>
+  .panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+  header { display: flex; align-items: flex-start; gap: var(--space-2); }
+  .headword { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .word { font-family: var(--font-card); font-size: 2rem; font-weight: 600; line-height: 1.2; word-break: break-word; }
+  .pron { color: var(--accent-500); font-size: 1.0625rem; font-weight: 550; }
+  .tools { display: flex; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: .75rem; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent-500) 12%, transparent); font-weight: 550; }
+  .chip.en { background: color-mix(in srgb, var(--text-muted) 15%, transparent); }
+  .status { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .st {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 0 6px;
+    border-radius: var(--radius-s); border: 1px solid var(--border); background: var(--surface); color: inherit;
+    font: inherit; font-size: .8125rem; font-weight: 550; cursor: pointer;
+  }
+  .st.on.learn { background: color-mix(in srgb, var(--accent-500) 18%, var(--surface)); border-color: var(--accent-500); }
+  .st.on.hard { background: color-mix(in srgb, var(--again) 16%, var(--surface)); border-color: var(--again); }
+  .st.on.known { background: color-mix(in srgb, var(--good) 16%, var(--surface)); border-color: var(--good); }
+  .meanings { display: flex; flex-direction: column; gap: var(--space-3); }
+  .entry { display: flex; flex-direction: column; gap: 4px; }
+  .entry.part { flex-direction: row; gap: var(--space-2); align-items: baseline; }
+  .ehead { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+  .ezh { font-family: var(--font-card); font-size: 1.25rem; font-weight: 600; }
+  .epin { color: var(--accent-500); font-weight: 550; }
+  ol { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 6px; }
+  .ex { font-size: .875rem; margin-top: 2px; }
+  h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin-bottom: 4px; display: flex; align-items: center; gap: 4px; }
+  .context p { font-family: var(--font-card); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .note { display: flex; flex-direction: column; gap: 4px; font-size: .8125rem; font-weight: 550; }
+  textarea { resize: vertical; font: inherit; font-weight: 400; }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+  .setup { text-decoration: underline; }
+  .ai { border-top: 1px solid var(--border); padding-top: var(--space-3); display: flex; flex-direction: column; gap: 6px; }
+  .pre { white-space: pre-wrap; }
+  .error { color: var(--again); }
+  .sp { margin-left: 6px; }
+  .small { font-size: .8125rem; }
+</style>

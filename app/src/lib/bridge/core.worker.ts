@@ -53,6 +53,9 @@ const api: CoreBridge = {
   async checkAnswer(h, card, typed) { return get(h).checkAnswer(card, typed); },
   async previewNote(h, noteType, fields) { return get(h).previewNote(noteType, fields); },
   async notes(h, filter, limit) { return get(h).notes(filter, limit); },
+  async texts(h) { return get(h).texts(); },
+  async text(h, id) { return get(h).text(id); },
+  async words(h) { return get(h).words(); },
   async save(h, now) {
     const bytes = get(h).save(now);
     return Comlink.transfer(bytes, [bytes.buffer]);

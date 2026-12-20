@@ -1,6 +1,7 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
 <script lang="ts">
   import Backups from '../lib/components/Backups.svelte';
+  import LanguageSettings from '../lib/components/LanguageSettings.svelte';
   import Button from '../lib/design/Button.svelte';
   import Kbd from '../lib/design/Kbd.svelte';
   import Segmented from '../lib/design/Segmented.svelte';
@@ -37,7 +38,7 @@
   const shortcuts: [string, string][] = [
     ['Space / Enter', 'Show answer'], ['1 – 4', 'Again · Hard · Good · Easy'], ['Space (after reveal)', 'Good'],
     ['T', 'Type answers on/off (per project)'], ['Enter (typing)', 'Check typed answer'],
-    ['U or Ctrl+Z', 'Undo last answer'], ['R', 'Play audio'], ['Esc', 'Leave review'], ['Ctrl+Enter', 'Add note (editor)'],
+    ['U or Ctrl+Z', 'Undo last answer'], ['R', 'Play audio'], ['Esc', 'Leave review · close word details'], ['Ctrl+Enter', 'Add note (editor)'], ['← →', 'Next or previous word (reader)'],
   ];
 </script>
 
@@ -87,6 +88,8 @@
     <p class="muted small">{pwa.offlineReady ? '✓ Works offline on this device.' : 'Offline use is available after the first full load of the published app.'}</p>
   </div>
 
+  <LanguageSettings />
+
   <div class="panel">
     <h2>Keyboard shortcuts</h2>
     <dl class="keys">
@@ -100,7 +103,7 @@
     <h2>Your data</h2>
     <p class="muted">
       ANY-thing has no server and no account. Each project is one <code>.anything</code> file — in this browser or on your device.
-      Nothing is sent anywhere. Use <em>Export file</em> on a project to back it up or move it to another device.
+      Nothing is sent anywhere — unless you set up the optional AI helper, which sends only the word and sentence you ask about. Use <em>Export file</em> on a project to back it up or move it to another device.
     </p>
   </div>
 

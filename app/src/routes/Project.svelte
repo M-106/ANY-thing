@@ -9,13 +9,15 @@
   import Settings from '@lucide/svelte/icons/settings';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Flame from '@lucide/svelte/icons/flame';
+  import BookOpen from '@lucide/svelte/icons/book-open';
+  import Bookmark from '@lucide/svelte/icons/bookmark';
   import Button from '../lib/design/Button.svelte';
   import IconButton from '../lib/design/IconButton.svelte';
   import LocationBadge from '../lib/components/LocationBadge.svelte';
   import SyncStatus from '../lib/components/SyncStatus.svelte';
   import Sparkline from '../lib/components/Sparkline.svelte';
   import { core } from '../lib/bridge';
-  import type { NoteRow, Overview, Settings as ProjectSettings } from '../lib/bridge/types';
+  import { isLanguageProject, type NoteRow, type Overview, type Settings as ProjectSettings, type Word } from '../lib/bridge/types';
   import Backups from '../lib/components/Backups.svelte';
   import { apply, current, exportCurrent, forget, undo } from '../lib/stores/project.svelte';
   import { go } from '../lib/stores/router.svelte';
@@ -33,15 +35,23 @@
   let editName = $state('');
   let editIcon = $state('');
   let editColor = $state('');
+  let words = $state<Word[]>([]);
+  let textCount = $state(0);
+  const language = $derived(p ? isLanguageProject(p.manifest) : false);
 
   $effect(() => {
     if (!p) return;
     void p.rev;
     const f = filter;
     const h = p.handle;
+    const isLang = language;
     void (async () => {
       overview = await core.overview(h, Date.now());
       notes = await core.notes(h, f, 200);
+      if (isLang) {
+        words = await core.words(h);
+        textCount = (await core.texts(h)).length;
+      }
     })();
   });
 
@@ -152,6 +162,19 @@
       </form>
     {/if}
 
+    {#if language}
+      <div class="lang">
+        <a class="act panel" href="#/p/{id}/read">
+          <span class="ai"><BookOpen size={22} /></span>
+          <span class="at"><strong>Read</strong><span class="muted">{textCount ? plural(textCount, 'text') : 'Paste a text, tap words'}</span></span>
+        </a>
+        <a class="act panel" href="#/p/{id}/words">
+          <span class="ai"><Bookmark size={22} /></span>
+          <span class="at"><strong>Words</strong><span class="muted">{words.length ? `${plural(words.length, 'word')} · ${words.filter((w) => w.status === 'learn' || w.status === 'hard').length} to learn` : 'Your saved words'}</span></span>
+        </a>
+      </div>
+    {/if}
+
     <div class="study panel">
       <div class="nums">
         <div class="num new"><span class="n">{q?.new ?? '–'}</span><span class="l">New</span></div>
@@ -208,6 +231,13 @@
 {/if}
 
 <style>
+  .lang { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+  @media (max-width: 480px) { .lang { grid-template-columns: 1fr; } }
+  .act { display: flex; align-items: center; gap: var(--space-3); color: inherit; text-decoration: none; padding: var(--space-4); transition: transform .12s, box-shadow .12s; }
+  .act:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); }
+  .act .ai { width: 48px; height: 48px; flex: none; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--project) 16%, transparent); color: var(--project); }
+  .at { display: flex; flex-direction: column; min-width: 0; }
+  .at .muted { font-size: .8125rem; }
   .backups-box { border-top: 1px solid var(--border); padding-top: var(--space-3); }
   .backups-box summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; }
   .page { max-width: 880px; margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); }

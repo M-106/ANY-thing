@@ -64,6 +64,10 @@ Step 'Building the Rust core to WebAssembly'
 pnpm.cmd wasm
 if ($LASTEXITCODE -ne 0) { throw 'Building the WebAssembly core failed.' }
 
+Step 'Building the Chinese-German dictionary (downloads about 15 MB once)'
+node scripts/build-dict.mjs
+if ($LASTEXITCODE -ne 0) { Write-Host '  The dictionary could not be built. Language projects work without it; retry later with: pnpm.cmd dict' -ForegroundColor Yellow }
+
 Write-Host "`nSetup complete." -ForegroundColor Green
 Write-Host 'Start the app:   .\start.cmd      (opens http://localhost:5173)'
 Write-Host 'Run all tests:   .\test.cmd'

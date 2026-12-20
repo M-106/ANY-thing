@@ -7,6 +7,9 @@
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { supportsFilePicker } from '../lib/storage/files';
+  import type { Preset } from '../lib/bridge/types';
+  import BookOpen from '@lucide/svelte/icons/book-open';
+  import Layers from '@lucide/svelte/icons/layers';
 
   const ICONS = ['📚', '🇨🇳', '🇬🇧', '🇫🇷', '🇪🇸', '🇯🇵', '🧬', '⚕️', '⚖️', '💻', '🎵', '🌍', '🧠', '🔬', '📐', '🎨'];
   const COLORS = ['#6E56F8', '#E5484D', '#F76B15', '#FFB224', '#30A46C', '#12A594', '#0090FF', '#D6409F'];
@@ -19,6 +22,7 @@
   let description = $state('');
   let icon = $state('📚');
   let color = $state('#6E56F8');
+  let preset = $state<Preset>('language');
   let frontLang = $state('de');
   let backLang = $state('zh-CN');
   let where = $state<'browser' | 'file'>('browser');
@@ -29,8 +33,8 @@
     if (!name.trim()) return;
     busy = true;
     try {
-      const id = await createProject({ name, description, icon, color, frontLang, backLang }, where);
-      go(`/p/${id}/add`);
+      const id = await createProject({ name, description, icon, color, frontLang, backLang, preset }, where);
+      go(preset === 'language' ? `/p/${id}/read` : `/p/${id}/add`);
     } catch (err) {
       if ((err as DOMException)?.name !== 'AbortError') toast(errorMessage(err), { kind: 'error' });
     } finally {
@@ -46,6 +50,24 @@
   </header>
 
   <form class="form glass" onsubmit={create}>
+    <fieldset>
+      <legend>What do you want to learn?</legend>
+      <div class="presets">
+        <label class="preset" class:on={preset === 'language'}>
+          <input type="radio" name="preset" value="language" bind:group={preset} />
+          <span class="pi"><BookOpen size={22} /></span>
+          <strong>A language</strong>
+          <span class="muted">Paste texts and tap words for meaning, pinyin, word type and examples. Save words, copy them, turn them into cards.</span>
+        </label>
+        <label class="preset" class:on={preset === 'general'}>
+          <input type="radio" name="preset" value="general" bind:group={preset} />
+          <span class="pi"><Layers size={22} /></span>
+          <strong>Anything else</strong>
+          <span class="muted">Classic flashcards with a front and a back — for medicine, law, history, code…</span>
+        </label>
+      </div>
+    </fieldset>
+
     <div class="preview" aria-hidden="true">
       <span class="icon" style:background="color-mix(in srgb, {color} 20%, var(--surface))">{icon}</span>
       <span class="pname">{name || 'Your project'}</span>
@@ -79,20 +101,27 @@
       </div>
     </fieldset>
 
+    {#if preset === 'language'}
     <div class="row">
       <div class="field">
-        <label for="flang">I know (front side)</label>
+        <label for="flang">I speak</label>
         <select id="flang" bind:value={frontLang}>
-          {#each LANGS as [v, l] (v)}<option value={v}>{l}</option>{/each}
+          {#each LANGS.filter(([v]) => v) as [v, l] (v)}<option value={v}>{l}</option>{/each}
         </select>
       </div>
       <div class="field">
-        <label for="blang">I learn (back side)</label>
+        <label for="blang">I learn</label>
         <select id="blang" bind:value={backLang}>
-          {#each LANGS as [v, l] (v)}<option value={v}>{l}</option>{/each}
+          {#each LANGS.filter(([v]) => v) as [v, l] (v)}<option value={v}>{l}</option>{/each}
         </select>
       </div>
     </div>
+    {#if (frontLang.startsWith('zh') && backLang === 'de') || (frontLang === 'de' && backLang.startsWith('zh'))}
+      <p class="muted small">Includes a free Chinese ↔ German dictionary with pinyin, word types and examples.</p>
+    {:else}
+      <p class="muted small">The built-in dictionary covers Chinese ↔ German. For other languages, words can still be marked, noted, read aloud and explained by the AI helper.</p>
+    {/if}
+    {/if}
 
     <fieldset>
       <legend>Where should it be saved?</legend>
@@ -142,4 +171,11 @@
   .loc input { position: absolute; opacity: 0; }
   .loc .muted { font-size: .8125rem; }
   .small { font-size: .8125rem; margin-top: var(--space-2); }
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+  @media (max-width: 520px) { .presets { grid-template-columns: 1fr; } }
+  .preset { position: relative; display: flex; flex-direction: column; gap: 6px; padding: var(--space-4); border-radius: var(--radius-m); border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-weight: 450; }
+  .preset.on { border-color: var(--accent-500); box-shadow: 0 0 0 1px var(--accent-500); background: color-mix(in srgb, var(--accent-500) 6%, var(--surface)); }
+  .preset input { position: absolute; opacity: 0; }
+  .preset .muted { font-size: .8125rem; }
+  .pi { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent-500) 14%, transparent); color: var(--accent-500); }
 </style>

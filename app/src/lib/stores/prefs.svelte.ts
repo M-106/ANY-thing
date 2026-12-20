@@ -1,6 +1,8 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Device preferences (theme, transparency, motion, typing answers). Stored in localStorage so the
+// Device preferences (theme, transparency, motion, typing answers, copy format). Stored in localStorage so the
 // theme can be applied before first paint (see index.html).
+
+import type { CopyFormat } from '../language/copy';
 
 export type Theme = 'system' | 'light' | 'dark';
 
@@ -10,12 +12,14 @@ interface Prefs {
   reducedMotion: boolean;
   /** Projects (by id) in which this device asks to type answers (F-REV-05). */
   typeAnswers: Record<string, boolean>;
+  /** How words are copied to the clipboard (F-LANG-03). */
+  copyFormat: CopyFormat;
 }
 
 const KEY = 'anything.prefs';
 
 function load(): Prefs {
-  const defaults: Prefs = { theme: 'system', transparency: true, reducedMotion: false, typeAnswers: {} };
+  const defaults: Prefs = { theme: 'system', transparency: true, reducedMotion: false, typeAnswers: {}, copyFormat: 'plain' };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
   } catch {

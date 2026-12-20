@@ -35,6 +35,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Chinese–German dictionary for language projects (HanDeDict + CC-CEDICT, CC BY-SA).
+      - run: node scripts/build-dict.mjs
       - run: pnpm build
       # Source maps stay out of the public site (they are in the CI artifact).
       - run: find app/dist -name '*.map' -delete

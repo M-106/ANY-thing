@@ -97,6 +97,18 @@ Details in [05-storage-and-sync.md](05-storage-and-sync.md).
 | F-SRV-02 | Optional WebDAV endpoint with per-user basic auth (Argon2 password hashes in a config file) and CORS for the served origin. | S | 5 |
 | F-SRV-03 | Docker image `ghcr.io/m-106/anything-server`. | S | 5 |
 
+### 1.8 Language projects (preset "language")
+
+A new project starts from one of two presets that share the same model and scheduler: **general** (front/back cards) and **language** (adds the reader and word list below). Language features are project-scoped; general projects never show or store them.
+
+| ID | Requirement | Prio | Phase |
+|---|---|---|---|
+| F-LANG-01 | Reader: paste any text (Chinese or German, up to 200 000 characters, language detected); it is split into words (Intl.Segmenter, refined with the dictionary) and every word is clickable. 500+ characters are ready in < 500 ms. | M | 0.3 |
+| F-LANG-02 | Word details on click without leaving the text: word, pinyin (tone marks), word type, German meaning, examples, the sentence from the text, read aloud (Web Speech API). Data from a static Chinese ↔ German dictionary (HanDeDict + CC-CEDICT), cached for offline use. | M | 0.3 |
+| F-LANG-03 | Copy one word, the selection or the filtered list in one click as text, Markdown or tab-separated (Anki / Excel). | M | 0.3 |
+| F-LANG-04 | Mark words as *to learn* / *difficult* / *known* with a free-text note; marks stay highlighted in every text and persist in the project file (`x-reader/*`). "Make card" turns a word into a language note. | M | 0.3 |
+| F-LANG-05 | Word list with filters (status, source text, search). Optional AI helper with the user's own key (any OpenAI-compatible API): "Explain in context" for a word in its sentence. Off by default; only the word and sentence are sent. | M / C (AI) | 0.3 |
+
 ## 2. Non-functional requirements
 
 | ID | Requirement | Target |

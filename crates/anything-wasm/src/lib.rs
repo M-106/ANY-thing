@@ -217,6 +217,34 @@ impl Session {
         to_js(&self.inner.notes(filter, limit as usize))
     }
 
+    /// Reader texts (language projects), newest first, without bodies.
+    ///
+    /// # Errors
+    /// Never in practice.
+    pub fn texts(&self) -> Result<JsValue, JsError> {
+        to_js(&self.inner.texts())
+    }
+
+    /// One reader text with its body.
+    ///
+    /// # Errors
+    /// Throws for unknown texts.
+    pub fn text(&self, id: &str) -> Result<JsValue, JsError> {
+        to_js(
+            self.inner
+                .text(id)
+                .ok_or_else(|| err(format!("text {id} not found")))?,
+        )
+    }
+
+    /// The word list, newest first.
+    ///
+    /// # Errors
+    /// Never in practice.
+    pub fn words(&self) -> Result<JsValue, JsError> {
+        to_js(&self.inner.words())
+    }
+
     /// Serialize to `.anything` bytes (returned as a `Uint8Array`).
     ///
     /// # Errors

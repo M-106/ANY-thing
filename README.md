@@ -11,9 +11,14 @@ ANY-thing is a website that installs like an app. Nothing to download from a sto
 
 Your projects are `.anything` files, in the browser or as files on your device. Backups are made automatically (*Settings → Backups*).
 
+When you create a project you pick one of two kinds:
+
+- **A language**: paste any Chinese or German text and tap a word for its meaning, pinyin, word type, examples and the sentence it is in. Mark words as *to learn* or *difficult* (they stay highlighted), add notes, copy words (text, Markdown or Anki/Excel) and turn them into cards with one click. Optional: "Explain in context" with your own AI key (*Settings → AI helper*).
+- **Anything else**: classic flashcards with a front and a back.
+
 ## Status
 
-Version 0.2.0: phases 0 and 1 of [the roadmap](docs/09-roadmap.md), plus from later phases: type-the-answer with pinyin support, offline/installable app (service worker), automatic backups with restore, one tab per project, GitHub Pages deployment and CI.
+Version 0.3.0: phases 0 and 1 of [the roadmap](docs/09-roadmap.md), plus from later phases: type-the-answer with pinyin support, offline/installable app (service worker), automatic backups with restore, one tab per project, GitHub Pages deployment and CI. New in 0.3: project presets, reader with Chinese ↔ German dictionary, word list, copy/export, optional AI helper (F-LANG-01–05 in [the requirements](docs/02-requirements.md)).
 
 ## Development
 
@@ -31,6 +36,7 @@ Manual commands:
 ```sh
 pnpm install
 pnpm wasm      # build the Rust core to WebAssembly
+pnpm dict      # download HanDeDict + CC-CEDICT once and build app/public/dict (optional)
 pnpm dev       # start the web app at http://localhost:5173
 pnpm test      # Vitest
 cargo test     # Rust core tests
@@ -46,7 +52,7 @@ Performance check on a project with 20 000 cards and 100 000 reviews:
 
 ## Publishing
 
-`.github/workflows/pages.yml` builds and deploys the web app to GitHub Pages on every push to `main`, after CI passes. One-time setup: repository *Settings → Pages → Source: GitHub Actions*.
+`.github/workflows/pages.yml` builds and deploys the web app to GitHub Pages on every push to `main`, after CI passes. The deploy also builds the dictionary. One-time setup: repository *Settings → Pages → Source: GitHub Actions*.
 
 ## Layout
 
@@ -54,4 +60,8 @@ Performance check on a project with 20 000 cards and 100 000 reviews:
 - `crates/anything-wasm`: WebAssembly bindings for the web app
 - `crates/anything-cli`: command-line tool for checking `.anything` files
 - `app`: Svelte 5 + TypeScript + Vite PWA
-- `scripts`: setup and bundle-size scripts
+- `scripts`: setup, dictionary build (`build-dict.mjs`) and bundle-size scripts
+
+## Dictionary data
+
+Language projects use a Chinese ↔ German dictionary built from [HanDeDict](https://handedict.zydeo.net/) (CC BY-SA 3.0) and [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (CC BY-SA 4.0). The data is not in this repository: `pnpm dict` downloads it and builds `app/public/dict/`, which is published with the site under the same licence (see `app/public/dict/LICENSE.txt`). The app code stays MPL-2.0.

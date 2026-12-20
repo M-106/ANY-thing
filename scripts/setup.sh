@@ -27,4 +27,7 @@ pnpm install
 step "Building the Rust core to WebAssembly"
 pnpm wasm
 
+step "Building the Chinese-German dictionary (downloads about 15 MB once)"
+node scripts/build-dict.mjs || echo "  The dictionary could not be built. Language projects work without it; retry later with: pnpm dict"
+
 printf '\nSetup complete. Start the app with: pnpm dev\n'

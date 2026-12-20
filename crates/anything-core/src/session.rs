@@ -22,6 +22,7 @@ use crate::model::{
     Rating, ReviewLog, Settings, Template, Tombstone,
 };
 use crate::queue::{self, Queue};
+use crate::reader::{self, ReaderText, TextRow, Word};
 use crate::sanitize::{sanitize_html, strip_html};
 use crate::scheduler::{Outcome, SchedError, Schedule, Scheduler};
 use crate::template::{self, FieldMap, TtsDirective};
@@ -55,6 +56,9 @@ pub struct ProjectMeta {
     pub front_lang: String,
     /// Language of the translation / back side, e.g. `zh-CN`.
     pub back_lang: String,
+    /// `general` (front/back cards) or `language` (language note type, reader and
+    /// word list). Empty means `language`, the behaviour of 0.1–0.2.
+    pub preset: String,
 }
 
 impl ProjectMeta {
@@ -110,6 +114,49 @@ pub enum Command {
     SetSuspended {
         card: String,
         suspended: bool,
+    },
+    /// Language extension: add a text to the reader. Returns its id.
+    AddText {
+        #[serde(default)]
+        title: String,
+        #[serde(default)]
+        lang: String,
+        body: String,
+    },
+    UpdateText {
+        id: String,
+        #[serde(default)]
+        title: Option<String>,
+        #[serde(default)]
+        body: Option<String>,
+    },
+    DeleteText {
+        id: String,
+    },
+    /// Create or replace the word-list entry for `word` in `lang`. Returns its id.
+    SaveWord {
+        word: String,
+        lang: String,
+        #[serde(default)]
+        status: String,
+        #[serde(default)]
+        note: String,
+        #[serde(default)]
+        pron: String,
+        #[serde(default)]
+        pos: String,
+        #[serde(default)]
+        meaning: String,
+        #[serde(default)]
+        examples: Vec<String>,
+        #[serde(default)]
+        source: Option<String>,
+        #[serde(default)]
+        note_id: Option<String>,
+    },
+    DeleteWord {
+        word: String,
+        lang: String,
     },
 }
 
@@ -206,6 +253,15 @@ enum Undo {
     Card {
         card: Card,
     },
+    /// `before: None` means the text was added by the undone action.
+    Text {
+        id: String,
+        before: Option<ReaderText>,
+    },
+    Word {
+        id: String,
+        before: Option<Word>,
+    },
 }
 
 #[derive(Debug)]
@@ -248,12 +304,16 @@ impl ProjectSession {
         } else {
             meta.back_lang.clone()
         };
-        let note_types = vec![
-            builtin::language(ulid(now, &mut rng), &front, &back, &m),
-            builtin::basic(ulid(now, &mut rng), &m),
-            builtin::basic_reverse(ulid(now, &mut rng), &m),
-            builtin::type_answer(ulid(now, &mut rng), &m),
-        ];
+        // Two presets share one model: a general project only has front/back note types,
+        // a language project starts with the language note type and gets the reader.
+        let is_language = meta.preset != "general";
+        let mut note_types = Vec::new();
+        if is_language {
+            note_types.push(builtin::language(ulid(now, &mut rng), &front, &back, &m));
+        }
+        note_types.push(builtin::basic(ulid(now, &mut rng), &m));
+        note_types.push(builtin::basic_reverse(ulid(now, &mut rng), &m));
+        note_types.push(builtin::type_answer(ulid(now, &mut rng), &m));
         let name = match meta.name.trim() {
             "" => "Untitled project".to_owned(),
             n => n.to_owned(),
@@ -275,7 +335,8 @@ impl ProjectSession {
             } else {
                 meta.color
             },
-            language: Some(serde_json::json!({ "front": front, "back": back })),
+            preset: if is_language { "language" } else { "general" }.into(),
+            language: is_language.then(|| serde_json::json!({ "front": front, "back": back })),
             created_at: now,
             modified_at: now,
             modified_by: ModifiedBy {
@@ -308,6 +369,7 @@ impl ProjectSession {
             tombstones: Vec::new(),
             media_index: serde_json::Map::new(),
             blobs: BTreeMap::new(),
+            reader: reader::ReaderData::default(),
         };
         project.refresh_counts();
         Self {
@@ -353,6 +415,12 @@ impl ProjectSession {
         }
         for t in &project.tombstones {
             hlc.observe(&t.m);
+        }
+        for t in &project.reader.texts {
+            hlc.observe(&t.m);
+        }
+        for w in &project.reader.words {
+            hlc.observe(&w.m);
         }
         Ok(Self {
             project,
@@ -555,6 +623,39 @@ impl ProjectSession {
                 self.push_undo(Undo::Card { card: before });
                 Ok(Applied::default())
             }
+            Command::AddText { title, lang, body } => self.add_text(&title, &lang, &body, now),
+            Command::UpdateText { id, title, body } => {
+                self.update_text(&id, title.as_deref(), body.as_deref(), now)
+            }
+            Command::DeleteText { id } => self.delete_text(&id, now),
+            Command::SaveWord {
+                word,
+                lang,
+                status,
+                note,
+                pron,
+                pos,
+                meaning,
+                examples,
+                source,
+                note_id,
+            } => self.save_word(
+                Word {
+                    word,
+                    lang,
+                    status,
+                    note,
+                    pron,
+                    pos,
+                    meaning,
+                    examples,
+                    source,
+                    note_id,
+                    ..Word::default()
+                },
+                now,
+            ),
+            Command::DeleteWord { word, lang } => self.delete_word(&word, &lang, now),
         }
     }
 
@@ -681,6 +782,247 @@ impl ProjectSession {
             reviews,
         });
         Ok(Applied::default())
+    }
+
+    // ------------------------------------------------------------ language extension
+
+    fn tombstone(&mut self, id: &str, kind: &str, now: i64) {
+        let m = self.hlc.tick(now);
+        self.project.tombstones.push(Tombstone {
+            id: id.into(),
+            kind: kind.into(),
+            deleted_at: now,
+            m,
+            extra: Extra::new(),
+        });
+    }
+
+    fn clean_body(body: &str) -> Result<String, SessionError> {
+        let body = body.replace("\r\n", "\n").trim().to_owned();
+        if body.is_empty() {
+            return Err(SessionError::Invalid("The text is empty.".into()));
+        }
+        if body.chars().count() > reader::MAX_TEXT_CHARS {
+            return Err(SessionError::Invalid(format!(
+                "This text is too long. Split it into parts of at most {} characters.",
+                reader::MAX_TEXT_CHARS
+            )));
+        }
+        Ok(body)
+    }
+
+    fn add_text(
+        &mut self,
+        title: &str,
+        lang: &str,
+        body: &str,
+        now: i64,
+    ) -> Result<Applied, SessionError> {
+        let body = Self::clean_body(body)?;
+        let title = match title.trim() {
+            "" => reader::title_from(&body),
+            t => reader::clip(t, 120),
+        };
+        let text = ReaderText {
+            id: ulid(now, &mut self.rng),
+            title,
+            lang: reader::clip(lang.trim(), 35),
+            body,
+            created: now,
+            m: self.hlc.tick(now),
+            extra: Extra::new(),
+        };
+        let id = text.id.clone();
+        self.project.reader.texts.push(text);
+        self.push_undo(Undo::Text {
+            id: id.clone(),
+            before: None,
+        });
+        Ok(Applied {
+            ids: vec![id],
+            leech: false,
+        })
+    }
+
+    fn update_text(
+        &mut self,
+        id: &str,
+        title: Option<&str>,
+        body: Option<&str>,
+        now: i64,
+    ) -> Result<Applied, SessionError> {
+        let body = body.map(Self::clean_body).transpose()?;
+        let m = self.hlc.tick(now);
+        let text = self
+            .project
+            .reader
+            .texts
+            .iter_mut()
+            .find(|t| t.id == id)
+            .ok_or_else(|| not_found("text", id))?;
+        let before = text.clone();
+        if let Some(b) = body {
+            text.body = b;
+        }
+        if let Some(t) = title {
+            text.title = match t.trim() {
+                "" => reader::title_from(&text.body),
+                t => reader::clip(t, 120),
+            };
+        }
+        text.m = m;
+        self.push_undo(Undo::Text {
+            id: id.into(),
+            before: Some(before),
+        });
+        Ok(Applied::default())
+    }
+
+    fn delete_text(&mut self, id: &str, now: i64) -> Result<Applied, SessionError> {
+        let idx = self
+            .project
+            .reader
+            .texts
+            .iter()
+            .position(|t| t.id == id)
+            .ok_or_else(|| not_found("text", id))?;
+        let text = self.project.reader.texts.remove(idx);
+        self.tombstone(id, "text", now);
+        self.push_undo(Undo::Text {
+            id: id.into(),
+            before: Some(text),
+        });
+        Ok(Applied::default())
+    }
+
+    fn save_word(&mut self, input: Word, now: i64) -> Result<Applied, SessionError> {
+        let word = reader::clip(input.word.trim(), reader::MAX_WORD_CHARS);
+        let lang = reader::clip(input.lang.trim(), 35);
+        if word.is_empty() || lang.is_empty() {
+            return Err(SessionError::Invalid(
+                "A word and its language are required.".into(),
+            ));
+        }
+        if !reader::STATUSES.contains(&input.status.as_str()) {
+            return Err(SessionError::Invalid(format!(
+                "unknown status {:?}",
+                input.status
+            )));
+        }
+        let line = |s: &str, max: usize| reader::clip(s.trim(), max);
+        let examples: Vec<String> = input
+            .examples
+            .iter()
+            .map(|e| line(e, 500))
+            .filter(|e| !e.is_empty())
+            .take(reader::MAX_EXAMPLES)
+            .collect();
+        let m = self.hlc.tick(now);
+        let words = &mut self.project.reader.words;
+        let (id, before) = if let Some(w) = words
+            .iter_mut()
+            .find(|w| w.word == word && reader::same_lang(&w.lang, &lang))
+        {
+            let before = w.clone();
+            w.status = input.status;
+            w.note = line(&input.note, reader::MAX_NOTE_CHARS);
+            w.pron = line(&input.pron, 200);
+            w.pos = line(&input.pos, 100);
+            w.meaning = line(&input.meaning, reader::MAX_NOTE_CHARS);
+            w.examples = examples;
+            if w.source.is_none() {
+                w.source = input.source;
+            }
+            if input.note_id.is_some() {
+                w.note_id = input.note_id;
+            }
+            w.m = m;
+            (w.id.clone(), Some(before))
+        } else {
+            let w = Word {
+                id: ulid(now, &mut self.rng),
+                word,
+                lang,
+                status: input.status,
+                note: line(&input.note, reader::MAX_NOTE_CHARS),
+                pron: line(&input.pron, 200),
+                pos: line(&input.pos, 100),
+                meaning: line(&input.meaning, reader::MAX_NOTE_CHARS),
+                examples,
+                source: input.source,
+                note_id: input.note_id,
+                created: now,
+                m,
+                extra: Extra::new(),
+            };
+            let id = w.id.clone();
+            self.project.reader.words.push(w);
+            (id, None)
+        };
+        self.push_undo(Undo::Word {
+            id: id.clone(),
+            before,
+        });
+        Ok(Applied {
+            ids: vec![id],
+            leech: false,
+        })
+    }
+
+    fn delete_word(&mut self, word: &str, lang: &str, now: i64) -> Result<Applied, SessionError> {
+        let idx = self
+            .project
+            .reader
+            .words
+            .iter()
+            .position(|w| w.word == word && reader::same_lang(&w.lang, lang))
+            .ok_or_else(|| not_found("word", word))?;
+        let w = self.project.reader.words.remove(idx);
+        self.tombstone(&w.id, "word", now);
+        self.push_undo(Undo::Word {
+            id: w.id.clone(),
+            before: Some(w),
+        });
+        Ok(Applied::default())
+    }
+
+    /// Reader texts, newest first (without bodies).
+    #[must_use]
+    pub fn texts(&self) -> Vec<TextRow> {
+        let r = &self.project.reader;
+        let mut rows: Vec<TextRow> = r
+            .texts
+            .iter()
+            .map(|t| TextRow {
+                id: t.id.clone(),
+                title: t.title.clone(),
+                lang: t.lang.clone(),
+                created: t.created,
+                chars: count(t.body.chars().count()),
+                preview: reader::clip(&t.body.replace('\n', " "), 120),
+                words: count(
+                    r.words
+                        .iter()
+                        .filter(|w| w.source.as_deref() == Some(t.id.as_str()))
+                        .count(),
+                ),
+            })
+            .collect();
+        rows.sort_by(|a, b| b.created.cmp(&a.created).then_with(|| b.id.cmp(&a.id)));
+        rows
+    }
+
+    #[must_use]
+    pub fn text(&self, id: &str) -> Option<&ReaderText> {
+        self.project.reader.texts.iter().find(|t| t.id == id)
+    }
+
+    /// The word list, newest first.
+    #[must_use]
+    pub fn words(&self) -> Vec<Word> {
+        let mut w = self.project.reader.words.clone();
+        w.sort_by(|a, b| b.created.cmp(&a.created).then_with(|| b.id.cmp(&a.id)));
+        w
     }
 
     /// Answer a card (F-REV-01). The review is appended to the log and the card's
@@ -833,6 +1175,23 @@ impl ProjectSession {
             Undo::Card { mut card } => {
                 card.m = self.hlc.tick(now);
                 self.replace_card(card);
+            }
+            Undo::Text { id, before } => {
+                let texts = &mut self.project.reader.texts;
+                texts.retain(|t| t.id != id);
+                self.project.tombstones.retain(|t| t.id != id);
+                if let Some(mut t) = before {
+                    t.m = self.hlc.tick(now);
+                    self.project.reader.texts.push(t);
+                }
+            }
+            Undo::Word { id, before } => {
+                self.project.reader.words.retain(|w| w.id != id);
+                self.project.tombstones.retain(|t| t.id != id);
+                if let Some(mut w) = before {
+                    w.m = self.hlc.tick(now);
+                    self.project.reader.words.push(w);
+                }
             }
         }
         true
@@ -1399,5 +1758,192 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    fn save_word(s: &mut ProjectSession, word: &str, status: &str, source: Option<&str>) -> String {
+        let cmd = Command::SaveWord {
+            word: word.into(),
+            lang: "zh-CN".into(),
+            status: status.into(),
+            note: "  my note ".into(),
+            pron: "nǐ hǎo".into(),
+            pos: "Int".into(),
+            meaning: "Hallo!".into(),
+            examples: vec!["你好吗？ — Wie geht's?".into(), "  ".into()],
+            source: source.map(Into::into),
+            note_id: None,
+        };
+        s.apply(cmd, NOW).unwrap().ids[0].clone()
+    }
+
+    #[test]
+    fn presets_choose_note_types() {
+        let general = ProjectSession::new_project(
+            ProjectMeta {
+                preset: "general".into(),
+                ..ProjectMeta::named("Anatomy")
+            },
+            "dev_T",
+            "test",
+            NOW,
+            1,
+        );
+        let m = &general.project().manifest;
+        assert_eq!(m.preset, "general");
+        assert!(m.language.is_none());
+        let names: Vec<&str> = general
+            .project()
+            .project
+            .note_types
+            .iter()
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(names, ["Basic", "Basic + reverse", "Type the answer"]);
+
+        let lang = session();
+        assert_eq!(lang.project().manifest.preset, "language");
+        assert_eq!(lang.project().project.note_types[0].name, "Language");
+    }
+
+    #[test]
+    fn reader_texts_and_words_round_trip_with_undo() {
+        let mut s = session();
+        let text = s
+            .apply(
+                Command::AddText {
+                    title: String::new(),
+                    lang: "zh-CN".into(),
+                    body: "\r\n你好！我是学生。\r\n第二行".into(),
+                },
+                NOW,
+            )
+            .unwrap()
+            .ids[0]
+            .clone();
+        assert_eq!(s.texts()[0].title, "你好！我是学生。");
+        assert_eq!(s.text(&text).unwrap().body, "你好！我是学生。\n第二行");
+        assert!(
+            s.apply(
+                Command::AddText {
+                    title: String::new(),
+                    lang: "de".into(),
+                    body: "  ".into()
+                },
+                NOW
+            )
+            .is_err()
+        );
+
+        let id = save_word(&mut s, "你好", "learn", Some(&text));
+        assert_eq!(s.words().len(), 1);
+        let w = &s.words()[0];
+        assert_eq!((w.note.as_str(), w.examples.len()), ("my note", 1));
+        assert_eq!(s.texts()[0].words, 1);
+
+        // Saving again updates the same entry (zh = zh-CN) and keeps its id and source.
+        let again = s
+            .apply(
+                Command::SaveWord {
+                    word: "你好".into(),
+                    lang: "zh".into(),
+                    status: "hard".into(),
+                    note: String::new(),
+                    pron: String::new(),
+                    pos: String::new(),
+                    meaning: String::new(),
+                    examples: Vec::new(),
+                    source: None,
+                    note_id: Some("note1".into()),
+                },
+                NOW,
+            )
+            .unwrap()
+            .ids[0]
+            .clone();
+        assert_eq!(again, id);
+        assert_eq!(s.words()[0].status, "hard");
+        assert_eq!(s.words()[0].source.as_deref(), Some(text.as_str()));
+        assert!(
+            s.apply(
+                Command::SaveWord {
+                    word: "x".into(),
+                    lang: "de".into(),
+                    status: "weird".into(),
+                    note: String::new(),
+                    pron: String::new(),
+                    pos: String::new(),
+                    meaning: String::new(),
+                    examples: Vec::new(),
+                    source: None,
+                    note_id: None
+                },
+                NOW
+            )
+            .is_err()
+        );
+
+        // Undo the update, then the word, then the text.
+        assert!(s.undo(NOW));
+        assert_eq!(s.words()[0].status, "learn");
+        assert!(s.undo(NOW));
+        assert!(s.words().is_empty());
+        assert!(s.undo(NOW));
+        assert!(s.texts().is_empty());
+
+        // Everything survives save + open.
+        let text = s
+            .apply(
+                Command::AddText {
+                    title: "Lektion 1".into(),
+                    lang: "zh-CN".into(),
+                    body: "我是学生。".into(),
+                },
+                NOW,
+            )
+            .unwrap()
+            .ids[0]
+            .clone();
+        save_word(&mut s, "学生", "learn", Some(&text));
+        let bytes = s.save(NOW).unwrap();
+        let reopened = ProjectSession::open(&bytes, "dev_U", "test", 2).unwrap();
+        assert_eq!(reopened.project().reader, s.project().reader);
+        assert!(reopened.project().blobs.is_empty());
+
+        // Delete leaves tombstones (for sync) and can be undone.
+        let mut r = reopened;
+        r.apply(
+            Command::DeleteWord {
+                word: "学生".into(),
+                lang: "zh-CN".into(),
+            },
+            NOW,
+        )
+        .unwrap();
+        r.apply(Command::DeleteText { id: text.clone() }, NOW)
+            .unwrap();
+        assert!(r.project().reader.is_empty());
+        assert_eq!(r.project().tombstones.len(), 2);
+        r.undo(NOW);
+        r.undo(NOW);
+        assert_eq!(r.words().len(), 1);
+        assert_eq!(r.texts().len(), 1);
+        assert!(r.project().tombstones.is_empty());
+    }
+
+    #[test]
+    fn general_projects_write_no_reader_entries() {
+        let mut s = ProjectSession::new_project(
+            ProjectMeta {
+                preset: "general".into(),
+                ..ProjectMeta::named("G")
+            },
+            "dev_T",
+            "test",
+            NOW,
+            1,
+        );
+        let bytes = s.save(NOW).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(!text.contains("x-reader"));
     }
 }

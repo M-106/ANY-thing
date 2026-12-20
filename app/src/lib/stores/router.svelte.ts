@@ -8,6 +8,9 @@ export type Route =
   | { name: 'review'; id: string }
   | { name: 'add'; id: string }
   | { name: 'edit'; id: string; noteId: string }
+  | { name: 'read'; id: string }
+  | { name: 'readText'; id: string; textId: string }
+  | { name: 'words'; id: string }
   | { name: 'settings' }
   | { name: 'design' }
   | { name: 'notFound' };
@@ -24,6 +27,9 @@ export function parse(hash: string): Route {
     if (c === 'review' && !d) return { name: 'review', id: b };
     if (c === 'add' && !d) return { name: 'add', id: b };
     if (c === 'edit' && d) return { name: 'edit', id: b, noteId: d };
+    if (c === 'read' && !d) return { name: 'read', id: b };
+    if (c === 'read' && d) return { name: 'readText', id: b, textId: d };
+    if (c === 'words' && !d) return { name: 'words', id: b };
   }
   return { name: 'notFound' };
 }

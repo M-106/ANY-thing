@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/anything-core", "crates/anything-wasm", "crates/anything-cli"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MPL-2.0"
 authors = ["Tobia Ippolito"]

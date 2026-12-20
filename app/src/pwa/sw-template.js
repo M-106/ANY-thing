@@ -3,7 +3,7 @@
 // "anything-sw") fills in VERSION and PRECACHE and writes it to dist/sw.js.
 //
 // - Precaches the whole app shell (HTML, JS, CSS, WebAssembly, icons): the app
-//   starts and works offline after the first visit.
+//   starts and works offline after the first visit. The dictionary is cached on first use.
 // - Same-origin GET requests only. User data never passes through here: projects
 //   live in OPFS / local files, and cloud APIs (later) are other origins.
 // - A new version installs in the background and waits; the app shows
@@ -12,6 +12,9 @@
 const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;
 const CACHE = `anything-${VERSION}`;
+// The dictionary (language projects, ~6 MB) is cached on first use and kept across app
+// updates; its URL carries a content hash (?v=…), so a new dictionary replaces the old one.
+const DICT_CACHE = 'dict-zh-de';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
@@ -38,12 +41,29 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  if (url.pathname.includes('/dict/')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(DICT_CACHE);
+        const hit = await cache.match(req, { ignoreVary: true });
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) {
+          for (const old of await cache.keys()) await cache.delete(old);
+          await cache.put(req, res.clone());
+        }
+        return res;
+      })(),
+    );
+    return;
+  }
+
   if (req.mode === 'navigate') {
     // App shell: hash routing means every page is index.html.
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE);
-        const shell = await cache.match(new URL('index.html', self.registration.scope).href);
+        const shell = await cache.match(new URL('index.html', self.registration.scope).href, { ignoreVary: true });
         if (shell) return shell;
         return fetch(req);
       })(),
@@ -53,7 +73,9 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     (async () => {
-      const cached = await caches.match(req, { ignoreSearch: true });
+      // ignoreVary: hosts send Vary (Origin, Accept-Encoding) that differ between the precache
+      // request and the page's module-script requests; the URL alone identifies a build file.
+      const cached = await caches.match(req, { ignoreSearch: true, ignoreVary: true });
       if (cached) return cached;
       return fetch(req);
     })(),

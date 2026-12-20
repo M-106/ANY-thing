@@ -26,6 +26,18 @@ export const SAMPLE_META = {
   color: '#E5484D',
   frontLang: 'de',
   backLang: 'zh-CN',
+  preset: 'language' as const,
+};
+
+/** A short text for the reader: tap words to look them up. */
+export const SAMPLE_TEXT = {
+  title: '我的一天',
+  lang: 'zh-CN',
+  body: [
+    '我叫李明，是北京大学的学生。我每天早上七点起床，先喝一杯咖啡，然后去图书馆学习汉语和德语。',
+    '中午我和朋友一起在食堂吃饭。下午我们有课。晚上我喜欢看书或者看电影。周末我常常去公园散步。',
+    '你呢？你每天做什么？',
+  ].join('\n'),
 };
 
 export const SAMPLE_NOTES: SampleNote[] = [

@@ -17,6 +17,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::FORMAT_VERSION;
 use crate::model::{Card, Manifest, Note, Project, ProjectJson, ReviewLog, Tombstone};
+use crate::reader::{self, ReaderData, ReaderText, Word};
 
 pub const MIME_ANYTHING: &str = "application/vnd.anything+zip";
 
@@ -225,7 +226,14 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FormatError> {
         Some(b) => parse_json("media/index.json", b)?,
         None => Map::new(),
     };
-    for k in KNOWN {
+    let reader = ReaderData {
+        texts: parse_jsonl::<ReaderText>(reader::TEXTS_ENTRY, entries.0.get(reader::TEXTS_ENTRY))?,
+        words: parse_jsonl::<Word>(reader::WORDS_ENTRY, entries.0.get(reader::WORDS_ENTRY))?,
+    };
+    for k in KNOWN
+        .iter()
+        .chain(&[reader::TEXTS_ENTRY, reader::WORDS_ENTRY])
+    {
         entries.0.remove(*k);
     }
 
@@ -239,6 +247,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FormatError> {
             tombstones,
             media_index,
             blobs: entries.0,
+            reader,
         },
         read_only,
     })
@@ -285,6 +294,19 @@ pub fn write(project: &Project) -> Result<Vec<u8>, FormatError> {
             false,
         ),
     ];
+    // General projects never get the extension entries (identical files to 0.2).
+    if !project.reader.is_empty() {
+        files.push((
+            reader::TEXTS_ENTRY.into(),
+            jsonl(&project.reader.texts)?,
+            false,
+        ));
+        files.push((
+            reader::WORDS_ENTRY.into(),
+            jsonl(&project.reader.words)?,
+            false,
+        ));
+    }
     for (name, bytes) in &project.blobs {
         // Media is already compressed: store it so it can be streamed by offset (docs/03 §8).
         files.push((

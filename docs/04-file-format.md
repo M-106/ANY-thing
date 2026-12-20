@@ -25,6 +25,8 @@ media/index.json            ← media metadata
 media/<sha256>.<ext>        ← media blobs, Stored (uncompressed)
 thumbs/icon.png             ← optional 256×256 project icon/cover
 x-<anything>/...            ← reserved for extensions; MUST be preserved by readers that don't understand them
+x-reader/texts.jsonl        ← language projects: reader texts, one per line (§3.1)
+x-reader/words.jsonl        ← language projects: the word list, one per line (§3.1)
 ```
 
 Rules:
@@ -48,6 +50,7 @@ Rules:
   "description": "Basic vocabulary for HSK level 1",
   "icon": "🇨🇳",
   "color": "#E5484D",
+  "preset": "language",
   "language": { "front": "de", "back": "zh-CN" },
   "createdAt": 1766221000000,
   "modifiedAt": 1766224000000,
@@ -63,6 +66,18 @@ Rules:
 - `projectId` is stable for the lifetime of the project, survives renames and moves, and is how two copies are recognised as "the same project" for merge.
 - `template: true` marks a shared starter project; opening it offers "Make my own copy" (new `projectId`).
 - `minReaderVersion`: an app whose supported format version is lower MUST refuse to write the file and MAY open it read-only.
+- `preset`: `general` or `language` (how the project was set up). Missing in files from 0.1–0.2; readers then treat a project with `language` set as a language project.
+
+### 3.1 Language extension (`x-reader/*`)
+
+Written only when the project has reader texts or words, so general projects stay byte-identical to 0.2. Every record has `id` (ULID) and `m` (HLC stamp); unknown fields are preserved; deletions leave tombstones of kind `text` / `word`.
+
+```json
+{"id":"01J…","title":"我的一天","lang":"zh-CN","body":"我叫李明……","created":1766221000000,"m":"…"}
+{"id":"01J…","word":"图书馆","lang":"zh-CN","status":"learn","note":"","pron":"tú shū guǎn","pos":"Noun","meaning":"Bibliothek","examples":["我去图书馆学习。"],"source":"01J…","noteId":"01J…","created":1766221000000,"m":"…"}
+```
+
+`status` is `learn`, `hard`, `known` or empty. A word is unique per (`word`, base language of `lang`).
 
 ## 4. `project.json`
 

@@ -21,7 +21,10 @@
   import NewProject from './routes/NewProject.svelte';
   import NotFound from './routes/NotFound.svelte';
   import Project from './routes/Project.svelte';
+  import Read from './routes/Read.svelte';
+  import ReadText from './routes/ReadText.svelte';
   import Review from './routes/Review.svelte';
+  import Words from './routes/Words.svelte';
   import Settings from './routes/Settings.svelte';
 
   applyPrefs();
@@ -106,6 +109,12 @@
         <AddNote id={route.id} />
       {:else if route.name === 'edit'}
         {#key route.noteId}<AddNote id={route.id} noteId={route.noteId} />{/key}
+      {:else if route.name === 'read'}
+        <Read id={route.id} />
+      {:else if route.name === 'readText'}
+        {#key route.textId}<ReadText id={route.id} textId={route.textId} />{/key}
+      {:else if route.name === 'words'}
+        <Words id={route.id} />
       {:else if route.name === 'settings'}
         <Settings />
       {:else if route.name === 'design'}
@@ -118,7 +127,7 @@
 
   {#if !fullscreen}
     <nav class="tabbar glass" aria-label="Main">
-      <a class:active={route.name === 'library' || route.name === 'project'} href="#/"><House size={22} /><span>Home</span></a>
+      <a class:active={route.name === 'library' || route.name === 'project' || route.name === 'read' || route.name === 'readText' || route.name === 'words'} href="#/"><House size={22} /><span>Home</span></a>
       <a class="add" href={addHref} aria-label="Add cards"><Plus size={26} /></a>
       <a class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={22} /><span>Settings</span></a>
     </nav>

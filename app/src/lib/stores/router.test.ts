@@ -12,6 +12,9 @@ describe('parse', () => {
     expect(parse('#/p/01ABC')).toEqual({ name: 'project', id: '01ABC' });
     expect(parse('#/p/01ABC/review')).toEqual({ name: 'review', id: '01ABC' });
     expect(parse('#/p/01ABC/edit/N1')).toEqual({ name: 'edit', id: '01ABC', noteId: 'N1' });
+    expect(parse('#/p/01ABC/read')).toEqual({ name: 'read', id: '01ABC' });
+    expect(parse('#/p/01ABC/read/T1')).toEqual({ name: 'readText', id: '01ABC', textId: 'T1' });
+    expect(parse('#/p/01ABC/words')).toEqual({ name: 'words', id: '01ABC' });
     expect(parse('#/settings')).toEqual({ name: 'settings' });
     expect(parse('#/nope/x')).toEqual({ name: 'notFound' });
   });

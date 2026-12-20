@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::reader::ReaderData;
+
 /// Unknown fields preserved on save.
 pub type Extra = Map<String, Value>;
 
@@ -30,6 +32,9 @@ pub struct Manifest {
     pub icon: String,
     #[serde(default)]
     pub color: String,
+    /// How the project was set up: `general` or `language` (empty in files from 0.1–0.2).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub preset: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<Value>,
     pub created_at: i64,
@@ -340,6 +345,8 @@ pub struct Project {
     /// Phase 1 has no media features, so blobs are simply carried along. The media
     /// pipeline (phase 3) moves them behind a lazy `MediaStore` (docs/03 §3.1).
     pub blobs: BTreeMap<String, Vec<u8>>,
+    /// Language extension: reader texts and the word list (`x-reader/*`).
+    pub reader: ReaderData,
 }
 
 impl Project {

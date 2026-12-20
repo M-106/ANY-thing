@@ -14,6 +14,8 @@ export interface Manifest {
   description: string;
   icon: string;
   color: string;
+  /** `general` or `language`; missing in files from 0.1–0.2 (see `isLanguageProject`). */
+  preset?: Preset;
   language?: { front?: string; back?: string } | null;
   createdAt: number;
   modifiedAt: number;
@@ -134,6 +136,7 @@ export interface ProjectMeta {
   color?: string;
   frontLang?: string;
   backLang?: string;
+  preset?: Preset;
 }
 
 export type Command =
@@ -142,4 +145,49 @@ export type Command =
   | { type: 'deleteNote'; id: string }
   | { type: 'updateMeta'; name?: string; description?: string; icon?: string; color?: string }
   | { type: 'updateSettings'; desiredRetention?: number; newPerDay?: number; reviewsPerDay?: number }
-  | { type: 'setSuspended'; card: string; suspended: boolean };
+  | { type: 'setSuspended'; card: string; suspended: boolean }
+  | { type: 'addText'; title?: string; lang: string; body: string }
+  | { type: 'updateText'; id: string; title?: string; body?: string }
+  | { type: 'deleteText'; id: string }
+  | ({ type: 'saveWord' } & WordInput)
+  | { type: 'deleteWord'; word: string; lang: string };
+
+// ---------------------------------------------------------------- language extension
+
+export type Preset = 'general' | 'language';
+
+/** Language projects get the reader and word list. Files from 0.1–0.2 have no preset:
+ *  they count as language projects when they have languages set. */
+export function isLanguageProject(m: Pick<Manifest, 'preset' | 'language'> | null | undefined): boolean {
+  if (!m) return false;
+  return m.preset ? m.preset === 'language' : !!m.language;
+}
+
+export type WordStatus = '' | 'learn' | 'hard' | 'known';
+
+export interface TextRow {
+  id: string;
+  title: string;
+  lang: string;
+  created: number;
+  chars: number;
+  preview: string;
+  words: number;
+}
+
+export interface ReaderText { id: string; title: string; lang: string; body: string; created: number }
+
+export interface WordInput {
+  word: string;
+  lang: string;
+  status: WordStatus;
+  note: string;
+  pron: string;
+  pos: string;
+  meaning: string;
+  examples: string[];
+  source?: string | null;
+  noteId?: string | null;
+}
+
+export interface Word extends WordInput { id: string; created: number }

@@ -4,7 +4,7 @@
 
 import type {
   AnswerCheck, Applied, Command, Manifest, Note, NoteRow, NoteType, Outcome, Overview, ProjectMeta, Queue,
-  Rating, RenderedCard, Settings,
+  Rating, ReaderText, RenderedCard, Settings, TextRow, Word,
 } from './types';
 
 /** Opaque id of an open project session inside the core. */
@@ -35,5 +35,8 @@ export interface CoreBridge {
   checkAnswer(h: Handle, card: string, typed: string): Promise<AnswerCheck>;
   previewNote(h: Handle, noteType: string, fields: Record<string, string>): Promise<RenderedCard[]>;
   notes(h: Handle, filter: string, limit: number): Promise<NoteRow[]>;
+  texts(h: Handle): Promise<TextRow[]>;
+  text(h: Handle, id: string): Promise<ReaderText>;
+  words(h: Handle): Promise<Word[]>;
   save(h: Handle, now: number): Promise<Uint8Array>;
 }

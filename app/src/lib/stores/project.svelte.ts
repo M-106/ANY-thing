@@ -16,9 +16,9 @@ import { now, randomSeed, utcOffsetMinutes } from '../util/clock';
 import { fileName, plural } from '../util/format';
 import { findEntry, library, removeEntry, updateEntry, upsertEntry } from './library.svelte';
 import { errorMessage, toast } from './toast.svelte';
-import type { SampleNote } from '../sample';
+import { SAMPLE_TEXT, type SampleNote } from '../sample';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 const APP = `ANY-thing ${APP_VERSION} (web)`;
 
 export type SyncStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'readonly';
@@ -304,6 +304,7 @@ export async function createProject(meta: ProjectMeta, where: 'browser' | 'file'
         if (s.example) fields.f_ex = s.example;
         await core.apply(h, { type: 'addNote', noteType: nt.id, fields, tags: s.tags }, now());
       }
+      await core.apply(h, { type: 'addText', ...SAMPLE_TEXT }, now());
     }
     const bytes = await core.save(h, now());
     const manifest = await core.manifest(h);
