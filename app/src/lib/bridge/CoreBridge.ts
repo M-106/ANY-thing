@@ -27,6 +27,8 @@ export interface CoreBridge {
   apply(h: Handle, cmd: Command, now: number): Promise<Applied>;
   answer(h: Handle, card: string, rating: Rating, elapsedMs: number, now: number): Promise<Applied>;
   undo(h: Handle, now: number): Promise<boolean>;
+  /** Ids for the records the next apply/answer creates (crash-journal replay). */
+  reuseIds(h: Handle, ids: string[]): Promise<void>;
 
   queue(h: Handle, now: number): Promise<Queue>;
   overview(h: Handle, now: number): Promise<Overview>;

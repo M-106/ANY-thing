@@ -127,7 +127,8 @@ export interface NoteRow {
   created: number;
 }
 
-export interface Applied { ids: string[]; leech: boolean }
+/** `created`: every id the command made, in order; journaled so a replay makes the same records. */
+export interface Applied { ids: string[]; leech: boolean; created: string[] }
 
 export interface ProjectMeta {
   name: string;

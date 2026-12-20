@@ -19,17 +19,24 @@ const HAN_ONLY = /^\p{Script=Han}+$/u;
 
 export const hasHan = (s: string): boolean => HAN.test(s);
 
-/** Guess the language of a pasted text: Chinese if a fair share of its letters are hanzi. */
-export function detectLang(text: string, fallback = 'de'): string {
+/**
+ * Which of the project's two languages a pasted text is in (`pair` = [learning, own]).
+ * Chinese if a fair share of its letters are hanzi; a pair without Chinese can't be told
+ * apart this way, so the language being learnt is assumed.
+ */
+export function detectLang(text: string, pair: [string, string] = ['zh-CN', 'de']): string {
+  const [a, b] = pair;
+  const zh = isChinese(a) ? a : isChinese(b) ? b : null;
+  if (!zh) return a;
+  const other = zh === a ? b : a;
   let han = 0;
   let latin = 0;
   for (const ch of text.slice(0, 2000)) {
     if (HAN.test(ch)) han++;
     else if (/\p{Script=Latin}/u.test(ch)) latin++;
   }
-  if (han === 0 && latin === 0) return fallback;
-  if (han >= latin * 0.3) return 'zh-CN';
-  return fallback.startsWith('zh') ? 'de' : fallback;
+  if (han === 0 && latin === 0) return a;
+  return han >= latin * 0.3 ? zh : other;
 }
 
 export const isChinese = (lang: string): boolean => lang.toLowerCase().startsWith('zh');
@@ -94,7 +101,14 @@ export function tokenize(text: string, lang: string, has?: Has): Token[] {
             push(part, at, true);
             at += part.length;
           }
-        } else for (const [k, ch] of [...m[1]].entries()) push(ch, i + k, true);
+        } else {
+          // Offsets are UTF-16 positions: characters outside the BMP (𠮷) count twice.
+          let at = i;
+          for (const ch of m[1]) {
+            push(ch, at, true);
+            at += ch.length;
+          }
+        }
       } else if (m[2]) push(m[2], i, true);
       else push(m[0], i, false);
     }

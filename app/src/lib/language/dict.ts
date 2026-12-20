@@ -69,12 +69,13 @@ function weight(r: RawEntry): number {
 }
 
 /** German glosses usable as lookup keys: "sich etw. ansehen (V)" → "ansehen". */
-function germanKeys(text: string): string[] {
+export function germanKeys(text: string): string[] {
   const keys: string[] = [];
   for (const part of text.split(/[;,]/)) {
     const k = part
       .replace(/\([^)]*\)/g, ' ')
-      .replace(/\b(sich|etw\.|jmdn\.|jmdm\.|jmds\.|jdn\.|jdm\.|der|die|das|ein|eine|zu)\b/gi, ' ')
+      // Unicode-aware word boundaries: \b would treat ü as a gap and cut "Brüder" to "brü".
+      .replace(/(?<![\p{L}\p{M}])(sich|etw\.|jmdn\.|jmdm\.|jmds\.|jdn\.|jdm\.|der|die|das|ein|eine|zu)(?![\p{L}\p{M}])/giu, ' ')
       .replace(/[!?.…"„“]/g, ' ')
       .trim()
       .toLowerCase();

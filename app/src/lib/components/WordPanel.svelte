@@ -86,47 +86,77 @@
 
   const posList = $derived(!zh ? [] : [...new Set((first?.senses ?? []).flatMap((s) => s.pos).filter(isWordType))].map(posLabel).slice(0, 4));
 
+  // Saves run one after another, and each starts from the result of the one before:
+  // a note saved on blur and a status clicked right after must not overwrite each other.
+  // `local` is the latest state written, until `saved` (refreshed after each change) catches up.
+  let local = $state<WordInput | null>(null);
+  let chain: Promise<unknown> = Promise.resolve();
+  let busy = $state(false);
+  $effect(() => {
+    void word;
+    void lang;
+    local = null;
+  });
+  const status = $derived(local ? local.status : (saved?.status ?? ''));
+  const noteId = $derived(local ? local.noteId : (saved?.noteId ?? null));
+
   /** The entry saved for this word: what the user has, or what the dictionary says. */
   function base(): WordInput {
+    if (local) return { ...local, examples: [...local.examples] };
     if (saved) return toInput(saved);
     const s = result ? summarize(result, lang) : { pron: '', pos: '', meaning: '', examples: [] };
     const examples = sentence && !s.examples.some((e) => e.startsWith(sentence)) ? [sentence, ...s.examples] : s.examples;
     return { word, lang, status: '', note: '', ...s, examples: examples.slice(0, 3), source, noteId: null };
   }
 
-  async function save(patch: Partial<WordInput>, message?: string) {
-    if (!p) return;
-    const next = { ...base(), ...patch };
-    try {
-      if (!next.status && !next.note.trim() && !next.noteId) {
-        if (saved) await apply({ type: 'deleteWord', word: saved.word, lang: saved.lang });
-      } else {
-        await apply({ type: 'saveWord', ...next });
+  /** The meaning the dictionary gives; an entry whose meaning differs was edited by the user. */
+  const dictMeaning = $derived(result ? summarize(result, lang).meaning : '');
+
+  function save(patch: Partial<WordInput>, message?: string): Promise<void> {
+    const run = chain.then(async () => {
+      if (!p) return;
+      const before = base();
+      const next = { ...before, ...patch };
+      try {
+        // An unmarked word without note or card leaves the list, unless the user edited it
+        // (its meaning then differs from the dictionary's).
+        const edited = !!next.meaning && next.meaning !== dictMeaning && !!(saved || local);
+        if (!next.status && !next.note.trim() && !next.noteId && !edited) {
+          if (saved || local) await apply({ type: 'deleteWord', word: before.word, lang: before.lang });
+        } else {
+          await apply({ type: 'saveWord', ...next });
+        }
+        local = next;
+        if (message) toast(message, { kind: 'success' });
+      } catch (e) {
+        toast(errorMessage(e), { kind: 'error' });
       }
-      if (message) toast(message, { kind: 'success' });
-    } catch (e) {
-      toast(errorMessage(e), { kind: 'error' });
-    }
+    });
+    chain = run.catch(() => undefined);
+    return run;
   }
 
   function setStatus(s: WordStatus) {
-    const status = saved?.status === s ? '' : s;
-    void save({ status });
+    void save({ status: status === s ? '' : s });
   }
 
   function saveNote() {
-    if (note.trim() === (saved?.note ?? '').trim()) return;
+    if (note.trim() === base().note.trim()) return;
     void save({ note });
   }
 
   async function makeCard() {
-    if (!p || !nt) return;
-    const w = base();
+    if (!p || !nt || busy || noteId) return;
+    busy = true;
     try {
+      await chain;
+      const w = base();
       const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }), tags: ['reader'] });
       await save({ noteId: res.ids[0], status: w.status || 'learn', note }, 'Card created — it appears in your next study session.');
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
+    } finally {
+      busy = false;
     }
   }
 
@@ -174,7 +204,7 @@
 <aside class="panel" aria-label="Word details">
   <header>
     <div class="headword">
-      <span class="word" lang={lang}>{word}</span>
+      <h2 class="word" lang={lang}>{word}</h2>
       {#if pron}<span class="pron">{pron}</span>{/if}
     </div>
     <div class="tools">
@@ -187,9 +217,9 @@
   {#if posList.length}<div class="chips">{#each posList as l (l)}<span class="chip">{l}</span>{/each}</div>{/if}
 
   <div class="status" role="group" aria-label="Mark this word">
-    <button type="button" class="st learn" class:on={saved?.status === 'learn'} aria-pressed={saved?.status === 'learn'} onclick={() => setStatus('learn')}><Bookmark size={16} /> {STATUS_LABELS.learn}</button>
-    <button type="button" class="st hard" class:on={saved?.status === 'hard'} aria-pressed={saved?.status === 'hard'} onclick={() => setStatus('hard')}><Flame size={16} /> {STATUS_LABELS.hard}</button>
-    <button type="button" class="st known" class:on={saved?.status === 'known'} aria-pressed={saved?.status === 'known'} onclick={() => setStatus('known')}><Check size={16} /> {STATUS_LABELS.known}</button>
+    <button type="button" class="st learn" class:on={status === 'learn'} aria-pressed={status === 'learn'} onclick={() => setStatus('learn')}><Bookmark size={16} /> {STATUS_LABELS.learn}</button>
+    <button type="button" class="st hard" class:on={status === 'hard'} aria-pressed={status === 'hard'} onclick={() => setStatus('hard')}><Flame size={16} /> {STATUS_LABELS.hard}</button>
+    <button type="button" class="st known" class:on={status === 'known'} aria-pressed={status === 'known'} onclick={() => setStatus('known')}><Check size={16} /> {STATUS_LABELS.known}</button>
   </div>
 
   <section class="meanings">
@@ -258,10 +288,10 @@
 
   <div class="actions">
     {#if nt}
-      {#if saved?.noteId}
-        <Button size="s" href="#/p/{p?.projectId}/edit/{saved.noteId}"><Check size={16} /> Card made · edit</Button>
+      {#if noteId}
+        <Button size="s" href="#/p/{p?.projectId}/edit/{noteId}"><Check size={16} /> Card made · edit</Button>
       {:else}
-        <Button variant="primary" size="s" onclick={makeCard}><Plus size={16} /> Make card</Button>
+        <Button variant="primary" size="s" onclick={makeCard} disabled={busy}><Plus size={16} /> Make card</Button>
       {/if}
     {/if}
     {#if aiReady(aiSettings)}
@@ -288,7 +318,7 @@
   .panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
   header { display: flex; align-items: flex-start; gap: var(--space-2); }
   .headword { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .word { font-family: var(--font-card); font-size: 2rem; font-weight: 600; line-height: 1.2; word-break: break-word; }
+  .word { margin: 0; font-family: var(--font-card); font-size: 2rem; font-weight: 600; line-height: 1.2; word-break: break-word; }
   .pron { color: var(--accent-500); font-size: 1.0625rem; font-weight: 550; }
   .tools { display: flex; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }

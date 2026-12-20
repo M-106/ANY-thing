@@ -49,7 +49,13 @@ export function tokenize(text: string, lang: string): Promise<Token[]> {
   return worker().tokenize(text, lang);
 }
 
+/** The dictionary covers Chinese and German only. */
+export const coversLang = (lang: string): boolean => /^(zh|de)(\b|[-_])/i.test(lang);
+
+/** Is the dictionary useful for a project with these two languages? */
+export const coversPair = (a: string, b: string): boolean => coversLang(a) && coversLang(b) && a.slice(0, 2).toLowerCase() !== b.slice(0, 2).toLowerCase();
+
 export async function lookup(word: string, lang: string): Promise<Lookup | null> {
-  if (dictionary.status !== 'ready') return null;
+  if (dictionary.status !== 'ready' || !coversLang(lang)) return null;
   return worker().lookup(word, lang);
 }

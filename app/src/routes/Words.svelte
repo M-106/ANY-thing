@@ -98,10 +98,14 @@
     }
   }
 
+  let making = $state(false);
   async function makeCards(list: Word[]) {
-    if (!nt) return;
+    if (!nt || making) return;
+    making = true;
+    // Words that got a card meanwhile (e.g. a second click) are looked up fresh.
+    const fresh = new Map(words.map((x) => [x.id, x]));
     let made = 0;
-    for (const w of list.filter((x) => !x.noteId)) {
+    for (const w of list.map((x) => fresh.get(x.id) ?? x).filter((x) => !x.noteId)) {
       try {
         const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, w), tags: ['reader'] });
         await apply({ type: 'saveWord', ...toInput(w), noteId: res.ids[0], status: w.status || 'learn' });
@@ -110,6 +114,7 @@
         toast(`"${w.word}": ${errorMessage(e)}`, { kind: 'error' });
       }
     }
+    making = false;
     if (made) toast(`Created ${plural(made, 'card')} from ${plural(made, 'word')}`, { kind: 'success' });
     else toast('These words already have cards.');
   }
@@ -182,7 +187,7 @@
             {#each COPY_FORMATS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}
           </select>
           <Button size="s" variant="primary" onclick={() => copy(selection.length ? selection : shown)} disabled={!shown.length}><Copy size={16} /> Copy {selection.length ? 'selected' : plural(shown.length, 'word')}</Button>
-          {#if nt}<Button size="s" onclick={() => makeCards(selection.length ? selection : shown)} disabled={!shown.length}><Plus size={16} /> Cards</Button>{/if}
+          {#if nt}<Button size="s" onclick={() => makeCards(selection.length ? selection : shown)} disabled={!shown.length || making}><Plus size={16} /> Cards</Button>{/if}
         </div>
       </div>
 
@@ -221,7 +226,7 @@
                 <div class="row">
                   <Button size="s" variant="danger" onclick={() => remove(w)}><Trash2 size={16} /> Remove</Button>
                   <span class="spacer"></span>
-                  {#if nt && !w.noteId}<Button size="s" onclick={() => makeCards([w])}><Plus size={16} /> Make card</Button>{/if}
+                  {#if nt && !w.noteId}<Button size="s" onclick={() => makeCards([w])} disabled={making}><Plus size={16} /> Make card</Button>{/if}
                   {#if w.noteId}<Button size="s" href="#/p/{id}/edit/{w.noteId}">Edit card</Button>{/if}
                   <Button size="s" variant="primary" type="submit">Save</Button>
                 </div>

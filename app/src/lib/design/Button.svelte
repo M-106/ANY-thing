@@ -7,14 +7,16 @@
     variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
     size?: 's' | 'm' | 'l';
     href?: string;
+    /** For links: open in a new tab (`_blank`). */
+    target?: string;
     block?: boolean;
     children: Snippet;
   };
-  let { variant = 'secondary', size = 'm', href, block = false, children, class: cls = '', ...rest }: Props = $props();
+  let { variant = 'secondary', size = 'm', href, target, block = false, children, class: cls = '', ...rest }: Props = $props();
 </script>
 
 {#if href}
-  <a class="btn {variant} {size} {cls}" class:block {href}>{@render children()}</a>
+  <a class="btn {variant} {size} {cls}" class:block {href} {target} rel={target === '_blank' ? 'noopener' : undefined}>{@render children()}</a>
 {:else}
   <button class="btn {variant} {size} {cls}" class:block type="button" {...rest}>{@render children()}</button>
 {/if}

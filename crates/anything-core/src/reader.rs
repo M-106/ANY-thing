@@ -89,6 +89,52 @@ impl ReaderData {
         self.texts.is_empty() && self.words.is_empty()
     }
 
+    /// Bring data from a file (untrusted, N-SEC-01) within the limits the commands
+    /// enforce: known statuses, clipped lengths, no empty words, unique (word, language).
+    pub fn normalize(&mut self) {
+        let short = |s: &str, max: usize| clip(s.trim(), max);
+        self.texts
+            .retain(|t| !t.id.is_empty() && !t.body.trim().is_empty());
+        for t in &mut self.texts {
+            t.title = short(&t.title, 120);
+            t.lang = short(&t.lang, 35);
+            if t.body.chars().count() > MAX_TEXT_CHARS {
+                t.body = t.body.chars().take(MAX_TEXT_CHARS).collect();
+            }
+        }
+        let mut seen: Vec<(String, String)> = Vec::new();
+        self.words.retain_mut(|w| {
+            w.word = short(&w.word, MAX_WORD_CHARS);
+            w.lang = short(&w.lang, 35);
+            if w.id.is_empty() || w.word.is_empty() {
+                return false;
+            }
+            let base = w
+                .lang
+                .split(['-', '_'])
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let key = (w.word.clone(), base);
+            if seen.contains(&key) {
+                return false;
+            }
+            seen.push(key);
+            if !STATUSES.contains(&w.status.as_str()) {
+                w.status.clear();
+            }
+            w.note = short(&w.note, MAX_NOTE_CHARS);
+            w.meaning = short(&w.meaning, MAX_NOTE_CHARS);
+            w.pron = short(&w.pron, 200);
+            w.pos = short(&w.pos, 200);
+            w.examples.truncate(MAX_EXAMPLES);
+            for e in &mut w.examples {
+                *e = short(e, MAX_NOTE_CHARS);
+            }
+            true
+        });
+    }
+
     #[must_use]
     pub fn word(&self, word: &str, lang: &str) -> Option<&Word> {
         self.words
@@ -160,5 +206,21 @@ mod tests {
         assert_eq!(title_from("\n  你好世界\nzweite"), "你好世界");
         assert_eq!(title_from(&"字".repeat(50)).chars().count(), 41);
         assert_eq!(clip("äöü", 2), "äö");
+    }
+
+    #[test]
+    fn normalize_cleans_untrusted_words() {
+        let mut d = ReaderData {
+            texts: serde_json::from_value(serde_json::json!([{"id": "t1", "title": "x", "lang": "zh", "body": "  "}])).unwrap(),
+            words: serde_json::from_value(serde_json::json!([
+            {"id": "a", "word": "学习", "lang": "zh-CN", "status": "x\" onclick=\"1", "note": "n"},
+            {"id": "b", "word": "学习", "lang": "zh", "status": "learn"},
+            {"id": "c", "word": "   ", "lang": "de"}
+        ])).unwrap(),
+        };
+        d.normalize();
+        assert!(d.texts.is_empty());
+        assert_eq!(d.words.len(), 1);
+        assert_eq!(d.words[0].status, "");
     }
 }

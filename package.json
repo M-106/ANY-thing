@@ -12,6 +12,7 @@
     "build": "pnpm wasm && pnpm --filter app build",
     "preview": "pnpm --filter app preview",
     "test": "pnpm --filter app test",
+    "e2e": "pnpm --filter app e2e",
     "check": "pnpm --filter app check"
   },
   "devDependencies": {

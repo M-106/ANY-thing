@@ -12,7 +12,7 @@
   import { core } from '../lib/bridge';
   import type { ReaderText, Word } from '../lib/bridge/types';
   import { langName } from '../lib/language/ai';
-  import { dictionary, loadDictionary, tokenize } from '../lib/language/dictionary.svelte';
+  import { coversPair, dictionary, loadDictionary, tokenize } from '../lib/language/dictionary.svelte';
   import { projectLangs, STATUS_LABELS, wordKey } from '../lib/language/project';
   import { sentenceAt, type Token } from '../lib/language/segment';
   import { canSpeak, speak } from '../lib/language/speech';
@@ -50,7 +50,7 @@
   });
 
   $effect(() => {
-    void loadDictionary();
+    if (coversPair(langs.target, langs.user)) void loadDictionary();
   });
 
   // Tokenize when the text arrives, and again once the dictionary is there (better Chinese words).
@@ -59,7 +59,15 @@
     void dictionary.status;
     if (!t) return;
     void tokenize(t.body, t.lang || langs.target).then((tk) => {
-      if (t === text) tokens = tk;
+      if (t !== text) return;
+      // Keep the selection on the same place in the text: the token list changes when
+      // the dictionary arrives (words are joined), so the old index would point elsewhere.
+      const at = selected !== null ? tokens[selected]?.i : undefined;
+      tokens = tk;
+      if (at !== undefined) {
+        const j = tk.findIndex((x) => x.w && x.i <= at && at < x.i + x.t.length);
+        selected = j >= 0 ? j : null;
+      }
     });
   });
 
@@ -82,16 +90,20 @@
     return a.split('-')[0]!.toLowerCase() === b.split('-')[0]!.toLowerCase();
   }
 
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const MARKS = new Set(['learn', 'hard', 'known']);
 
-  /** Paragraphs as HTML: one <span data-i> per word (fast to build and render, one click handler). */
+  /**
+   * Paragraphs as HTML: one <span data-i> per word (fast to build and render, one click
+   * handler). Built from the tokens only; marks are set on the spans by the effect below,
+   * so marking a word does not re-render a long text.
+   */
   const paragraphs = $derived.by(() => {
     const out: string[] = [];
     let cur = '';
     tokens.forEach((t, i) => {
       if (t.w) {
-        const st = byKey.get(wordKey(t.t, lang))?.status;
-        cur += `<span class="w${st ? ` s-${st}` : ''}" data-i="${i}">${esc(t.t)}</span>`;
+        cur += `<span class="w" data-i="${i}">${esc(t.t)}</span>`;
         return;
       }
       const parts = t.t.split('\n');
@@ -105,6 +117,19 @@
     });
     if (cur.trim()) out.push(cur);
     return out;
+  });
+
+  // Marks (to learn, difficult, known) on the existing spans.
+  $effect(() => {
+    void paragraphs;
+    const el = bodyEl;
+    const marks = byKey;
+    if (!el) return;
+    for (const span of el.querySelectorAll<HTMLElement>('.w')) {
+      const t = tokens[Number(span.dataset.i)];
+      const st = t ? marks.get(wordKey(t.t, lang))?.status : undefined;
+      for (const m of MARKS) span.classList.toggle(`s-${m}`, st === m);
+    }
   });
 
   // Mark the selected word without re-rendering the text.

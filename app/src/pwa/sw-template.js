@@ -58,7 +58,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (req.mode === 'navigate') {
+  // Navigations to a real file (licenses.txt, dict/LICENSE.txt) are not the app: let them
+  // through. Everything else is a page of the app (hash routing → index.html).
+  const isFile = /\.[a-z0-9]+$/i.test(url.pathname) && !url.pathname.endsWith('/index.html');
+  if (req.mode === 'navigate' && !isFile) {
     // App shell: hash routing means every page is index.html.
     event.respondWith(
       (async () => {

@@ -106,17 +106,24 @@ async function doOpen(projectId: string): Promise<OpenProject> {
   // Replay changes that were journaled but not yet saved (crash or closed tab).
   // Only the tab that owns the project does this: the journal is that tab's.
   let recovered = 0;
+  let skipped = 0;
   if (!readOnly) {
     for (const e of await journal.read(projectId)) {
       if (e.now < manifest.modifiedAt) continue;
       try {
+        // Same ids as the first time: later entries refer to them.
+        if (e.ids?.length) await core.reuseIds(handle, e.ids);
         if (e.op.kind === 'cmd') await core.apply(handle, e.op.cmd, e.now);
         else if (e.op.kind === 'answer') await core.answer(handle, e.op.card, e.op.rating, e.op.elapsedMs, e.now);
-        else await core.undo(handle, e.now);
+        else if (!(await core.undo(handle, e.now))) throw new Error('nothing to undo');
         recovered++;
       } catch {
-        /* an entry that no longer applies (e.g. card deleted elsewhere) is skipped */
+        // An entry that no longer applies (e.g. its card was deleted elsewhere).
+        skipped++;
       }
+    }
+    if (skipped) {
+      toast(`${skipped} unsaved ${skipped === 1 ? 'change' : 'changes'} from last time could not be restored.`, { kind: 'error' });
     }
   }
 
@@ -160,7 +167,10 @@ export class OpenError extends Error {
 export async function closeProject(): Promise<void> {
   const p = current.p;
   if (!p) return;
-  await saveNow();
+  // A save may already be running and the newest change still waits for the next one:
+  // keep saving until nothing is left (a few rounds at most; errors stay in the journal).
+  for (let i = 0; i < 5 && (p.status === 'unsaved' || p.status === 'saving'); i++) await saveNow();
+  clearTimeout(timer);
   current.p = null;
   await core.close(p.handle);
   unlock();
@@ -189,7 +199,7 @@ export async function apply(cmd: Command): Promise<Applied> {
   const p = need();
   const t = now();
   const res = await core.apply(p.handle, cmd, t);
-  await journal.append(p.projectId, { now: t, op: { kind: 'cmd', cmd } });
+  await journal.append(p.projectId, { now: t, op: { kind: 'cmd', cmd }, ids: res.created });
   if (cmd.type === 'updateMeta') {
     p.manifest = await core.manifest(p.handle);
     await updateEntry(p.projectId, { name: p.manifest.name, icon: p.manifest.icon, color: p.manifest.color });
@@ -203,7 +213,7 @@ export async function answer(card: string, rating: Rating, elapsedMs: number): P
   const t = now();
   const res = await core.answer(p.handle, card, rating, Math.round(elapsedMs), t);
   // Journaled before the UI shows the next card.
-  await journal.append(p.projectId, { now: t, op: { kind: 'answer', card, rating, elapsedMs: Math.round(elapsedMs) } });
+  await journal.append(p.projectId, { now: t, op: { kind: 'answer', card, rating, elapsedMs: Math.round(elapsedMs) }, ids: res.created });
   await afterChange(p, true);
   return res;
 }

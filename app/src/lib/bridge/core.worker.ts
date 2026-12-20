@@ -45,6 +45,7 @@ const api: CoreBridge = {
   async apply(h, cmd, now) { return get(h).apply(cmd, now); },
   async answer(h, card, rating, elapsedMs, now) { return get(h).answer(card, rating, elapsedMs, now); },
   async undo(h, now) { return get(h).undo(now); },
+  async reuseIds(h, ids) { get(h).reuseIds(ids); },
 
   async queue(h, now) { return get(h).queue(now); },
   async overview(h, now) { return get(h).overview(now); },

@@ -7,7 +7,7 @@
 //! the crash journal kept by the app.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
 
@@ -167,6 +167,9 @@ pub struct Applied {
     pub ids: Vec<String>,
     /// The note was tagged as a leech by this answer (F-REV-09).
     pub leech: bool,
+    /// Every id this command created, in order. The app journals them so that a replay
+    /// after a crash creates the same records (later commands refer to these ids).
+    pub created: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -277,6 +280,10 @@ pub struct ProjectSession {
     /// Cache of [`queue::first_reviews`]: updated on answers, dropped on other changes
     /// to the review history (undo, delete). Keeps the queue fast with long histories.
     first_review: RefCell<Option<HashMap<String, i64>>>,
+    /// Ids to reuse for the next command (journal replay), see [`Self::reuse_ids`].
+    replay_ids: VecDeque<String>,
+    /// Ids created by the running command.
+    created: Vec<String>,
 }
 
 fn count(n: usize) -> u32 {
@@ -382,6 +389,8 @@ impl ProjectSession {
             dirty: true,
             read_only: false,
             first_review: RefCell::new(None),
+            replay_ids: VecDeque::new(),
+            created: Vec::new(),
         }
     }
 
@@ -416,6 +425,7 @@ impl ProjectSession {
         for t in &project.tombstones {
             hlc.observe(&t.m);
         }
+        project.reader.normalize();
         for t in &project.reader.texts {
             hlc.observe(&t.m);
         }
@@ -432,6 +442,8 @@ impl ProjectSession {
             dirty: false,
             read_only,
             first_review: RefCell::new(None),
+            replay_ids: VecDeque::new(),
+            created: Vec::new(),
         })
     }
 
@@ -527,7 +539,7 @@ impl ProjectSession {
 
     fn new_card(&mut self, note: &str, template_id: &str, ord: u32, now: i64) -> Card {
         Card {
-            id: ulid(now, &mut self.rng),
+            id: self.new_id(now),
             note: note.into(),
             template: template_id.into(),
             ord,
@@ -552,6 +564,41 @@ impl ProjectSession {
     /// # Errors
     /// Returns an error for unknown ids, invalid input or read-only projects.
     pub fn apply(&mut self, cmd: Command, now: i64) -> Result<Applied, SessionError> {
+        self.created.clear();
+        let res = self.apply_command(cmd, now);
+        self.finish(res)
+    }
+
+    /// Use these ids, in order, for the records the next command creates (instead of
+    /// new random ones). For replaying the crash journal: the replayed records then keep
+    /// the ids that later commands refer to. Invalid ids are ignored.
+    pub fn reuse_ids(&mut self, ids: &[String]) {
+        self.replay_ids = ids
+            .iter()
+            .filter(|id| crate::ids::is_ulid(id))
+            .cloned()
+            .collect();
+    }
+
+    fn new_id(&mut self, now: i64) -> String {
+        let id = self
+            .replay_ids
+            .pop_front()
+            .unwrap_or_else(|| ulid(now, &mut self.rng));
+        self.created.push(id.clone());
+        id
+    }
+
+    fn finish(&mut self, res: Result<Applied, SessionError>) -> Result<Applied, SessionError> {
+        self.replay_ids.clear();
+        let created = std::mem::take(&mut self.created);
+        res.map(|mut a| {
+            a.created = created;
+            a
+        })
+    }
+
+    fn apply_command(&mut self, cmd: Command, now: i64) -> Result<Applied, SessionError> {
         self.check_writable()?;
         match cmd {
             Command::AddNote {
@@ -675,7 +722,7 @@ impl ProjectSession {
             ));
         }
         let note = Note {
-            id: ulid(now, &mut self.rng),
+            id: self.new_id(now),
             note_type: nt.id.clone(),
             fields,
             tags: Self::clean_tags(tags),
@@ -694,7 +741,10 @@ impl ProjectSession {
             note_id: note.id.clone(),
         });
         self.project.notes.push(note);
-        Ok(Applied { ids, leech: false })
+        Ok(Applied {
+            ids,
+            ..Applied::default()
+        })
     }
 
     fn update_note(
@@ -745,7 +795,7 @@ impl ProjectSession {
         });
         Ok(Applied {
             ids: added,
-            leech: false,
+            ..Applied::default()
         })
     }
 
@@ -824,7 +874,7 @@ impl ProjectSession {
             t => reader::clip(t, 120),
         };
         let text = ReaderText {
-            id: ulid(now, &mut self.rng),
+            id: self.new_id(now),
             title,
             lang: reader::clip(lang.trim(), 35),
             body,
@@ -840,7 +890,7 @@ impl ProjectSession {
         });
         Ok(Applied {
             ids: vec![id],
-            leech: false,
+            ..Applied::default()
         })
     }
 
@@ -940,7 +990,7 @@ impl ProjectSession {
             (w.id.clone(), Some(before))
         } else {
             let w = Word {
-                id: ulid(now, &mut self.rng),
+                id: self.new_id(now),
                 word,
                 lang,
                 status: input.status,
@@ -965,7 +1015,7 @@ impl ProjectSession {
         });
         Ok(Applied {
             ids: vec![id],
-            leech: false,
+            ..Applied::default()
         })
     }
 
@@ -1037,6 +1087,18 @@ impl ProjectSession {
         elapsed_ms: u32,
         now: i64,
     ) -> Result<Applied, SessionError> {
+        self.created.clear();
+        let res = self.answer_card(card_id, rating, elapsed_ms, now);
+        self.finish(res)
+    }
+
+    fn answer_card(
+        &mut self,
+        card_id: &str,
+        rating: Rating,
+        elapsed_ms: u32,
+        now: i64,
+    ) -> Result<Applied, SessionError> {
         self.check_writable()?;
         let sched = self.scheduler()?;
         let idx = self
@@ -1049,7 +1111,7 @@ impl ProjectSession {
         let outcome = sched.answer(card_id, &Schedule::of(&before), rating, now)?;
         let m = self.hlc.tick(now);
         let review = ReviewLog {
-            id: ulid(now, &mut self.rng),
+            id: self.new_id(now),
             card: card_id.into(),
             t: now,
             rating: rating.as_u8(),
@@ -1105,6 +1167,7 @@ impl ProjectSession {
         Ok(Applied {
             ids: Vec::new(),
             leech: is_leech,
+            ..Applied::default()
         })
     }
 
@@ -1803,6 +1866,46 @@ mod tests {
         let lang = session();
         assert_eq!(lang.project().manifest.preset, "language");
         assert_eq!(lang.project().project.note_types[0].name, "Language");
+    }
+
+    #[test]
+    fn journal_replay_reuses_created_ids() {
+        // Device state: a saved file, then changes that only reached the crash journal.
+        let mut s = session();
+        let saved = s.save(NOW).unwrap();
+        let added = add_word(&mut s, "学习", "lernen", "xuéxí");
+        let card = added.ids[1].clone();
+        assert_eq!(added.created, added.ids);
+        let answered = s.answer(&card, Rating::Good, 3000, NOW + 10).unwrap();
+        assert_eq!(answered.created.len(), 1, "the review log id");
+
+        // Reopen (new random seed) and replay with the journaled ids.
+        let mut r = ProjectSession::open(&saved, "dev_T", "test", 99).unwrap();
+        let nt = r.project().project.note_types[0].id.clone();
+        r.reuse_ids(&added.created);
+        let replayed = r
+            .apply(
+                Command::AddNote {
+                    note_type: nt,
+                    fields: BTreeMap::from([
+                        ("f_term".to_string(), "学习".to_string()),
+                        ("f_trans".to_string(), "lernen".to_string()),
+                        ("f_pron".to_string(), "xuéxí".to_string()),
+                    ]),
+                    tags: vec![],
+                },
+                NOW,
+            )
+            .unwrap();
+        assert_eq!(replayed.ids, added.ids);
+        // The later answer refers to the old card id and still applies.
+        r.reuse_ids(&answered.created);
+        r.answer(&card, Rating::Good, 3000, NOW + 10).unwrap();
+        assert_eq!(r.project().reviews[0].id, s.project().reviews[0].id);
+        // Leftover or invalid ids never leak into the next command.
+        r.reuse_ids(&["not an id".to_string()]);
+        let next = add_word(&mut r, "朋友", "Freund", "péngyou");
+        assert!(!next.ids.contains(&"not an id".to_string()));
     }
 
     #[test]

@@ -22,7 +22,7 @@ let total = 0;
 const rows = [];
 for await (const file of walk(dir)) {
   // The dictionary is downloaded on demand by language projects, not on first start.
-  if (file.endsWith('.map') || /\.(png|svg|ico|webmanifest)$/.test(file) || /[\\/]dict[\\/]/.test(file)) continue;
+  if (file.endsWith('.map') || /\.(png|svg|ico|webmanifest)$/.test(file) || /[\\/]dict[\\/]/.test(file) || file.endsWith('licenses.txt')) continue;
   const size = gzipSync(await readFile(file), { level: 9 }).length;
   total += size;
   rows.push([relative(dir, file), size]);

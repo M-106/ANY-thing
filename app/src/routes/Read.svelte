@@ -11,7 +11,7 @@
   import { core } from '../lib/bridge';
   import { isLanguageProject, type TextRow } from '../lib/bridge/types';
   import { langName } from '../lib/language/ai';
-  import { DICT_DOWNLOAD_MB, dictionary, loadDictionary } from '../lib/language/dictionary.svelte';
+  import { coversPair, DICT_DOWNLOAD_MB, dictionary, loadDictionary } from '../lib/language/dictionary.svelte';
   import { projectLangs } from '../lib/language/project';
   import { detectLang } from '../lib/language/segment';
   import { apply, current, undo } from '../lib/stores/project.svelte';
@@ -30,7 +30,7 @@
   let langChoice = $state<string | null>(null);
   let busy = $state(false);
 
-  const detected = $derived(body.trim() ? detectLang(body, langs.target) : langs.target);
+  const detected = $derived(body.trim() ? detectLang(body, [langs.target, langs.user]) : langs.target);
   const lang = $derived(langChoice ?? detected);
 
   $effect(() => {
@@ -45,7 +45,7 @@
 
   // Start the dictionary download early, while the user pastes.
   $effect(() => {
-    if (p && isLanguageProject(p.manifest)) void loadDictionary();
+    if (p && isLanguageProject(p.manifest) && coversPair(langs.target, langs.user)) void loadDictionary();
   });
 
   async function pasteClipboard() {
@@ -60,7 +60,8 @@
 
   async function read(e: SubmitEvent) {
     e.preventDefault();
-    if (!body.trim()) return;
+    // Ctrl+Enter submits even while the button is disabled: guard here too.
+    if (!body.trim() || busy) return;
     busy = true;
     try {
       const res = await apply({ type: 'addText', title, lang, body });

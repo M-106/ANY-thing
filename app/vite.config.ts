@@ -71,7 +71,7 @@ function serviceWorker(): Plugin {
       await walk(outDir);
       // The dictionary (dict/) is large and only needed by language projects: it is cached
       // on first use instead (see sw-template.js).
-      const precache = files.filter((f) => !f.endsWith('.map') && f !== 'sw.js' && !f.startsWith('dict/')).sort();
+      const precache = files.filter((f) => !f.endsWith('.map') && f !== 'sw.js' && !f.startsWith('dict/') && f !== 'licenses.txt').sort();
       const template = await fs.readFile(path.resolve(import.meta.dirname, 'src/pwa/sw-template.js'), 'utf8');
       // The worker's own code counts too: a fix in sw-template.js alone must give a new version.
       const hash = createHash('sha256').update(template);
@@ -79,6 +79,57 @@ function serviceWorker(): Plugin {
       const version = hash.digest('hex').slice(0, 12);
       const sw = template.replace('__VERSION__', version).replace('__PRECACHE__', JSON.stringify(precache));
       await fs.writeFile(path.join(outDir, 'sw.js'), sw);
+    },
+  };
+}
+
+/** Package folders (node_modules/…/<name>) whose code was bundled, main app and workers. */
+const bundledPackages = new Set<string>();
+
+function packageRoot(id: string): string | null {
+  const p = id.replace(/\\/g, '/').replace(/^\0/, '').split('?')[0] ?? '';
+  const i = p.lastIndexOf('/node_modules/');
+  if (i < 0) return null;
+  const [scope = '', pkg = ''] = p.slice(i + '/node_modules/'.length).split('/');
+  const name = scope.startsWith('@') ? `${scope}/${pkg}` : scope;
+  return `${p.slice(0, i)}/node_modules/${name}`;
+}
+
+function collectPackages(): Plugin {
+  return {
+    name: 'anything-collect-packages',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        for (const [id, info] of Object.entries(chunk.modules)) {
+          const root = info.renderedLength > 0 ? packageRoot(id) : null;
+          if (root) bundledPackages.add(root);
+        }
+      }
+    },
+  };
+}
+
+/** Writes dist/licenses.txt: licence texts of every bundled npm package and Rust crate. */
+function licenses(): Plugin {
+  return {
+    name: 'anything-licenses',
+    apply: 'build',
+    enforce: 'post',
+    async generateBundle() {
+      // @ts-expect-error plain JS module shared with the CLI
+      const notices = await import('../scripts/notices.mjs');
+      const packages = [...bundledPackages].map((dir) => notices.npmPackage(dir));
+      try {
+        packages.push(...notices.rustPackages());
+      } catch (e) {
+        this.warn(`Rust crates missing from licenses.txt (cargo metadata failed): ${e}`);
+      }
+      const dictionary = dictVersion() !== '';
+      const { text, missing } = notices.render(packages, { dictionary });
+      if (missing.length) this.warn(`No licence file shipped by: ${missing.join(', ')}`);
+      this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: text });
     },
   };
 }
@@ -97,9 +148,9 @@ export default defineConfig({
   // Relative base + hash routing: the same build works on GitHub Pages sub-paths,
   // custom domains and the future anything-server.
   base: './',
-  plugins: [svelte(), csp(), serviceWorker()],
+  plugins: [svelte(), csp(), collectPackages(), licenses(), serviceWorker()],
   define: { __DICT_VERSION__: JSON.stringify(dictVersion()) },
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [collectPackages()] },
   build: { target: 'es2022', sourcemap: true },
   server: { port: 5173 },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },

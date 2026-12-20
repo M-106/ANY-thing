@@ -1,0 +1,70 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Works with or without the dictionary in the build (CI builds without it): words are
+// still split and clickable, marks and notes are stored in the project.
+import { expect, test } from '@playwright/test';
+import { createProject, projectId, trackErrors } from './helpers';
+
+const TEXT = '我每天早上七点起床，然后去图书馆学习汉语。我的朋友也喜欢学习。';
+
+test('language project: read, mark a word, keep it after reload, copy it', async ({ page, context }) => {
+  const errors = trackErrors(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await createProject(page, 'Chinesisch', 'language');
+  const id = projectId(page);
+
+  await page.locator('#body').fill(TEXT);
+  await expect(page.getByText(/detected: Chinese/)).toBeVisible();
+  await page.getByRole('button', { name: 'Read it' }).click();
+  await expect(page).toHaveURL(/\/read\/\w+$/);
+
+  const words = page.locator('article .w');
+  await expect(words.first()).toBeVisible();
+  expect(await words.count()).toBeGreaterThan(8);
+
+  // Click the word that holds 学习 (the dictionary keeps it whole; without it ICU does too).
+  const target = words.filter({ hasText: /^学习$/ }).first();
+  await target.click();
+  const panel = page.locator('aside');
+  await expect(panel.getByRole('heading', { name: '学习' })).toBeVisible();
+  await panel.getByRole('button', { name: 'To learn' }).click();
+  // Every occurrence is highlighted.
+  await expect(page.locator('article .w.s-learn')).toHaveCount(2);
+
+  await panel.locator('textarea').fill('lernen, studieren');
+  await panel.locator('textarea').blur();
+
+  await page.reload();
+  await expect(page.locator('article .w.s-learn')).toHaveCount(2);
+
+  await page.goto(`./#/p/${id}/words`);
+  await expect(page.getByRole('button', { name: '学习', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '学习', exact: true }).click();
+  await expect
+    .poll(() => page.locator('textarea').evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value).join('|')))
+    .toContain('lernen, studieren');
+  await page.getByRole('button', { name: 'Copy 学习' }).click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('学习');
+  expect(errors).toEqual([]);
+});
+
+test('very long and odd texts do not break the reader', async ({ page }) => {
+  const errors = trackErrors(page);
+  await createProject(page, 'Lang', 'language');
+  // Emoji (surrogate pairs), combining marks, mixed scripts and many lines.
+  const odd = 'Café 👩‍👩‍👧 naïve 𠀀𠀁 中文😀测试\n\n'.repeat(200) + '学习'.repeat(5000);
+  await page.locator('#body').fill(odd);
+  await page.getByRole('button', { name: 'Read it' }).click();
+  await expect(page).toHaveURL(/\/read\/\w+$/);
+  const words = page.locator('article .w');
+  await expect(words.first()).toBeVisible();
+  await words.filter({ hasText: /^naïve$/ }).first().click();
+  await expect(page.locator('aside').getByRole('heading', { name: 'naïve' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('empty text cannot be saved', async ({ page }) => {
+  await createProject(page, 'Leer', 'language');
+  await page.locator('#body').fill('   \n  ');
+  await expect(page.getByRole('button', { name: 'Read it' })).toBeDisabled();
+});

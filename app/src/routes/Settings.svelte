@@ -126,6 +126,7 @@
     <p class="muted">Free and open source under the Mozilla Public License 2.0. Scheduling by FSRS (Open Spaced Repetition).</p>
     <div class="about-actions">
       <Button href="https://github.com/M-106/ANY-thing">Source code</Button>
+      {#if import.meta.env.PROD}<Button href="licenses.txt" target="_blank">Open-source licences</Button>{/if}
       <Button onclick={copyDiagnostics}>Copy diagnostic report</Button>
       <Button variant="ghost" href="#/design">Design system</Button>
     </div>

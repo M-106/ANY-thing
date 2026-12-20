@@ -165,6 +165,12 @@ impl Session {
         )
     }
 
+    /// Ids for the records the next command creates (crash-journal replay).
+    #[wasm_bindgen(js_name = reuseIds)]
+    pub fn reuse_ids(&mut self, ids: Vec<String>) {
+        self.inner.reuse_ids(&ids);
+    }
+
     pub fn undo(&mut self, now: f64) -> bool {
         self.inner.undo(ms(now))
     }

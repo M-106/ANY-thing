@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildPrompt, explain, parseExplanation, type AiSettings } from './ai';
 import { formatWords } from './copy';
-import { Dictionary, summarize, type DictData } from './dict';
+import { Dictionary, germanKeys, summarize, type DictData } from './dict';
 import { detectLang, germanForms, maxMatch, mergeKnown, sentenceAt, tokenize } from './segment';
 
 const DATA: DictData = {
@@ -31,6 +31,10 @@ describe('segmentation', () => {
     expect(detectLang('Ich lerne Chinesisch.')).toBe('de');
     expect(detectLang('Ich lerne 中文 seit 2020 und mag 汉字.')).toBe('de');
     expect(detectLang('他说：“Hallo”。我们学习德语。')).toBe('zh-CN');
+    // Only the project's two languages are candidates.
+    expect(detectLang('Hello, how are you?', ['zh-CN', 'en'])).toBe('en');
+    expect(detectLang('我是学生。', ['de', 'zh-TW'])).toBe('zh-TW');
+    expect(detectLang('Bonjour', ['fr', 'en'])).toBe('fr');
   });
 
   it('splits Chinese into clickable words and keeps every character', () => {
@@ -86,6 +90,11 @@ describe('segmentation', () => {
 });
 
 describe('dictionary', () => {
+  it('keeps German words with umlauts whole in the reverse index', () => {
+    expect(germanKeys('Brüder')).toEqual(['brüder']);
+    expect(germanKeys('die Räder; der Bruder')).toEqual(['räder', 'bruder']);
+  });
+
   it('looks up Chinese words, most common reading first', () => {
     const l = dict.lookup('的', 'zh-CN');
     expect(l.entries.map((e) => e.pinyin)).toEqual(['de', 'dì']);

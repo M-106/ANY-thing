@@ -11,7 +11,8 @@ export type JournalOp =
   | { kind: 'answer'; card: string; rating: Rating; elapsedMs: number }
   | { kind: 'undo' };
 
-export interface JournalEntry { now: number; op: JournalOp }
+/** `ids`: the ids the change created, reused when it is replayed. */
+export interface JournalEntry { now: number; op: JournalOp; ids?: string[] }
 
 const key = (projectId: string) => `journal:${projectId}`;
 

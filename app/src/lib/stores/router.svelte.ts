@@ -16,7 +16,12 @@ export type Route =
   | { name: 'notFound' };
 
 export function parse(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return { name: 'notFound' }; // malformed escape such as %E0
+  }
   const [a, b, c, d] = parts;
   if (!a) return { name: 'library' };
   if (a === 'new' && !b) return { name: 'new' };

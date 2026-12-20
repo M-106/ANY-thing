@@ -9,6 +9,7 @@ describe('parse', () => {
   it('maps hashes to routes', () => {
     expect(parse('')).toEqual({ name: 'library' });
     expect(parse('#/')).toEqual({ name: 'library' });
+    expect(parse('#/p/%E0')).toEqual({ name: 'notFound' });
     expect(parse('#/p/01ABC')).toEqual({ name: 'project', id: '01ABC' });
     expect(parse('#/p/01ABC/review')).toEqual({ name: 'review', id: '01ABC' });
     expect(parse('#/p/01ABC/edit/N1')).toEqual({ name: 'edit', id: '01ABC', noteId: 'N1' });
