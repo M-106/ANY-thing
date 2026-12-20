@@ -11,6 +11,7 @@
   import Flame from '@lucide/svelte/icons/flame';
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Bookmark from '@lucide/svelte/icons/bookmark';
+  import Layers from '@lucide/svelte/icons/layers';
   import Button from '../lib/design/Button.svelte';
   import IconButton from '../lib/design/IconButton.svelte';
   import LocationBadge from '../lib/components/LocationBadge.svelte';
@@ -57,14 +58,21 @@
       wordsHint: 'Every word you marked while reading. Copy them or turn them into cards.',
       wordCount: (n: number, learn: number) => `${n === 1 ? '1 word' : `${n} words`} · ${learn} to learn`,
       startTitle: 'How to start',
-      langSteps: [
-        'Read a text: paste something in the language you are learning.',
-        'Tap words you don’t know, mark them “To learn” and make cards.',
-        'Study a few minutes every day — the app shows each card at the right time.',
+      cardsTitle: 'Learn with cards',
+      langCardSteps: [
+        'Optional: create decks below, e.g. “Lesson 1”, to learn parts separately.',
+        'Add words: the word and its translation — each one becomes cards in both directions.',
+        'Study a few minutes every day — one deck, several or all together. The app shows each card at the right time.',
       ],
       generalSteps: [
+        'Optional: create decks below, e.g. “Chapter 1”, to learn parts separately.',
         'Add cards: a question on the front, the answer on the back.',
-        'Study a few minutes every day — the app shows each card at the right time.',
+        'Study a few minutes every day — one deck, several or all together. The app shows each card at the right time.',
+      ],
+      readTitle: 'Learn from texts',
+      langSteps: [
+        'Read a text: paste something in the language you are learning.',
+        'Tap words you don’t know, mark them “To learn” and make cards — they go into the chosen deck.',
       ],
       readText: 'Read a text',
       addCards: 'Add cards',
@@ -121,14 +129,21 @@
       wordsHint: 'Alle Wörter, die du beim Lesen markiert hast. Kopiere sie oder mach Karten daraus.',
       wordCount: (n, learn) => `${n === 1 ? '1 Wort' : `${n} Wörter`} · ${learn} zu lernen`,
       startTitle: 'So fängst du an',
-      langSteps: [
-        'Lies einen Text: Füge etwas in der Sprache ein, die du lernst.',
-        'Tippe auf Wörter, die du nicht kennst, markiere sie mit „Zu lernen“ und erstelle Karten.',
-        'Lerne jeden Tag ein paar Minuten – die App zeigt dir jede Karte zur richtigen Zeit.',
+      cardsTitle: 'Mit Karten lernen',
+      langCardSteps: [
+        'Optional: Lege unten Stapel an, z. B. „Lektion 1“, um Teile einzeln zu lernen.',
+        'Füge Vokabeln hinzu: das Wort und seine Übersetzung – daraus werden Karten in beide Richtungen.',
+        'Lerne jeden Tag ein paar Minuten – einen Stapel, mehrere oder alle zusammen. Die App zeigt dir jede Karte zur richtigen Zeit.',
       ],
       generalSteps: [
+        'Optional: Lege unten Stapel an, z. B. „Kapitel 1“, um Teile einzeln zu lernen.',
         'Füge Karten hinzu: vorne eine Frage, hinten die Antwort.',
-        'Lerne jeden Tag ein paar Minuten – die App zeigt dir jede Karte zur richtigen Zeit.',
+        'Lerne jeden Tag ein paar Minuten – einen Stapel, mehrere oder alle zusammen. Die App zeigt dir jede Karte zur richtigen Zeit.',
+      ],
+      readTitle: 'Mit Texten lernen',
+      langSteps: [
+        'Lies einen Text: Füge etwas in der Sprache ein, die du lernst.',
+        'Tippe auf Wörter, die du nicht kennst, markiere sie mit „Zu lernen“ und erstelle Karten – sie landen im gewählten Stapel.',
       ],
       readText: 'Text lesen',
       addCards: 'Karten hinzufügen',
@@ -185,14 +200,21 @@
       wordsHint: '你在阅读时标记的所有词语，可以复制或制作成卡片。',
       wordCount: (n, learn) => `${n} 个词语 · ${learn} 个要学`,
       startTitle: '如何开始',
-      langSteps: [
-        '阅读文本：粘贴一段你正在学习的语言的文字。',
-        '点击不认识的词语，标记为“要学”，然后制作卡片。',
-        '每天学习几分钟——应用会在合适的时间展示每张卡片。',
+      cardsTitle: '用卡片学习',
+      langCardSteps: [
+        '可选：在下方新建卡组，例如“第 1 课”，以便分部分学习。',
+        '添加词语：写下词语和它的翻译——每个词语都会生成双向卡片。',
+        '每天学习几分钟——可以学一个卡组、多个卡组或全部一起学。应用会在合适的时间展示每张卡片。',
       ],
       generalSteps: [
+        '可选：在下方新建卡组，例如“第 1 章”，以便分部分学习。',
         '添加卡片：正面写问题，背面写答案。',
-        '每天学习几分钟——应用会在合适的时间展示每张卡片。',
+        '每天学习几分钟——可以学一个卡组、多个卡组或全部一起学。应用会在合适的时间展示每张卡片。',
+      ],
+      readTitle: '通过文本学习',
+      langSteps: [
+        '阅读文本：粘贴一段你正在学习的语言的文字。',
+        '点击不认识的词语，标记为“要学”，然后制作卡片——卡片会放进所选的卡组。',
       ],
       readText: '阅读文本',
       addCards: '添加卡片',
@@ -399,15 +421,25 @@
     {#if showStart}
       <div class="start panel">
         <h2>{m.t.startTitle}</h2>
-        <ol class="steps">
-          {#each language ? m.t.langSteps : m.t.generalSteps as step, i (i)}
-            <li><span class="step-n" aria-hidden="true">{i + 1}</span><span>{step}</span></li>
-          {/each}
-        </ol>
-        {#if language}
-          <Button variant="primary" href="#/p/{id}/read"><BookOpen size={18} /> {m.t.readText}</Button>
-        {:else}
+        <section class="part">
+          <h3><Layers size={18} /> {m.t.cardsTitle}</h3>
+          <ol class="steps">
+            {#each language ? m.t.langCardSteps : m.t.generalSteps as step, i (i)}
+              <li><span class="step-n" aria-hidden="true">{i + 1}</span><span>{step}</span></li>
+            {/each}
+          </ol>
           <Button variant="primary" href="#/p/{id}/add"><Plus size={18} /> {m.t.addCards}</Button>
+        </section>
+        {#if language}
+          <section class="part">
+            <h3><BookOpen size={18} /> {m.t.readTitle}</h3>
+            <ol class="steps">
+              {#each m.t.langSteps as step, i (i)}
+                <li><span class="step-n" aria-hidden="true">{i + 1}</span><span>{step}</span></li>
+              {/each}
+            </ol>
+            <Button href="#/p/{id}/read"><BookOpen size={18} /> {m.t.readText}</Button>
+          </section>
         {/if}
       </div>
     {/if}
@@ -431,7 +463,7 @@
       </div>
     {/if}
 
-    {#if overview && !showStart}
+    {#if overview}
       <DeckBar projectId={id} rows={overview.decks} total={all} {selected} readOnly={p.readOnly} />
     {/if}
 
@@ -524,6 +556,9 @@
   .at strong { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); }
   .count { font-size: .75rem; font-weight: 550; color: var(--project); }
   .start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); border-color: color-mix(in srgb, var(--project) 35%, var(--border)); background: linear-gradient(150deg, color-mix(in srgb, var(--project) 8%, transparent), transparent 70%), var(--surface); }
+  .part { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); width: 100%; }
+  .part + .part { border-top: 1px solid color-mix(in srgb, var(--project) 20%, var(--border)); padding-top: var(--space-4); }
+  .part h3 { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-size: 1rem; color: var(--project); }
   .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
   .steps li { display: flex; align-items: flex-start; gap: var(--space-3); border: 0; }
   .step-n { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: .8125rem; font-weight: 650; background: color-mix(in srgb, var(--project) 16%, transparent); color: var(--project); }
