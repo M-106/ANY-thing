@@ -19,6 +19,7 @@ test('general project: add cards, review, keep progress after reload', async ({ 
     await fields.nth(0).fill(front);
     await fields.nth(1).fill(back);
     await page.getByRole('button', { name: /^Add/ }).click();
+    await page.getByRole('button', { name: 'Add another card' }).click();
     await expect(fields.nth(0)).toHaveValue('');
   }
 

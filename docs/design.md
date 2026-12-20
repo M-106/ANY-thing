@@ -35,9 +35,9 @@ Hash routes (work on GitHub Pages without rewrites): `#/` library · `#/new` · 
 |---|---|
 | **Library** | Greeting and cards due today, "Study …" button, project tiles (icon, due/new, location badge, play button), *New project*, *Open file*, *Add sample project*, link to the guide |
 | **New project** | Kind (*A language* / *Anything else*), name, icon, colour, languages, storage (*In this browser* marked **Recommended**) |
-| **Project** | Header with location and save status; "How to start" box for new projects; Read and Words (language); decks; New / Learning / Due and **Study now**; 14-day forecast; note list with filter, deck badges and *Move to a deck*; project settings; backups |
+| **Project** | Header with location, save status and buttons for *How to start* (lightbulb), export and settings; the *How to start* box shows by itself until the first card or text. Then two clearly separated modes: **Flashcards** (decks, New / Learning / Due and **Study now**, 14-day forecast, *Vocabulary* / *Flashcards* list with search, deck badges and *Move to a deck* on its own row) and, for language projects, **Reading** (Read and Words) at the bottom |
 | **Review** | Progress bar, close, undo, typing toggle; card on a solid raised surface; **Show answer**; four rating buttons with intervals (keys 1–4); typed-answer diff; session end summary |
-| **Add / Edit** | Note type chips, one field per row, deck select, tags, live preview of all cards; Ctrl+Enter adds and clears |
+| **Add / Edit** | *Add word* / *Add card*; type chips (only if there are several), translated field names with *optional* badges, deck select with **New deck**, tags, live preview; after adding, a dialog: *Add another* / *Done* / *Undo*; Ctrl+Enter adds |
 | **Read / Words** | Texts list and reader with tappable words and a side panel (sheet on phones); word list with filters and copy formats |
 | **Settings** | Language, appearance, your data (storage manager), install steps, language tools (copy format, dictionary, AI helper), shortcuts, backups, about |
 | **Help** | The user guide in three languages, linkable per topic |

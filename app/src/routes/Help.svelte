@@ -35,7 +35,7 @@
         { id: 'decks', title: 'Decks: study parts of a project', body: [
           'A project can be split into <strong>decks</strong>, e.g. “Lesson 1”, “Lesson 2”. On the project page, <em>Decks → Create a deck</em> makes one.',
           'Tap one or more decks to study only those; <em>All</em> studies everything together. Your choice is remembered on this device, and new cards go into the chosen deck (you can change it when adding a card).',
-          'To sort existing cards, use <em>Move to a deck</em> above the note list. The gear button next to “Decks” renames or deletes decks — when deleting, you choose whether the cards are kept (in “No deck”) or deleted too.',
+          'To sort existing cards, use <em>Move to a deck</em> below the heading <em>Vocabulary</em> (or <em>Flashcards</em>). When adding a word or card you can also create a new deck right there. The gear button next to “Decks” renames or deletes decks — when deleting, you choose whether the cards are kept (in “No deck”) or deleted too.',
         ] },
         { id: 'storage', title: 'Where are my projects saved?', body: [
           '<strong>In this browser (recommended).</strong> The simplest way: saved automatically, works in every browser and offline. Keep in mind: another browser or device does not see it, and deleting the browser data (“clear site data”) deletes it too. So export a file now and then.',
@@ -57,7 +57,7 @@
           'In language projects, <em>Explain in context</em> asks an AI service about a word in its sentence. It is off until you enter your own key in the settings (for example a free Gemini or OpenRouter key). Only the word and its sentence are sent, directly to the service you chose.',
         ] },
         { id: 'terms', title: 'Words used in the app', body: [
-          '<dl><dt>Project</dt><dd>Everything about one topic, saved as one <code>.anything</code> file.</dd><dt>Note</dt><dd>What you enter, e.g. a word with its translation. One note can make several cards (e.g. German → Chinese and Chinese → German).</dd><dt>Card</dt><dd>One question with its answer, as shown when studying.</dd><dt>Due</dt><dd>A card that should be reviewed today.</dd><dt>Interval</dt><dd>The time until a card comes back. It grows each time you remember it.</dd><dt>Export</dt><dd>Save a copy of a project as a file.</dd></dl>',
+          '<dl><dt>Project</dt><dd>Everything about one topic, saved as one <code>.anything</code> file.</dd><dt>Word / flashcard</dt><dd>What you enter, e.g. a word with its translation. One word makes two cards (e.g. German → Chinese and Chinese → German).</dd><dt>Card</dt><dd>One question with its answer, as shown when studying.</dd><dt>Due</dt><dd>A card that should be reviewed today.</dd><dt>Interval</dt><dd>The time until a card comes back. It grows each time you remember it.</dd><dt>Export</dt><dd>Save a copy of a project as a file.</dd></dl>',
         ] },
       ],
     },
@@ -85,7 +85,7 @@
         { id: 'decks', title: 'Stapel: Teile eines Projekts lernen', body: [
           'Ein Projekt lässt sich in <strong>Stapel</strong> aufteilen, z. B. „Lektion 1“, „Lektion 2“. In der Projektansicht legst du mit <em>Stapel → Stapel anlegen</em> einen an.',
           'Tippe einen oder mehrere Stapel an, um nur diese zu lernen; <em>Alle</em> lernt alles zusammen. Deine Auswahl merkt sich das Gerät, und neue Karten landen im gewählten Stapel (beim Hinzufügen kannst du ihn ändern).',
-          'Vorhandene Karten sortierst du mit <em>In Stapel verschieben</em> über der Notizliste. Über das Zahnrad neben „Stapel“ benennst du Stapel um oder löschst sie – beim Löschen wählst du, ob die Karten bleiben (unter „Ohne Stapel“) oder mitgelöscht werden.',
+          'Vorhandene Karten sortierst du mit <em>In Stapel verschieben</em> unter der Überschrift <em>Vokabeln</em> (bzw. <em>Karteikarten</em>). Beim Hinzufügen eines Worts oder einer Karte kannst du auch direkt einen neuen Stapel anlegen. Über das Zahnrad neben „Stapel“ benennst du Stapel um oder löschst sie – beim Löschen wählst du, ob die Karten bleiben (unter „Ohne Stapel“) oder mitgelöscht werden.',
         ] },
         { id: 'storage', title: 'Wo werden meine Projekte gespeichert?', body: [
           '<strong>In diesem Browser (empfohlen).</strong> Der einfachste Weg: wird automatisch gespeichert, klappt in jedem Browser und offline. Beachte: Ein anderer Browser oder ein anderes Gerät sieht es nicht, und wenn du die Browserdaten löschst („Websitedaten löschen“), ist es auch weg. Exportiere also ab und zu eine Datei.',
@@ -107,7 +107,7 @@
           'In Sprachprojekten fragt <em>Im Zusammenhang erklären</em> einen KI-Dienst nach einem Wort in seinem Satz. Das ist aus, bis du in den Einstellungen deinen eigenen Schlüssel einträgst (z. B. einen kostenlosen von Gemini oder OpenRouter). Gesendet werden nur das Wort und sein Satz, direkt an den Dienst, den du gewählt hast.',
         ] },
         { id: 'terms', title: 'Begriffe in der App', body: [
-          '<dl><dt>Projekt</dt><dd>Alles zu einem Thema, gespeichert als eine <code>.anything</code>-Datei.</dd><dt>Notiz</dt><dd>Was du eingibst, z. B. ein Wort mit Übersetzung. Aus einer Notiz können mehrere Karten werden (z. B. Deutsch → Chinesisch und Chinesisch → Deutsch).</dd><dt>Karte</dt><dd>Eine Frage mit Antwort, so wie sie beim Lernen erscheint.</dd><dt>Fällig</dt><dd>Eine Karte, die heute wiederholt werden sollte.</dd><dt>Abstand</dt><dd>Die Zeit, bis eine Karte wiederkommt. Er wächst jedes Mal, wenn du sie weißt.</dd><dt>Exportieren</dt><dd>Eine Kopie eines Projekts als Datei speichern.</dd></dl>',
+          '<dl><dt>Projekt</dt><dd>Alles zu einem Thema, gespeichert als eine <code>.anything</code>-Datei.</dd><dt>Wort / Karteikarte</dt><dd>Was du eingibst, z. B. ein Wort mit Übersetzung. Aus einem Wort werden zwei Karten (z. B. Deutsch → Chinesisch und Chinesisch → Deutsch).</dd><dt>Karte</dt><dd>Eine Frage mit Antwort, so wie sie beim Lernen erscheint.</dd><dt>Fällig</dt><dd>Eine Karte, die heute wiederholt werden sollte.</dd><dt>Abstand</dt><dd>Die Zeit, bis eine Karte wiederkommt. Er wächst jedes Mal, wenn du sie weißt.</dd><dt>Exportieren</dt><dd>Eine Kopie eines Projekts als Datei speichern.</dd></dl>',
         ] },
       ],
     },
@@ -135,7 +135,7 @@
         { id: 'decks', title: '卡组：分部分学习', body: [
           '一个项目可以分成多个<strong>卡组</strong>，例如“第 1 课”“第 2 课”。在项目页面点<em>卡组 → 新建卡组</em>即可创建。',
           '点击一个或多个卡组，就只学习这些卡组；<em>全部</em>会一起学习所有内容。你的选择会保存在此设备上，新卡片会放进所选的卡组（添加卡片时可以更改）。',
-          '已有的卡片可以用笔记列表上方的<em>移到卡组</em>来整理。“卡组”旁的齿轮按钮可以重命名或删除卡组——删除时可以选择保留卡片（移到“未分组”）还是一起删除。',
+          '已有的卡片可以用<em>词汇</em>（或<em>抽认卡</em>）标题下方的<em>移到卡组</em>来整理。添加词语或卡片时也可以直接新建卡组。“卡组”旁的齿轮按钮可以重命名或删除卡组——删除时可以选择保留卡片（移到“未分组”）还是一起删除。',
         ] },
         { id: 'storage', title: '我的项目保存在哪里？', body: [
           '<strong>保存在此浏览器（推荐）。</strong>最简单的方式：自动保存，所有浏览器都可用，也能离线使用。请注意：其他浏览器或设备看不到它；清除浏览器数据（“清除网站数据”）也会把它删除。所以请偶尔导出一个文件。',
@@ -157,7 +157,7 @@
           '在语言项目中，<em>结合上下文解释</em>会向 AI 服务询问某个词在句子中的意思。在你于设置中填入自己的密钥（例如 Gemini 或 OpenRouter 的免费密钥）之前，此功能是关闭的。只会把该词和它所在的句子直接发送给你选择的服务。',
         ] },
         { id: 'terms', title: '应用中的术语', body: [
-          '<dl><dt>项目</dt><dd>一个主题的全部内容，保存为一个 <code>.anything</code> 文件。</dd><dt>笔记</dt><dd>你输入的内容，例如一个词及其翻译。一条笔记可以生成多张卡片（例如 德语 → 汉语 和 汉语 → 德语）。</dd><dt>卡片</dt><dd>学习时显示的一个问题及其答案。</dd><dt>待复习</dt><dd>今天应该复习的卡片。</dd><dt>间隔</dt><dd>卡片再次出现前的时间。每次你记住它，间隔都会变长。</dd><dt>导出</dt><dd>把项目的副本保存为文件。</dd></dl>',
+          '<dl><dt>项目</dt><dd>一个主题的全部内容，保存为一个 <code>.anything</code> 文件。</dd><dt>词语 / 抽认卡</dt><dd>你输入的内容，例如一个词及其翻译。一个词语会生成两张卡片（例如 德语 → 汉语 和 汉语 → 德语）。</dd><dt>卡片</dt><dd>学习时显示的一个问题及其答案。</dd><dt>待复习</dt><dd>今天应该复习的卡片。</dd><dt>间隔</dt><dd>卡片再次出现前的时间。每次你记住它，间隔都会变长。</dd><dt>导出</dt><dd>把项目的副本保存为文件。</dd></dl>',
         ] },
       ],
     },

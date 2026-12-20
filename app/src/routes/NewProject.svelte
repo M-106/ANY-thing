@@ -130,8 +130,7 @@
 
     <div class="field">
       <label for="pname">{m.t.name}</label>
-      <!-- svelte-ignore a11y_autofocus -->
-      <input id="pname" type="text" bind:value={name} placeholder={m.t.namePh} required maxlength="120" autofocus />
+      <input id="pname" type="text" bind:value={name} placeholder={m.t.namePh} required maxlength="120" />
     </div>
     <div class="field">
       <label for="pdesc">{m.t.desc} <span class="muted">{m.t.optional}</span></label>

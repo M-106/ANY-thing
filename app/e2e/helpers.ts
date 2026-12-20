@@ -8,7 +8,7 @@ export async function createProject(page: Page, name: string, preset: 'language'
   await page.locator('#pname').fill(name);
   await page.getByRole('button', { name: 'Create project' }).click();
   await expect(page).toHaveURL(/#\/p\/\w+$/);
-  await expect(page.getByText(preset === 'language' ? 'Read a text' : 'Add cards').first()).toBeVisible();
+  await expect(page.getByText(preset === 'language' ? 'Read a text' : 'Add card').first()).toBeVisible();
   await page.goto(`./#/p/${projectId(page)}/${preset === 'language' ? 'read' : 'add'}`);
   await expect(page).toHaveURL(preset === 'language' ? /#\/p\/\w+\/read$/ : /#\/p\/\w+\/add$/);
 }

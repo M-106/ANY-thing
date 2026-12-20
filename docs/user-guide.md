@@ -8,8 +8,8 @@ How to work with ANY-thing. The same help is inside the app under **Help** (in E
 |---|---|
 | **Project** | One topic you learn, e.g. "German ↔ Chinese". Saved as one `.anything` file. |
 | **Deck** | An optional part of a project, e.g. "Lesson 1". Study one deck, several, or all. |
-| **Note** | One piece of knowledge you enter, e.g. *Hund — 狗 — gǒu*. |
-| **Card** | A question made from a note. A language note makes two cards: German → Chinese and Chinese → German. |
+| **Word / flashcard** | What you enter, e.g. *Hund — 狗 — gǒu*. Listed under *Vocabulary* (language projects) or *Flashcards*. |
+| **Card** | A question you study. A word makes two cards: German → Chinese and Chinese → German. |
 | **Review** | One answer you give to a card. ANY-thing uses your reviews to decide when you see the card again. |
 | **Text / Words** | Language projects only: texts you paste into the reader, and the words you marked in them. |
 
@@ -17,7 +17,7 @@ How to work with ANY-thing. The same help is inside the app under **Help** (in E
 
 1. **New project** → choose *A language* or *Anything else*, give it a name and an icon.
 2. Choose where to save it. **In this browser** (recommended) is the simplest. You can move the project later.
-3. Add cards (**Add**) or, in a language project, paste a text (**Read**) and tap words.
+3. **Add word** (or **Add card**): fill in the first two fields — fields marked *optional*, such as pronunciation, can stay empty. After each one, choose *Add another* or *Done*. In a language project you can also paste a text (**Read**) and tap words.
 4. Press **Study now**. Show the answer, then rate yourself:
 
 | Button | Key | Means | Next time |
@@ -45,7 +45,7 @@ In the project view, **Decks → Create a deck**. Then:
 
 - Tap one or more decks to study only those; **All** studies everything. The choice is remembered on this device.
 - New cards go into the chosen deck; you can change it when adding or editing a card.
-- **Move to a deck** above the note list sorts existing cards.
+- **Move to a deck** below the *Vocabulary* / *Flashcards* heading sorts existing cards. When adding a word or card, **New deck** creates one right there.
 - The gear next to *Decks* renames or deletes decks. When deleting, you choose whether the cards are kept (they move to *No deck*) or deleted too. Everything can be undone.
 
 The daily limit for new cards counts for the whole project, not per deck.

@@ -2,12 +2,15 @@
 <!-- Add / edit a note (F-NOTE-04): Ctrl/Cmd+Enter saves and clears; note type and tags stay. -->
 <script lang="ts">
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import Check from '@lucide/svelte/icons/check';
+  import Plus from '@lucide/svelte/icons/plus';
   import Button from '../lib/design/Button.svelte';
   import IconButton from '../lib/design/IconButton.svelte';
   import Kbd from '../lib/design/Kbd.svelte';
   import CardView from '../lib/components/CardView.svelte';
   import { core } from '../lib/bridge';
-  import type { NoteType, RenderedCard } from '../lib/bridge/types';
+  import { isLanguageProject, type NoteType, type RenderedCard } from '../lib/bridge/types';
+  import { fieldName, noteTypeName, templateName } from '../lib/i18n/builtin';
   import { apply, current, undo } from '../lib/stores/project.svelte';
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
@@ -17,13 +20,19 @@
 
   const m = messages({
     en: {
-      noteSaved: 'Note saved',
+      noteSaved: 'Saved',
       added: (n: number) => (n === 1 ? 'Added · 1 card' : `Added · ${n} cards`),
       undo: 'Undo',
       back: 'Back to project',
-      editNote: 'Edit note',
-      addCards: 'Add cards',
+      editWord: 'Edit word', editCard: 'Edit card',
+      addWord: 'Add a word', addCard: 'Add a card',
       noteType: 'Note type',
+      optional: 'optional',
+      newDeck: 'New deck', newDeckName: 'Name of the new deck', newDeckPh: 'e.g. Lesson 1', create: 'Create', cancel: 'Cancel',
+      deckCreated: (n: string) => `Deck "${n}" created`,
+      askTitle: (n: number) => (n === 1 ? 'Added — 1 card' : `Added — ${n} cards`),
+      askText: 'Do you want to add another one, or are you done?',
+      anotherWord: 'Add another word', anotherCard: 'Add another card', finished: 'Done, back to the overview',
       tags: 'Tags',
       deck: 'Deck',
       noDeck: 'No deck',
@@ -35,21 +44,27 @@
       add: 'Add',
       cardPreview: 'Card preview',
       preview: 'Preview',
-      previewEmpty: 'Fill in the first field to see the cards this note creates.',
+      previewEmpty: 'Fill in the first field to see the cards it creates.',
       placeholders: {
         Term: 'e.g. Hund', Translation: 'e.g. 狗', Pronunciation: 'e.g. gǒu',
-        Explanation: 'Optional notes, e.g. measure word 只 (zhī)', Example: 'Optional example sentence',
+        Explanation: 'e.g. measure word 只 (zhī)', Example: 'e.g. 我有一只狗。',
         Front: 'Question', Back: 'Answer',
       } as Record<string, string>,
     },
     de: {
-      noteSaved: 'Notiz gespeichert',
+      noteSaved: 'Gespeichert',
       added: (n) => (n === 1 ? 'Hinzugefügt · 1 Karte' : `Hinzugefügt · ${n} Karten`),
       undo: 'Rückgängig',
       back: 'Zurück zum Projekt',
-      editNote: 'Notiz bearbeiten',
-      addCards: 'Karten hinzufügen',
-      noteType: 'Notiztyp',
+      editWord: 'Wort bearbeiten', editCard: 'Karte bearbeiten',
+      addWord: 'Wort hinzufügen', addCard: 'Karte hinzufügen',
+      noteType: 'Kartentyp',
+      optional: 'optional',
+      newDeck: 'Neuer Stapel', newDeckName: 'Name des neuen Stapels', newDeckPh: 'z. B. Lektion 1', create: 'Anlegen', cancel: 'Abbrechen',
+      deckCreated: (n) => `Stapel „${n}“ angelegt`,
+      askTitle: (n) => (n === 1 ? 'Hinzugefügt – 1 Karte' : `Hinzugefügt – ${n} Karten`),
+      askText: 'Möchtest du noch eins hinzufügen oder bist du fertig?',
+      anotherWord: 'Noch ein Wort hinzufügen', anotherCard: 'Noch eine Karte hinzufügen', finished: 'Fertig, zurück zur Übersicht',
       tags: 'Schlagwörter',
       deck: 'Stapel',
       noDeck: 'Ohne Stapel',
@@ -61,21 +76,27 @@
       add: 'Hinzufügen',
       cardPreview: 'Kartenvorschau',
       preview: 'Vorschau',
-      previewEmpty: 'Füll das erste Feld aus, um die Karten zu sehen, die diese Notiz erzeugt.',
+      previewEmpty: 'Füll das erste Feld aus, um die Karten zu sehen, die daraus entstehen.',
       placeholders: {
         Term: 'z. B. Hund', Translation: 'z. B. 狗', Pronunciation: 'z. B. gǒu',
-        Explanation: 'Optionale Hinweise, z. B. Zählwort 只 (zhī)', Example: 'Optionaler Beispielsatz',
+        Explanation: 'z. B. Zählwort 只 (zhī)', Example: 'z. B. 我有一只狗。',
         Front: 'Frage', Back: 'Antwort',
       },
     },
     zh: {
-      noteSaved: '笔记已保存',
+      noteSaved: '已保存',
       added: (n) => `已添加 · ${n} 张卡片`,
       undo: '撤销',
       back: '返回项目',
-      editNote: '编辑笔记',
-      addCards: '添加卡片',
-      noteType: '笔记类型',
+      editWord: '编辑词语', editCard: '编辑卡片',
+      addWord: '添加词语', addCard: '添加卡片',
+      noteType: '卡片类型',
+      optional: '可选',
+      newDeck: '新建卡组', newDeckName: '新卡组名称', newDeckPh: '例如：第 1 课', create: '创建', cancel: '取消',
+      deckCreated: (n) => `已新建卡组“${n}”`,
+      askTitle: (n) => `已添加 · ${n} 张卡片`,
+      askText: '还要再添加一个，还是完成了？',
+      anotherWord: '再添加一个词语', anotherCard: '再添加一张卡片', finished: '完成，返回概览',
       tags: '标签',
       deck: '卡组',
       noDeck: '未分组',
@@ -87,10 +108,10 @@
       add: '添加',
       cardPreview: '卡片预览',
       preview: '预览',
-      previewEmpty: '填写第一个字段，即可看到这条笔记生成的卡片。',
+      previewEmpty: '填写第一个字段，即可看到将生成的卡片。',
       placeholders: {
         Term: '例如 Hund', Translation: '例如 狗', Pronunciation: '例如 gǒu',
-        Explanation: '可选备注，例如量词 只 (zhī)', Example: '可选例句',
+        Explanation: '例如量词 只 (zhī)', Example: '例如 我有一只狗。',
         Front: '问题', Back: '答案',
       },
     },
@@ -112,6 +133,12 @@
   let loadedFor = '';
   let firstInput = $state<HTMLTextAreaElement | null>(null);
   let added = $state(0);
+  let creatingDeck = $state(false);
+  let newDeckName = $state('');
+  let lastCards = $state(0);
+  let askDialog = $state<HTMLDialogElement | null>(null);
+  let asking = $state(false);
+  const language = $derived(isLanguageProject(p?.manifest));
 
   const noteType = $derived(p?.noteTypes.find((t) => t.id === noteTypeId) ?? p?.noteTypes[0]);
   const editing = $derived(Boolean(noteId));
@@ -182,9 +209,10 @@
         rememberDeckForNewNotes(p.projectId, deck);
         localStorage.setItem(`anything.lastType.${p.projectId}`, noteType.id);
         added++;
-        toast(m.t.added(res.ids.length - 1), { action: { label: m.t.undo, run: () => void undo() } });
+        lastCards = res.ids.length - 1;
         values = {};
-        firstInput?.focus();
+        asking = true;
+        askDialog?.showModal();
       }
     } catch (err) {
       toast(errorMessage(err), { kind: 'error' });
@@ -193,7 +221,45 @@
     }
   }
 
+  function addAnother() {
+    asking = false;
+    askDialog?.close();
+    firstInput?.focus();
+  }
+
+  function finish() {
+    asking = false;
+    askDialog?.close();
+    go(`/p/${id}`);
+  }
+
+  async function undoAdded() {
+    await undo();
+    added = Math.max(0, added - 1);
+    addAnother();
+  }
+
+  async function createDeck(e?: Event) {
+    e?.preventDefault();
+    const name = newDeckName.trim();
+    if (!name || busy) return;
+    busy = true;
+    try {
+      const res = await apply({ type: 'addDeck', name });
+      deck = res.ids[0] ?? '';
+      newDeckName = '';
+      creatingDeck = false;
+      toast(m.t.deckCreated(name), { kind: 'success' });
+    } catch (err) {
+      toast(errorMessage(err), { kind: 'error' });
+    } finally {
+      busy = false;
+    }
+  }
+
   function onkeydown(e: KeyboardEvent) {
+    if (asking) return; // the dialog handles its own keys
+    if (creatingDeck && e.key === 'Escape') { creatingDeck = false; return; }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit(e);
     if (e.key === 'Escape') go(`/p/${id}`);
   }
@@ -209,23 +275,23 @@
   <section class="page" style:--project={p.manifest.color}>
     <header class="bar">
       <IconButton label={m.t.back} href="#/p/{id}"><ChevronLeft /></IconButton>
-      <h1>{editing ? m.t.editNote : m.t.addCards}</h1>
+      <h1>{editing ? (language ? m.t.editWord : m.t.editCard) : language ? m.t.addWord : m.t.addCard}</h1>
       <span class="muted proj">{p.manifest.icon} {p.manifest.name}</span>
     </header>
 
     <div class="layout">
       <form class="editor panel" onsubmit={submit}>
-        {#if !editing}
+        {#if !editing && p.noteTypes.length > 1}
           <div class="types" role="radiogroup" aria-label={m.t.noteType}>
             {#each p.noteTypes as nt (nt.id)}
-              <button type="button" role="radio" aria-checked={nt.id === noteType.id} class:on={nt.id === noteType.id} onclick={() => (noteTypeId = nt.id)}>{nt.name}</button>
+              <button type="button" role="radio" aria-checked={nt.id === noteType.id} class:on={nt.id === noteType.id} onclick={() => (noteTypeId = nt.id)}>{noteTypeName(nt.name)}</button>
             {/each}
           </div>
         {/if}
 
         {#each visibleFields(noteType) as f, i (f.id)}
           <div class="field">
-            <label for="f-{f.id}">{f.name}</label>
+            <label for="f-{f.id}">{fieldName(f.name, f.lang)}{#if i >= 2} <span class="opt">{m.t.optional}</span>{/if}</label>
             {#if i === 0}
               <textarea id="f-{f.id}" rows="2" lang={f.lang} bind:value={values[f.id]} bind:this={firstInput} placeholder={placeholder(f.name)}></textarea>
             {:else}
@@ -234,18 +300,29 @@
           </div>
         {/each}
 
-        {#if p.decks.length}
-          <div class="field">
-            <label for="deck">{m.t.deck}</label>
-            <select id="deck" bind:value={deck}>
-              <option value="">{m.t.noDeck}</option>
-              {#each p.decks as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-            </select>
-          </div>
-        {/if}
+        <div class="field">
+          <label for="deck">{m.t.deck} <span class="opt">{m.t.optional}</span></label>
+          {#if creatingDeck}
+            <div class="deck-row">
+              <!-- svelte-ignore a11y_autofocus -->
+              <input type="text" bind:value={newDeckName} placeholder={m.t.newDeckPh} aria-label={m.t.newDeckName} maxlength="120" autofocus
+                onkeydown={(e) => { if (e.key === 'Enter') void createDeck(e); }} />
+              <Button size="s" variant="primary" disabled={busy || !newDeckName.trim()} onclick={createDeck}>{m.t.create}</Button>
+              <Button size="s" variant="ghost" onclick={() => { creatingDeck = false; newDeckName = ''; }}>{m.t.cancel}</Button>
+            </div>
+          {:else}
+            <div class="deck-row">
+              <select id="deck" bind:value={deck}>
+                <option value="">{m.t.noDeck}</option>
+                {#each p.decks as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+              </select>
+              {#if !p.readOnly}<Button size="s" variant="ghost" onclick={() => (creatingDeck = true)}><Plus size={16} /> {m.t.newDeck}</Button>{/if}
+            </div>
+          {/if}
+        </div>
 
         <div class="field">
-          <label for="tags">{m.t.tags} <span class="muted">{m.t.tagsHint}</span></label>
+          <label for="tags">{m.t.tags} <span class="opt">{m.t.optional}</span> <span class="muted">{m.t.tagsHint}</span></label>
           <input id="tags" type="text" bind:value={tags} placeholder={m.t.tagsPlaceholder} autocomplete="off" />
         </div>
 
@@ -263,7 +340,7 @@
         <h2 class="muted">{m.t.preview}</h2>
         {#each previews as card, i (i)}
           <div class="pcard">
-            <span class="tname muted">{card.templateName}</span>
+            <span class="tname muted">{templateName(card.templateName)}</span>
             <CardView html={card.front} />
             <CardView html={card.back.replace(card.front, '')} />
           </div>
@@ -273,6 +350,18 @@
       </aside>
     </div>
   </section>
+
+  <dialog class="ask" bind:this={askDialog} aria-labelledby="ask-title" oncancel={(e) => { e.preventDefault(); addAnother(); }}>
+    <span class="ask-ic" aria-hidden="true"><Check size={26} /></span>
+    <h2 id="ask-title">{m.t.askTitle(lastCards)}</h2>
+    <p class="muted">{m.t.askText}</p>
+    <div class="ask-actions">
+      <!-- svelte-ignore a11y_autofocus -->
+      <Button variant="primary" autofocus onclick={addAnother}><Plus size={18} /> {language ? m.t.anotherWord : m.t.anotherCard}</Button>
+      <Button onclick={finish}>{m.t.finished}</Button>
+      <Button variant="ghost" size="s" onclick={undoAdded}>{m.t.undo}</Button>
+    </div>
+  </dialog>
 {/if}
 
 <style>
@@ -303,4 +392,16 @@
     display: flex; flex-direction: column; gap: var(--space-4); border-top: 3px solid var(--project);
   }
   .tname { font-size: .75rem; font-weight: 550; }
+  .opt { font-size: .75rem; font-weight: 500; color: var(--text-muted); padding: 1px 8px; border-radius: 999px; background: var(--surface-2); margin-left: 4px; }
+  .deck-row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+  .deck-row select, .deck-row input { flex: 1; min-width: 160px; }
+  .ask {
+    border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-6) var(--space-5); width: min(420px, calc(100vw - 32px));
+    background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); text-align: center;
+  }
+  .ask::backdrop { background: rgb(0 0 0 / .35); backdrop-filter: blur(2px); }
+  .ask h2 { margin: var(--space-3) 0 var(--space-2); font-size: 1.25rem; }
+  .ask p { margin: 0 0 var(--space-5); }
+  .ask-ic { width: 52px; height: 52px; border-radius: 50%; display: inline-grid; place-items: center; background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+  .ask-actions { display: flex; flex-direction: column; gap: var(--space-2); align-items: stretch; }
 </style>

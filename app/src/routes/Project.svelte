@@ -12,6 +12,7 @@
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Bookmark from '@lucide/svelte/icons/bookmark';
   import Layers from '@lucide/svelte/icons/layers';
+  import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import Button from '../lib/design/Button.svelte';
   import IconButton from '../lib/design/IconButton.svelte';
   import LocationBadge from '../lib/components/LocationBadge.svelte';
@@ -75,7 +76,7 @@
         'Tap words you don’t know, mark them “To learn” and make cards — they go into the chosen deck.',
       ],
       readText: 'Read a text',
-      addCards: 'Add cards',
+      addCards: 'Add words',
       new: 'New',
       learning: 'Learning',
       due: 'Due',
@@ -86,18 +87,22 @@
       cards: (n: number) => (n === 1 ? '1 card' : `${n} cards`),
       reviews: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
       streak: (n: number) => `${n}-day streak`,
-      notes: 'Notes',
-      add: 'Add',
-      filterNotes: 'Filter notes',
-      filterPlaceholder: 'Filter notes…',
+      notesLang: 'Vocabulary', notesGeneral: 'Flashcards',
+      addWord: 'Add word', addCard: 'Add card',
+      addFirstWords: 'Add your first words',
+      filterNotes: 'Filter',
+      filterPlaceholder: 'Search…',
+      guide: 'How to start', showGuide: 'Show “How to start”', hideGuide: 'Hide “How to start”',
+      modeCards: 'Flashcards', modeCardsHint: 'Decks, studying and your words — the main mode.',
+      modeRead: 'Reading', modeReadHint: 'Read texts, save words from them and look at them again.',
       edit: 'Edit',
       delete: 'Delete',
-      noMatch: (f: string) => `No notes match "${f}".`,
+      noMatch: (f: string) => `Nothing matches "${f}".`,
       studying: (names: string) => `Studying: ${names}`,
       noDeck: 'No deck',
       moveMode: 'Move to a deck', picked: (n: number) => (n === 1 ? '1 selected' : `${n} selected`), pickAll: 'Select all', moveTo: 'Move to', moveBtn: 'Move', pick: (t: string) => `Select "${t}"`,
       moved: (n: number, d: string) => (n === 1 ? `1 note moved to "${d}"` : `${n} notes moved to "${d}"`),
-      noNotes: 'No notes yet. Each note becomes one or more cards — a language note creates cards in both directions.',
+      noNotes: 'Nothing here yet. Each word becomes cards in both directions; a flashcard has a question and an answer.',
     },
     de: {
       back: 'Zurück zur Bibliothek',
@@ -146,7 +151,7 @@
         'Tippe auf Wörter, die du nicht kennst, markiere sie mit „Zu lernen“ und erstelle Karten – sie landen im gewählten Stapel.',
       ],
       readText: 'Text lesen',
-      addCards: 'Karten hinzufügen',
+      addCards: 'Wörter hinzufügen',
       new: 'Neu',
       learning: 'Lernen',
       due: 'Fällig',
@@ -157,18 +162,22 @@
       cards: (n) => (n === 1 ? '1 Karte' : `${n} Karten`),
       reviews: (n) => (n === 1 ? '1 Wiederholung' : `${n} Wiederholungen`),
       streak: (n) => (n === 1 ? '1 Tag in Folge' : `${n} Tage in Folge`),
-      notes: 'Notizen',
-      add: 'Hinzufügen',
-      filterNotes: 'Notizen filtern',
-      filterPlaceholder: 'Notizen filtern…',
+      notesLang: 'Vokabeln', notesGeneral: 'Karteikarten',
+      addWord: 'Wort hinzufügen', addCard: 'Karte hinzufügen',
+      addFirstWords: 'Erste Wörter hinzufügen',
+      filterNotes: 'Filtern',
+      filterPlaceholder: 'Suchen …',
+      guide: 'So fängst du an', showGuide: '„So fängst du an“ anzeigen', hideGuide: '„So fängst du an“ ausblenden',
+      modeCards: 'Karteikarten', modeCardsHint: 'Stapel, Lernen und deine Wörter – der Hauptmodus.',
+      modeRead: 'Lesen', modeReadHint: 'Texte lesen, Wörter daraus speichern und später wieder ansehen.',
       edit: 'Bearbeiten',
       delete: 'Löschen',
-      noMatch: (f) => `Keine Notiz passt zu „${f}“.`,
+      noMatch: (f) => `Nichts passt zu „${f}“.`,
       studying: (names) => `Du lernst: ${names}`,
       noDeck: 'Ohne Stapel',
       moveMode: 'In Stapel verschieben', picked: (n) => `${n} ausgewählt`, pickAll: 'Alle auswählen', moveTo: 'Verschieben nach', moveBtn: 'Verschieben', pick: (t) => `„${t}“ auswählen`,
       moved: (n, d) => (n === 1 ? `1 Notiz nach „${d}“ verschoben` : `${n} Notizen nach „${d}“ verschoben`),
-      noNotes: 'Noch keine Notizen. Aus jeder Notiz werden eine oder mehrere Karten – eine Sprachnotiz erzeugt Karten in beide Richtungen.',
+      noNotes: 'Noch nichts da. Aus jedem Wort werden Karten in beide Richtungen; eine Karteikarte hat eine Frage und eine Antwort.',
     },
     zh: {
       back: '返回资料库',
@@ -217,7 +226,7 @@
         '点击不认识的词语，标记为“要学”，然后制作卡片——卡片会放进所选的卡组。',
       ],
       readText: '阅读文本',
-      addCards: '添加卡片',
+      addCards: '添加词语',
       new: '新卡片',
       learning: '学习中',
       due: '待复习',
@@ -228,18 +237,22 @@
       cards: (n) => `${n} 张卡片`,
       reviews: (n) => `${n} 次复习`,
       streak: (n) => `连续 ${n} 天`,
-      notes: '笔记',
-      add: '添加',
-      filterNotes: '筛选笔记',
-      filterPlaceholder: '筛选笔记…',
+      notesLang: '词汇', notesGeneral: '抽认卡',
+      addWord: '添加词语', addCard: '添加卡片',
+      addFirstWords: '添加第一批词语',
+      filterNotes: '筛选',
+      filterPlaceholder: '搜索…',
+      guide: '如何开始', showGuide: '显示“如何开始”', hideGuide: '隐藏“如何开始”',
+      modeCards: '抽认卡', modeCardsHint: '卡组、学习和你的词语——主要模式。',
+      modeRead: '阅读', modeReadHint: '阅读文本，保存其中的词语，之后再查看。',
       edit: '编辑',
       delete: '删除',
-      noMatch: (f) => `没有符合“${f}”的笔记。`,
+      noMatch: (f) => `没有符合“${f}”的内容。`,
       studying: (names) => `正在学习：${names}`,
       noDeck: '未分组',
       moveMode: '移到卡组', picked: (n) => `已选 ${n} 条`, pickAll: '全选', moveTo: '移到', moveBtn: '移动', pick: (t) => `选择“${t}”`,
       moved: (n, d) => `已将 ${n} 条笔记移到“${d}”`,
-      noNotes: '还没有笔记。每条笔记会生成一张或多张卡片——语言笔记会生成双向卡片。',
+      noNotes: '这里还没有内容。每个词语会生成双向卡片；一张抽认卡有问题和答案。',
     },
   });
 
@@ -293,7 +306,14 @@
   const deckName = (deckId: string | null) => (deckId ? p?.decks.find((d) => d.id === deckId)?.name ?? '' : m.t.noDeck);
   const selectedNames = $derived(selected.map((d) => deckName(d || null)).join(', '));
   const toStudy = $derived(q ? q.new + q.learning + q.review : 0);
-  const showStart = $derived(!!overview && overview.cards === 0 && (!language || textCount === 0));
+  // Shown by itself until the project has cards (or texts); the lightbulb in the header shows or hides it any time.
+  const autoStart = $derived(!!overview && overview.cards === 0 && (!language || textCount === 0));
+  let guideOverride = $state<boolean | null>(null);
+  $effect(() => {
+    void id; // another project: back to the automatic choice
+    guideOverride = null;
+  });
+  const showStart = $derived(guideOverride ?? autoStart);
 
   async function openSettings() {
     if (!p) return;
@@ -377,6 +397,7 @@
       <div class="top">
         <IconButton label={m.t.back} href="#/"><ChevronLeft /></IconButton>
         <div class="spacer"></div>
+        <IconButton label={showStart ? m.t.hideGuide : m.t.showGuide} aria-pressed={showStart} onclick={() => (guideOverride = !showStart)}><Lightbulb size={20} /></IconButton>
         <IconButton label={m.t.exportFile} onclick={exportFile}><FileDown size={20} /></IconButton>
         <IconButton label={m.t.projectSettings} onclick={openSettings} aria-expanded={showSettings}><Settings size={20} /></IconButton>
       </div>
@@ -428,7 +449,7 @@
               <li><span class="step-n" aria-hidden="true">{i + 1}</span><span>{step}</span></li>
             {/each}
           </ol>
-          <Button variant="primary" href="#/p/{id}/add"><Plus size={18} /> {m.t.addCards}</Button>
+          <Button variant="primary" href="#/p/{id}/add"><Plus size={18} /> {language ? m.t.addCards : m.t.addCard}</Button>
         </section>
         {#if language}
           <section class="part">
@@ -444,22 +465,11 @@
       </div>
     {/if}
 
+
     {#if language}
-      <div class="lang">
-        <a class="act panel" href="#/p/{id}/read">
-          <span class="ai"><BookOpen size={22} /></span>
-          <span class="at">
-            <strong>{m.t.read}{#if textCount}<span class="count">{m.t.texts(textCount)}</span>{/if}</strong>
-            <span class="muted">{m.t.readHint}</span>
-          </span>
-        </a>
-        <a class="act panel" href="#/p/{id}/words">
-          <span class="ai"><Bookmark size={22} /></span>
-          <span class="at">
-            <strong>{m.t.words}{#if words.length}<span class="count">{m.t.wordCount(words.length, words.filter((w) => w.status === 'learn' || w.status === 'hard').length)}</span>{/if}</strong>
-            <span class="muted">{m.t.wordsHint}</span>
-          </span>
-        </a>
+      <div class="mode-head">
+        <span class="mode-ic" aria-hidden="true"><Layers size={20} /></span>
+        <div><h2>{m.t.modeCards}</h2><p class="muted">{m.t.modeCardsHint}</p></div>
       </div>
     {/if}
 
@@ -477,7 +487,7 @@
       {#if toStudy > 0}
         <Button variant="primary" size="l" block href="#/p/{id}/review"><Play size={18} fill="currentColor" /> {m.t.studyNow(toStudy)}</Button>
       {:else if overview && overview.cards === 0}
-        {#if !showStart}<Button variant="primary" size="l" block href="#/p/{id}/add"><Plus size={20} /> {m.t.addFirst}</Button>{/if}
+        {#if !showStart}<Button variant="primary" size="l" block href="#/p/{id}/add"><Plus size={20} /> {language ? m.t.addFirstWords : m.t.addFirst}</Button>{/if}
       {:else}
         <p class="done">{m.t.allDone} <span class="muted">{m.t.comeBack}</span></p>
       {/if}
@@ -492,14 +502,14 @@
 
     <div class="notes panel">
       <div class="notes-head">
-        <h2>{m.t.notes}</h2>
-        <div class="head-actions">
-          {#if p.decks.length && notes.length && !p.readOnly}
-            <Button variant="ghost" size="s" aria-pressed={picking} onclick={() => (picking ? stopPicking() : (picking = true))}>{picking ? m.t.cancel : m.t.moveMode}</Button>
-          {/if}
-          <Button variant="primary" size="s" href="#/p/{id}/add"><Plus size={16} /> {m.t.add}</Button>
-        </div>
+        <h2>{language ? m.t.notesLang : m.t.notesGeneral}</h2>
+        <Button variant="primary" size="s" href="#/p/{id}/add"><Plus size={16} /> {language ? m.t.addWord : m.t.addCard}</Button>
       </div>
+      {#if p.decks.length && notes.length && !p.readOnly}
+        <div class="move-row">
+          <Button variant="ghost" size="s" aria-pressed={picking} onclick={() => (picking ? stopPicking() : (picking = true))}><Layers size={16} /> {picking ? m.t.cancel : m.t.moveMode}</Button>
+        </div>
+      {/if}
       {#if picking}
         <div class="pickbar">
           <span class="muted">{m.t.picked(picked.length)}</span>
@@ -542,6 +552,29 @@
         <p class="muted">{m.t.noNotes}</p>
       {/if}
     </div>
+
+    {#if language}
+      <div class="mode-head read">
+        <span class="mode-ic" aria-hidden="true"><BookOpen size={20} /></span>
+        <div><h2>{m.t.modeRead}</h2><p class="muted">{m.t.modeReadHint}</p></div>
+      </div>
+      <div class="lang">
+        <a class="act panel" href="#/p/{id}/read">
+          <span class="ai"><BookOpen size={22} /></span>
+          <span class="at">
+            <strong>{m.t.read}{#if textCount}<span class="count">{m.t.texts(textCount)}</span>{/if}</strong>
+            <span class="muted">{m.t.readHint}</span>
+          </span>
+        </a>
+        <a class="act panel" href="#/p/{id}/words">
+          <span class="ai"><Bookmark size={22} /></span>
+          <span class="at">
+            <strong>{m.t.words}{#if words.length}<span class="count">{m.t.wordCount(words.length, words.filter((w) => w.status === 'learn' || w.status === 'hard').length)}</span>{/if}</strong>
+            <span class="muted">{m.t.wordsHint}</span>
+          </span>
+        </a>
+      </div>
+    {/if}
   </section>
 {/if}
 
@@ -603,7 +636,12 @@
   .tags { display: flex; gap: 4px; }
   .tag { font-size: .6875rem; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--project) 12%, transparent); color: var(--text-muted); }
   .tag.deck { color: var(--text); font-weight: 550; }
-  .head-actions { display: flex; gap: var(--space-2); align-items: center; }
+  .move-row { margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
+  .mode-head { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+  .mode-head.read { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid color-mix(in srgb, var(--project) 25%, var(--border)); }
+  .mode-head h2 { margin: 0; font-size: 1.25rem; }
+  .mode-head p { margin: 2px 0 0; font-size: .875rem; }
+  .mode-ic { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center; background: color-mix(in srgb, var(--project) 16%, transparent); color: var(--project); }
   .pickbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3); margin-bottom: var(--space-2); border-radius: var(--radius-m); background: color-mix(in srgb, var(--project) 8%, transparent); }
   .pickbar select { width: auto; min-width: 140px; }
   .pick { width: 20px; height: 20px; margin: 0 var(--space-2) 0 0; flex: none; accent-color: var(--project); }

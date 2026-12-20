@@ -7,6 +7,8 @@ async function addCard(page: Page, front: string, back: string) {
   await fields.nth(0).fill(front);
   await fields.nth(1).fill(back);
   await page.getByRole('button', { name: /^Add/ }).click();
+  // After adding, a dialog asks whether to add another one or go back.
+  await page.getByRole('button', { name: 'Add another card' }).click();
   await expect(fields.nth(0)).toHaveValue('');
 }
 
@@ -38,10 +40,23 @@ test('decks: create, add cards into one, study it alone, delete it', async ({ pa
   await addCard(page, 'Hund', 'dog');
   await addCard(page, 'Katze', 'cat');
 
+  // A deck can also be created right on the add page; it is selected at once.
+  await page.getByRole('button', { name: 'New deck' }).click();
+  await page.getByRole('textbox', { name: 'Name of the new deck' }).fill('Lektion 2');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.locator('#deck option:checked')).toHaveText('Lektion 2');
+
+  // "Done" in the dialog goes back to the overview (Maus goes into Lektion 2).
+  await page.locator('form textarea').nth(0).fill('Maus');
+  await page.locator('form textarea').nth(1).fill('mouse');
+  await page.getByRole('button', { name: /^Add/ }).click();
+  await page.getByRole('button', { name: 'Done, back to the overview' }).click();
+  await expect(page).toHaveURL(new RegExp(`#/p/${id}$`));
+
   // Two cards in the deck: studying it shows only those (1 + 1 new, the other card stays).
   await page.goto(`./#/p/${id}`);
   await expect(chips.getByRole('button', { name: /^Lektion 1/ })).toContainText('2');
-  await expect(page.getByRole('button', { name: /^All/ })).toContainText('3');
+  await expect(page.getByRole('button', { name: /^All/ })).toContainText('4');
   await expect(page.locator('.notes li')).toHaveCount(2);
   await page.goto(`./#/p/${id}/review`);
   for (let i = 0; i < 2; i++) {
@@ -67,7 +82,7 @@ test('decks: create, add cards into one, study it alone, delete it', async ({ pa
   await page.getByRole('button', { name: 'Delete "Lektion 1"' }).click();
   await page.getByRole('button', { name: /Keep its cards/ }).click();
   await expect(page.getByText('Deck "Lektion 1" deleted')).toBeVisible();
-  await expect(page.getByText('3 cards')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Decks' })).toHaveCount(0);
+  await expect(page.getByText('4 cards')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Decks' }).getByRole('button', { name: /^Lektion 1/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
