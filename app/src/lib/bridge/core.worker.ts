@@ -40,6 +40,7 @@ const api: CoreBridge = {
   async settings(h) { return get(h).settings(); },
   async note(h, id) { return get(h).note(id); },
   async isReadOnly(h) { return get(h).isReadOnly(); },
+  async keptLines(h) { return get(h).keptLines(); },
   async canUndo(h) { return get(h).canUndo(); },
 
   async apply(h, cmd, now) { return get(h).apply(cmd, now); },

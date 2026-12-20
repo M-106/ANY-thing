@@ -34,7 +34,7 @@ impl Hlc {
             self.last_ms = now;
             self.counter = 0;
         } else {
-            self.counter += 1;
+            self.counter = self.counter.saturating_add(1);
             if self.counter > 0xFFFF {
                 self.last_ms += 1;
                 self.counter = 0;
@@ -46,6 +46,12 @@ impl Hlc {
     /// Advance the clock past a stamp seen in loaded or merged data.
     pub fn observe(&mut self, stamp: &str) {
         if let Some((ms, counter)) = parse_stamp(stamp) {
+            // A counter beyond 4 hex digits would break the string order of stamps.
+            let (ms, counter) = if counter > 0xFFFF {
+                (ms.saturating_add(1), 0)
+            } else {
+                (ms, counter)
+            };
             if (ms, counter) > (self.last_ms, self.counter) {
                 self.last_ms = ms;
                 self.counter = counter;
@@ -100,5 +106,16 @@ mod tests {
                 prev = s;
             }
         }
+    }
+
+    #[test]
+    fn huge_counters_from_a_file_keep_stamps_ordered() {
+        let mut c = Hlc::new("dev_A");
+        let seen = "0001766224000000-ffffffff-dev_B";
+        c.observe(seen);
+        let next = c.tick(1_766_224_000_000);
+        assert!(next.as_str() > "0001766224000000-ffff-dev_B");
+        let (_, counter) = parse_stamp(&next).unwrap();
+        assert!(counter <= 0xFFFF);
     }
 }

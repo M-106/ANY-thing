@@ -7,6 +7,7 @@
 //   underneath the user in the middle of a review.
 
 import { toast } from './toast.svelte';
+import { saveNow } from './project.svelte';
 import { isNative } from '../native';
 import { messages } from '../i18n/i18n.svelte';
 
@@ -73,7 +74,10 @@ export async function install(): Promise<boolean> {
 }
 
 /** Activate the waiting version and reload. */
-export function applyUpdate(): void {
+export async function applyUpdate(): Promise<void> {
+  // Save the open project before the page goes away (the journal would cover it, but
+  // a saved file is better).
+  await saveNow().catch(() => undefined);
   const waiting = registration?.waiting;
   if (!waiting) {
     location.reload();
@@ -86,7 +90,7 @@ export function applyUpdate(): void {
 function announceUpdate(): void {
   if (pwa.updateReady) return;
   pwa.updateReady = true;
-  toast(m.t.updateReady, { action: { label: m.t.reload, run: applyUpdate }, ms: 15000 });
+  toast(m.t.updateReady, { action: { label: m.t.reload, run: () => void applyUpdate() }, ms: 15000 });
 }
 
 export function initPwa(): void {

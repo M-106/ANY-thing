@@ -23,6 +23,8 @@ export interface CoreBridge {
   settings(h: Handle): Promise<Settings>;
   note(h: Handle, id: string): Promise<Note>;
   isReadOnly(h: Handle): Promise<boolean>;
+  /** Lines of the file this version could not read (kept and saved unchanged). */
+  keptLines(h: Handle): Promise<number>;
   canUndo(h: Handle): Promise<boolean>;
 
   apply(h: Handle, cmd: Command, now: number): Promise<Applied>;

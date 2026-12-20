@@ -38,6 +38,13 @@ change → core applies it → journal entry (before the UI moves on)
 ```
 
 - **Crash safety:** on open, journal entries newer than the file are replayed. They reuse the ids each change created, so later changes that refer to them still apply. Entries that fail are reported, not skipped silently.
+- **Clock set back:** the app's clock never runs behind an opened file or its journal, so changes made after a clock change are still replayed. A replayed change whose records already exist is refused instead of duplicated.
+- **Journal unavailable** (storage full, private mode): the change stays in memory, the app warns once and saves at once.
+- **Verified saves:** the core opens every file it writes before handing it out; a file that would not open again is never written.
+- **Several tabs:** the library list is changed read-modify-write and other tabs reload it (BroadcastChannel), so no tab drops another tab's project. Project files in the browser that the list does not know are added back on start. Each project has its own Web Lock.
+- **Files changed elsewhere:** before writing a file project, its `lastModified` is compared with the last read or write; a version changed by another program is kept as a backup first.
+- **Deleting** keeps the backups and a last copy: *Settings → Your data → Recently deleted* brings a project back for 30 days.
+- **Persistence:** the app asks the browser to keep its storage at start and after the first save (Safari may otherwise clear it after a week without use).
 - **Backups:** the last 10 versions (at most one every 30 minutes) plus one per day for 7 days, for browser and file projects alike. A restore backs up the current state first.
 - **One tab per project:** a Web Lock (`anything:project:<id>`) gives one tab write access; other tabs open the project read-only, so two tabs can't overwrite each other.
 - **Persistent storage:** after the first project, and with *Keep data* in Settings, the app asks the browser (`navigator.storage.persist()`) not to evict its data under storage pressure. Safari may still clear data of sites not used for weeks unless the app is installed to the home screen; regular exports are the real safety net.

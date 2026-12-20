@@ -343,6 +343,9 @@ pub struct ProjectSession {
     replay_ids: VecDeque<String>,
     /// Ids created by the running command.
     created: Vec<String>,
+    /// Set by [`Self::reuse_ids`] when an id to reuse is already in the project: the
+    /// replayed command is then refused instead of creating a duplicate record.
+    replay_conflict: bool,
 }
 
 fn count(n: usize) -> u32 {
@@ -437,6 +440,7 @@ impl ProjectSession {
             media_index: serde_json::Map::new(),
             blobs: BTreeMap::new(),
             reader: reader::ReaderData::default(),
+            kept_lines: BTreeMap::new(),
         };
         project.refresh_counts();
         Self {
@@ -451,6 +455,7 @@ impl ProjectSession {
             first_review: RefCell::new(None),
             replay_ids: VecDeque::new(),
             created: Vec::new(),
+            replay_conflict: false,
         }
     }
 
@@ -472,12 +477,10 @@ impl ProjectSession {
         for t in &project.project.note_types {
             hlc.observe(&t.m);
         }
-        for n in &mut project.notes {
+        // Field HTML is kept as stored (a newer app may allow more) and sanitized on
+        // every output: render, previews and lists (N-SEC-01).
+        for n in &project.notes {
             hlc.observe(&n.m);
-            // Imported content is untrusted (N-SEC-01).
-            for v in n.fields.values_mut() {
-                *v = sanitize_html(v);
-            }
         }
         for c in &project.cards {
             hlc.observe(&c.m);
@@ -504,6 +507,7 @@ impl ProjectSession {
             first_review: RefCell::new(None),
             replay_ids: VecDeque::new(),
             created: Vec::new(),
+            replay_conflict: false,
         })
     }
 
@@ -625,6 +629,7 @@ impl ProjectSession {
     /// Returns an error for unknown ids, invalid input or read-only projects.
     pub fn apply(&mut self, cmd: Command, now: i64) -> Result<Applied, SessionError> {
         self.created.clear();
+        self.check_replay()?;
         let res = self.apply_command(cmd, now);
         self.finish(res)
     }
@@ -638,6 +643,36 @@ impl ProjectSession {
             .filter(|id| crate::ids::is_ulid(id))
             .cloned()
             .collect();
+        self.replay_conflict = self.replay_ids.iter().any(|id| self.id_in_use(id));
+    }
+
+    /// Lines this version could not read and keeps unchanged (see `Project::kept_lines`).
+    #[must_use]
+    pub fn kept_line_count(&self) -> usize {
+        self.project.kept_lines.values().map(Vec::len).sum()
+    }
+
+    fn id_in_use(&self, id: &str) -> bool {
+        let p = &self.project;
+        p.notes.iter().any(|n| n.id == id)
+            || p.cards.iter().any(|c| c.id == id)
+            || p.reviews.iter().any(|r| r.id == id)
+            || p.tombstones.iter().any(|t| t.id == id)
+            || p.project.decks.iter().any(|d| d.id == id)
+            || p.reader.texts.iter().any(|t| t.id == id)
+            || p.reader.words.iter().any(|w| w.id == id)
+    }
+
+    /// A replayed journal entry whose records already exist (it was saved before) is
+    /// refused, so it can never be applied twice.
+    fn check_replay(&mut self) -> Result<(), SessionError> {
+        if std::mem::take(&mut self.replay_conflict) {
+            self.replay_ids.clear();
+            return Err(SessionError::Invalid(
+                "this change is already part of the project".into(),
+            ));
+        }
+        Ok(())
     }
 
     fn new_id(&mut self, now: i64) -> String {
@@ -705,6 +740,11 @@ impl ProjectSession {
                 let before = self.project.project.settings.clone();
                 let s = &mut self.project.project.settings;
                 if let Some(r) = desired_retention {
+                    if !r.is_finite() {
+                        return Err(SessionError::Invalid(
+                            "desired retention must be a number".into(),
+                        ));
+                    }
                     s.desired_retention = r.clamp(0.7, 0.99);
                 }
                 if let Some(n) = new_per_day {
@@ -1359,6 +1399,7 @@ impl ProjectSession {
         now: i64,
     ) -> Result<Applied, SessionError> {
         self.created.clear();
+        self.check_replay()?;
         let res = self.answer_card(card_id, rating, elapsed_ms, now);
         self.finish(res)
     }
@@ -1445,6 +1486,8 @@ impl ProjectSession {
     /// Undo the last action (F-NOTE-09). Restored records get a fresh stamp so the
     /// restored version wins a later merge.
     pub fn undo(&mut self, now: i64) -> bool {
+        self.replay_ids.clear();
+        self.replay_conflict = false;
         let Some(entry) = self.undo.pop() else {
             return false;
         };
@@ -1845,6 +1888,17 @@ impl ProjectSession {
         p.reviews.sort_by(|a, b| (a.t, &a.id).cmp(&(b.t, &b.id)));
         p.refresh_counts();
         let bytes = format::write(p)?;
+        // Never hand out a file that cannot be opened again: the app would write it over
+        // the last good version.
+        let check = format::read(&bytes)?;
+        if check.project.notes.len() != p.notes.len()
+            || check.project.cards.len() != p.cards.len()
+            || check.project.reviews.len() != p.reviews.len()
+        {
+            return Err(SessionError::Invalid(
+                "the saved file could not be verified".into(),
+            ));
+        }
         self.dirty = false;
         Ok(bytes)
     }
@@ -2628,6 +2682,130 @@ mod tests {
         assert_eq!(
             s.queue_in(NOW, &[String::new()]).counts.new,
             s.queue(NOW).counts.new
+        );
+    }
+
+    // ---------------------------------------------------------------- data safety
+
+    fn reopen(bytes: &[u8]) -> ProjectSession {
+        ProjectSession::open(bytes, "dev_T", "test", 2).unwrap()
+    }
+
+    #[test]
+    fn unreadable_lines_are_kept_and_written_back() {
+        let mut s = session();
+        add_word(&mut s, "Hund", "狗", "gǒu");
+        let mut p = s.project().clone();
+        // A newer app's review kind and a damaged card line.
+        p.kept_lines.insert(
+            "reviews.jsonl".into(),
+            vec![r#"{"id":"X","kind":"reset","future":1}"#.into()],
+        );
+        p.kept_lines.insert(
+            "cards.jsonl".into(),
+            vec![r#"{"id":"Y","flag":300}"#.into()],
+        );
+        let mut s2 = reopen(&format::write(&p).unwrap());
+        assert_eq!(
+            s2.kept_line_count(),
+            2,
+            "the project opens, the lines are kept"
+        );
+        assert_eq!(s2.project().notes.len(), 1);
+        add_word(&mut s2, "Katze", "猫", "māo");
+        let s3 = reopen(&s2.save(NOW + 10).unwrap());
+        assert_eq!(
+            s3.project().kept_lines,
+            p.kept_lines,
+            "kept lines survive a save"
+        );
+        assert_eq!(s3.project().notes.len(), 2);
+    }
+
+    #[test]
+    fn invalid_retention_is_refused_and_a_null_one_still_opens() {
+        let mut s = session();
+        let cmd = Command::UpdateSettings {
+            desired_retention: Some(f32::NAN),
+            new_per_day: None,
+            reviews_per_day: None,
+        };
+        assert!(s.apply(cmd, NOW).is_err());
+        assert!((s.project().project.settings.desired_retention - 0.9).abs() < 1e-6);
+        let mut p = s.project().clone();
+        p.project.settings.desired_retention = f32::NAN; // written as null
+        p.project.settings.new_per_day = 7;
+        let s2 = reopen(&format::write(&p).unwrap());
+        assert!((s2.project().project.settings.desired_retention - 0.9).abs() < 1e-6);
+        assert_eq!(
+            s2.project().project.settings.new_per_day,
+            7,
+            "other settings are kept"
+        );
+    }
+
+    #[test]
+    fn a_replayed_change_that_is_already_saved_is_refused() {
+        let mut s = session();
+        let a = add_word(&mut s, "Hund", "狗", "gǒu");
+        s.reuse_ids(&a.created);
+        let nt = s.project().project.note_types[0].id.clone();
+        let fields = BTreeMap::from([
+            ("f_term".to_string(), "Hund".to_string()),
+            ("f_trans".to_string(), "狗".to_string()),
+        ]);
+        let again = s.apply(
+            Command::AddNote {
+                note_type: nt,
+                fields,
+                tags: vec![],
+                deck: None,
+            },
+            NOW + 1,
+        );
+        assert!(again.is_err(), "no duplicate records");
+        assert_eq!(s.project().notes.len(), 1);
+        add_word(&mut s, "Katze", "猫", "māo");
+        assert_eq!(
+            s.project().notes.len(),
+            2,
+            "the next change is not affected"
+        );
+    }
+
+    #[test]
+    fn stored_html_is_kept_and_only_sanitized_on_output() {
+        let mut s = session();
+        let a = add_word(&mut s, "Hund", "狗", "gǒu");
+        let mut p = s.project().clone();
+        let raw = r#"狗<audio src="x.mp3"></audio><script>alert(1)</script>"#;
+        p.notes[0].fields.insert("f_trans".into(), raw.into());
+        let mut s2 = reopen(&format::write(&p).unwrap());
+        let r = s2.render(&a.ids[1]).unwrap();
+        assert!(!r.front.contains("<script") && !r.back.contains("<script"));
+        add_word(&mut s2, "Katze", "猫", "māo");
+        let s3 = reopen(&s2.save(NOW + 5).unwrap());
+        assert_eq!(
+            s3.project().notes[0].fields["f_trans"],
+            raw,
+            "untouched notes are saved as they were"
+        );
+    }
+
+    #[test]
+    fn unknown_count_fields_survive() {
+        let mut s = session();
+        add_word(&mut s, "Hund", "狗", "gǒu");
+        let mut p = s.project().clone();
+        p.manifest
+            .counts
+            .extra
+            .insert("texts".into(), serde_json::json!(3));
+        let mut s2 = reopen(&format::write(&p).unwrap());
+        let s3 = reopen(&s2.save(NOW + 5).unwrap());
+        assert_eq!(
+            s3.project().manifest.counts.extra.get("texts"),
+            Some(&serde_json::json!(3))
         );
     }
 }

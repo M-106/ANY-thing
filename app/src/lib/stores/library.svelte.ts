@@ -2,7 +2,7 @@
 // The Library: the projects this device knows about and where each lives
 // (docs/storage.md). Device-local, never synced.
 
-import { get, set } from 'idb-keyval';
+import { get, update } from 'idb-keyval';
 import type { Location } from '../storage/files';
 
 export interface LibraryEntry {
@@ -35,16 +35,43 @@ function newDeviceId(): string {
   return 'dev_' + Array.from(bytes, (b) => alphabet[b % 32]).join('');
 }
 
-export async function loadLibrary(): Promise<void> {
-  const stored = await get<Omit<LibraryState, 'loaded'>>(KEY);
-  library.deviceId = stored?.deviceId || newDeviceId();
+type Stored = Omit<LibraryState, 'loaded'>;
+
+// Several tabs share one stored list. Every change is a read-modify-write of the stored
+// list (never "write my copy over it"), and other tabs are told to reload, so a tab with
+// an old list can never drop a project another tab just added.
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('anything-library') : null;
+channel?.addEventListener('message', () => void reload());
+
+function take(stored: Stored | undefined): void {
+  library.deviceId = stored?.deviceId || library.deviceId;
   library.entries = stored?.entries ?? [];
-  library.loaded = true;
-  if (!stored) await persist();
 }
 
-async function persist(): Promise<void> {
-  await set(KEY, { version: 1, deviceId: library.deviceId, entries: $state.snapshot(library.entries) });
+async function reload(): Promise<void> {
+  take(await get<Stored>(KEY));
+}
+
+export async function loadLibrary(): Promise<void> {
+  const deviceId = newDeviceId();
+  let stored: Stored | undefined;
+  await update<Stored>(KEY, (old) => {
+    stored = old?.deviceId ? old : { version: 1, deviceId: old?.deviceId || deviceId, entries: old?.entries ?? [] };
+    return stored;
+  });
+  take(stored);
+  library.loaded = true;
+}
+
+/** Apply `change` to the stored list (as it is now, from any tab) and show the result. */
+async function change(fn: (entries: LibraryEntry[]) => LibraryEntry[]): Promise<void> {
+  let result: Stored | undefined;
+  await update<Stored>(KEY, (old) => {
+    result = { version: 1, deviceId: old?.deviceId || library.deviceId, entries: fn(old?.entries ?? []) };
+    return result;
+  });
+  take(result);
+  channel?.postMessage('changed');
 }
 
 export function findEntry(projectId: string): LibraryEntry | undefined {
@@ -52,22 +79,22 @@ export function findEntry(projectId: string): LibraryEntry | undefined {
 }
 
 export async function upsertEntry(entry: LibraryEntry): Promise<void> {
-  const i = library.entries.findIndex((e) => e.projectId === entry.projectId);
-  if (i >= 0) library.entries[i] = entry;
-  else library.entries.push(entry);
-  await persist();
+  const value = $state.snapshot(entry) as LibraryEntry;
+  await change((list) => {
+    const i = list.findIndex((e) => e.projectId === value.projectId);
+    if (i >= 0) list[i] = value;
+    else list.push(value);
+    return list;
+  });
 }
 
 export async function updateEntry(projectId: string, patch: Partial<LibraryEntry>): Promise<void> {
-  const e = findEntry(projectId);
-  if (!e) return;
-  Object.assign(e, patch);
-  await persist();
+  const value = $state.snapshot(patch) as Partial<LibraryEntry>;
+  await change((list) => list.map((e) => (e.projectId === projectId ? { ...e, ...value } : e)));
 }
 
 export async function removeEntry(projectId: string): Promise<void> {
-  library.entries = library.entries.filter((e) => e.projectId !== projectId);
-  await persist();
+  await change((list) => list.filter((e) => e.projectId !== projectId));
 }
 
 export function sortedEntries(): LibraryEntry[] {

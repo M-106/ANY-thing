@@ -143,7 +143,13 @@ impl Session {
     /// # Errors
     /// Throws for invalid commands.
     pub fn apply(&mut self, command: JsValue, now: f64) -> Result<JsValue, JsError> {
-        let cmd: Command = from_js(command)?;
+        let cmd: Command = match from_js(command) {
+            Ok(c) => c,
+            Err(e) => {
+                self.inner.reuse_ids(&[]); // queued replay ids must not reach the next command
+                return Err(e);
+            }
+        };
         to_js(&self.inner.apply(cmd, ms(now)).map_err(err)?)
     }
 
@@ -156,7 +162,10 @@ impl Session {
         elapsed_ms: u32,
         now: f64,
     ) -> Result<JsValue, JsError> {
-        let rating = Rating::from_u8(rating).ok_or_else(|| err("rating must be 1–4"))?;
+        let Some(rating) = Rating::from_u8(rating) else {
+            self.inner.reuse_ids(&[]);
+            return Err(err("rating must be 1–4"));
+        };
         to_js(
             &self
                 .inner
@@ -169,6 +178,13 @@ impl Session {
     #[wasm_bindgen(js_name = reuseIds)]
     pub fn reuse_ids(&mut self, ids: Vec<String>) {
         self.inner.reuse_ids(&ids);
+    }
+
+    /// Lines of the file this version could not read; they are kept and saved unchanged.
+    #[wasm_bindgen(js_name = keptLines)]
+    #[must_use]
+    pub fn kept_lines(&self) -> u32 {
+        u32::try_from(self.inner.kept_line_count()).unwrap_or(u32::MAX)
     }
 
     pub fn undo(&mut self, now: f64) -> bool {

@@ -17,7 +17,8 @@
   import { library, loadLibrary, sortedEntries } from './lib/stores/library.svelte';
   import { applyPrefs } from './lib/stores/prefs.svelte';
   import { install, pwa } from './lib/stores/pwa.svelte';
-  import { current, OpenError, openProject } from './lib/stores/project.svelte';
+  import { current, OpenError, openProject, recoverOrphans } from './lib/stores/project.svelte';
+  import { requestPersistence } from './lib/storage/files';
   import { router } from './lib/stores/router.svelte';
   import { errorMessage } from './lib/stores/toast.svelte';
   import AddNote from './routes/AddNote.svelte';
@@ -41,7 +42,12 @@
     de: { main: 'Hauptmenü', home: 'ANY-thing Startseite', library: 'Bibliothek', projects: 'Projekte', newProject: 'Neues Projekt', install: 'App installieren', help: 'Hilfe', settings: 'Einstellungen', tabHome: 'Start', addCards: 'Karten hinzufügen' },
     zh: { main: '主菜单', home: 'ANY-thing 首页', library: '资料库', projects: '项目', newProject: '新建项目', install: '安装应用', help: '帮助', settings: '设置', tabHome: '首页', addCards: '添加卡片' },
   });
-  const ready = loadLibrary();
+  // After the list is loaded: add back project files the list lost, and ask the browser
+  // to keep our storage (Safari may otherwise clear it after a week without use).
+  const ready = loadLibrary().then(async () => {
+    await recoverOrphans().catch(() => undefined);
+    if (library.entries.some((e) => e.location.type === 'browser')) void requestPersistence();
+  });
 
   const route = $derived(router.route);
   const projectId = $derived('id' in route ? route.id : null);

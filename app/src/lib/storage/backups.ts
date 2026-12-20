@@ -51,8 +51,13 @@ async function write(dir: FileSystemDirectoryHandle, name: string, bytes: Uint8A
   const fh = await dir.getFileHandle(name, { create: true });
   if (!('createWritable' in fh)) return false;
   const w = await fh.createWritable();
-  await w.write(bytes as BufferSource);
-  await w.close();
+  try {
+    await w.write(bytes as BufferSource);
+    await w.close();
+  } catch (e) {
+    await w.abort().catch(() => undefined);
+    throw e;
+  }
   return true;
 }
 
@@ -93,6 +98,24 @@ export async function readBackup(projectId: string, name: string): Promise<Uint8
 export async function backupBeforeRestore(projectId: string, bytes: Uint8Array): Promise<void> {
   const dir = await backupDir(projectId, true);
   if (dir) await write(dir, `recent-${Date.now()}.anything`, bytes);
+}
+
+/** Projects that have backups but are not in `known` (deleted ones), with their newest backup. */
+export async function orphanBackups(known: Set<string>): Promise<{ projectId: string; newest: BackupInfo }[]> {
+  const out: { projectId: string; newest: BackupInfo }[] = [];
+  try {
+    const root = await navigator.storage.getDirectory();
+    const all = await root.getDirectoryHandle('backups');
+    const iterable = all as unknown as { values(): AsyncIterable<FileSystemHandle> };
+    for await (const h of iterable.values()) {
+      if (h.kind !== 'directory' || known.has(h.name)) continue;
+      const newest = (await entries(h as FileSystemDirectoryHandle))[0];
+      if (newest) out.push({ projectId: h.name, newest });
+    }
+  } catch {
+    /* no backups stored */
+  }
+  return out;
 }
 
 export async function deleteBackups(projectId: string): Promise<void> {

@@ -66,7 +66,7 @@ pub struct ModifiedBy {
     pub extra: Extra,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Counts {
     #[serde(default)]
     pub notes: u32,
@@ -76,6 +76,8 @@ pub struct Counts {
     pub reviews: u32,
     #[serde(default)]
     pub media: u32,
+    #[serde(flatten)]
+    pub extra: Extra,
 }
 
 // ---------------------------------------------------------------- project.json
@@ -90,14 +92,24 @@ pub struct ProjectJson {
     /// Decks ("packs") inside the project. Notes refer to one by id; empty = no decks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub decks: Vec<Deck>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub extra: Extra,
     #[serde(flatten)]
     pub unknown: Extra,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+/// `null` (or a value of the wrong type) reads as the default instead of failing the file.
+fn null_as_default<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + serde::de::DeserializeOwned,
+{
+    let v = Value::deserialize(d)?;
+    Ok(serde_json::from_value(v).unwrap_or_default())
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub desired_retention: f32,
     pub new_per_day: u32,
@@ -138,6 +150,46 @@ impl Default for Settings {
             m: String::new(),
             extra: Extra::new(),
         }
+    }
+}
+
+// Read field by field: a missing, `null` or wrongly typed value (e.g. a retention saved
+// as `null`) falls back to its default instead of making the whole project unopenable.
+impl<'de> Deserialize<'de> for Settings {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let Value::Object(mut map) = Value::deserialize(d)? else {
+            return Ok(Self::default());
+        };
+        let mut s = Self::default();
+        macro_rules! take {
+            ($key:literal, $field:ident) => {
+                if let Some(v) = map.remove($key) {
+                    if let Ok(x) = serde_json::from_value(v) {
+                        s.$field = x;
+                    }
+                }
+            };
+        }
+        take!("desiredRetention", desired_retention);
+        take!("newPerDay", new_per_day);
+        take!("reviewsPerDay", reviews_per_day);
+        take!("learningSteps", learning_steps);
+        take!("relearningSteps", relearning_steps);
+        take!("maximumIntervalDays", maximum_interval_days);
+        take!("fsrsParameters", fsrs_parameters);
+        take!("newCardOrder", new_card_order);
+        take!("interleaveNew", interleave_new);
+        take!("buryNewSiblings", bury_new_siblings);
+        take!("buryReviewSiblings", bury_review_siblings);
+        take!("leechThreshold", leech_threshold);
+        take!("leechAction", leech_action);
+        take!("dayStartsAtHour", day_starts_at_hour);
+        take!("m", m);
+        if !s.desired_retention.is_finite() || !(0.5..=0.999).contains(&s.desired_retention) {
+            s.desired_retention = Self::default().desired_retention;
+        }
+        s.extra = map.into_iter().collect();
+        Ok(s)
     }
 }
 
@@ -369,6 +421,10 @@ pub struct Project {
     pub blobs: BTreeMap<String, Vec<u8>>,
     /// Language extension: reader texts and the word list (`x-reader/*`).
     pub reader: ReaderData,
+    /// Lines of JSONL entries this version could not read (a newer app's record, or a
+    /// damaged line), per entry name. They are written back unchanged on save, so opening
+    /// a file never loses them — and one bad line never locks the user out of a project.
+    pub kept_lines: BTreeMap<String, Vec<String>>,
 }
 
 impl Project {
@@ -400,6 +456,7 @@ impl Project {
             cards: n(self.cards.len()),
             reviews: n(self.reviews.len()),
             media: n(self.media_index.len()),
+            extra: std::mem::take(&mut self.manifest.counts.extra),
         };
         self.manifest.has_review_history = !self.reviews.is_empty();
     }

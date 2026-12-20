@@ -128,9 +128,12 @@ fn parse_json<T: DeserializeOwned>(entry: &str, bytes: &[u8]) -> Result<T, Forma
     })
 }
 
+/// Read a JSONL entry line by line. Lines that do not parse (a newer app's record or a
+/// damaged line) are returned separately and kept verbatim instead of failing the file.
 fn parse_jsonl<T: DeserializeOwned>(
     entry: &str,
     bytes: Option<&Vec<u8>>,
+    kept: &mut BTreeMap<String, Vec<String>>,
 ) -> Result<Vec<T>, FormatError> {
     let Some(bytes) = bytes else {
         return Ok(Vec::new());
@@ -139,16 +142,17 @@ fn parse_jsonl<T: DeserializeOwned>(
         entry: entry.into(),
         message: e.to_string(),
     })?;
-    text.lines()
-        .enumerate()
-        .filter(|(_, l)| !l.trim().is_empty())
-        .map(|(i, l)| {
-            serde_json::from_str(l).map_err(|e| FormatError::Json {
-                entry: format!("{entry} line {}", i + 1),
-                message: e.to_string(),
-            })
-        })
-        .collect()
+    let mut out = Vec::new();
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        match serde_json::from_str(line) {
+            Ok(v) => out.push(v),
+            Err(_) => kept
+                .entry(entry.to_owned())
+                .or_default()
+                .push(line.to_owned()),
+        }
+    }
+    Ok(out)
 }
 
 fn check_mimetype(entries: &Entries) -> Result<(), FormatError> {
@@ -217,25 +221,36 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FormatError> {
             .get("project.json")
             .ok_or(FormatError::MissingEntry("project.json"))?,
     )?;
-    let notes: Vec<Note> = parse_jsonl("notes.jsonl", entries.0.get("notes.jsonl"))?;
-    let cards: Vec<Card> = parse_jsonl("cards.jsonl", entries.0.get("cards.jsonl"))?;
-    let reviews: Vec<ReviewLog> = parse_jsonl("reviews.jsonl", entries.0.get("reviews.jsonl"))?;
+    let mut kept_lines = BTreeMap::new();
+    let k = &mut kept_lines;
+    let notes: Vec<Note> = parse_jsonl("notes.jsonl", entries.0.get("notes.jsonl"), k)?;
+    let cards: Vec<Card> = parse_jsonl("cards.jsonl", entries.0.get("cards.jsonl"), k)?;
+    let reviews: Vec<ReviewLog> = parse_jsonl("reviews.jsonl", entries.0.get("reviews.jsonl"), k)?;
     let tombstones: Vec<Tombstone> =
-        parse_jsonl("tombstones.jsonl", entries.0.get("tombstones.jsonl"))?;
-    let media_index: Map<String, Value> = match entries.0.get("media/index.json") {
-        Some(b) => parse_json("media/index.json", b)?,
-        None => Map::new(),
+        parse_jsonl("tombstones.jsonl", entries.0.get("tombstones.jsonl"), k)?;
+    // An unreadable media index stays in the archive byte for byte (see `write`).
+    let media_index: Option<Map<String, Value>> = match entries.0.get("media/index.json") {
+        Some(b) => serde_json::from_slice(b).ok(),
+        None => Some(Map::new()),
     };
     let reader = ReaderData {
-        texts: parse_jsonl::<ReaderText>(reader::TEXTS_ENTRY, entries.0.get(reader::TEXTS_ENTRY))?,
-        words: parse_jsonl::<Word>(reader::WORDS_ENTRY, entries.0.get(reader::WORDS_ENTRY))?,
+        texts: parse_jsonl::<ReaderText>(
+            reader::TEXTS_ENTRY,
+            entries.0.get(reader::TEXTS_ENTRY),
+            k,
+        )?,
+        words: parse_jsonl::<Word>(reader::WORDS_ENTRY, entries.0.get(reader::WORDS_ENTRY), k)?,
     };
-    for k in KNOWN
+    for name in KNOWN
         .iter()
         .chain(&[reader::TEXTS_ENTRY, reader::WORDS_ENTRY])
     {
-        entries.0.remove(*k);
+        if *name == "media/index.json" && media_index.is_none() {
+            continue;
+        }
+        entries.0.remove(*name);
     }
+    let media_index = media_index.unwrap_or_default();
 
     Ok(Loaded {
         project: Project {
@@ -248,15 +263,20 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FormatError> {
             media_index,
             blobs: entries.0,
             reader,
+            kept_lines,
         },
         read_only,
     })
 }
 
-fn jsonl<T: Serialize>(items: &[T]) -> Result<Vec<u8>, FormatError> {
+fn jsonl<T: Serialize>(items: &[T], kept: Option<&Vec<String>>) -> Result<Vec<u8>, FormatError> {
     let mut out = Vec::new();
     for item in items {
         serde_json::to_writer(&mut out, item).map_err(|e| FormatError::Write(e.to_string()))?;
+        out.push(b'\n');
+    }
+    for line in kept.into_iter().flatten() {
+        out.extend_from_slice(line.as_bytes());
         out.push(b'\n');
     }
     Ok(out)
@@ -276,44 +296,60 @@ pub fn write(project: &Project) -> Result<Vec<u8>, FormatError> {
         .compression_level(Some(6))
         .last_modified_time(zip::DateTime::default());
 
+    let kept = |name: &str| project.kept_lines.get(name);
     let mut files: Vec<(String, Vec<u8>, bool)> = vec![
         ("mimetype".into(), MIME_ANYTHING.as_bytes().to_vec(), true),
         ("manifest.json".into(), pretty(&project.manifest)?, false),
         ("project.json".into(), pretty(&project.project)?, false),
-        ("notes.jsonl".into(), jsonl(&project.notes)?, false),
-        ("cards.jsonl".into(), jsonl(&project.cards)?, false),
-        ("reviews.jsonl".into(), jsonl(&project.reviews)?, false),
         (
-            "tombstones.jsonl".into(),
-            jsonl(&project.tombstones)?,
+            "notes.jsonl".into(),
+            jsonl(&project.notes, kept("notes.jsonl"))?,
             false,
         ),
         (
-            "media/index.json".into(),
-            pretty(&project.media_index)?,
+            "cards.jsonl".into(),
+            jsonl(&project.cards, kept("cards.jsonl"))?,
+            false,
+        ),
+        (
+            "reviews.jsonl".into(),
+            jsonl(&project.reviews, kept("reviews.jsonl"))?,
+            false,
+        ),
+        (
+            "tombstones.jsonl".into(),
+            jsonl(&project.tombstones, kept("tombstones.jsonl"))?,
             false,
         ),
     ];
+    // An unreadable media index was kept among the blobs as it was.
+    if !project.blobs.contains_key("media/index.json") {
+        files.push((
+            "media/index.json".into(),
+            pretty(&project.media_index)?,
+            false,
+        ));
+    }
     // General projects never get the extension entries (identical files to 0.2).
-    if !project.reader.is_empty() {
+    let has_kept_reader =
+        kept(reader::TEXTS_ENTRY).is_some() || kept(reader::WORDS_ENTRY).is_some();
+    if !project.reader.is_empty() || has_kept_reader {
         files.push((
             reader::TEXTS_ENTRY.into(),
-            jsonl(&project.reader.texts)?,
+            jsonl(&project.reader.texts, kept(reader::TEXTS_ENTRY))?,
             false,
         ));
         files.push((
             reader::WORDS_ENTRY.into(),
-            jsonl(&project.reader.words)?,
+            jsonl(&project.reader.words, kept(reader::WORDS_ENTRY))?,
             false,
         ));
     }
     for (name, bytes) in &project.blobs {
-        // Media is already compressed: store it so it can be streamed by offset (docs/architecture.md).
-        files.push((
-            name.clone(),
-            bytes.clone(),
-            name.starts_with("media/") || name.starts_with("thumbs/"),
-        ));
+        // Entries we do not know are stored as they are: media is already compressed (and
+        // streamed by offset, docs/architecture.md), and re-compressing unknown data could
+        // trip the compression-ratio check when the file is opened again.
+        files.push((name.clone(), bytes.clone(), true));
     }
 
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));

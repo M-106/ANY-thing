@@ -32,6 +32,7 @@ x-<name>/…            reserved for extensions
 
 - JSON is UTF-8 without BOM. JSONL: one compact object per line, `\n`, trailing newline.
 - **Unknown fields and unknown `x-*` entries are kept and written back unchanged.** This is what lets an older app open a newer file without destroying it.
+- **A JSONL line that cannot be read** (a newer record type, a new enum value, a damaged line) does not fail the file: it is kept verbatim and written back after the readable lines, and the app tells the user. Settings with a missing, `null` or wrongly typed value fall back to the default. Note fields are stored as written and sanitized on output only.
 - Timestamps are Unix milliseconds (UTC). Ids are ULIDs, created on the device that made the record.
 - Every mutable record carries `m`, a hybrid-logical-clock stamp `TTTTTTTTTTTTTTTT-CCCC-DEVICEID` (16-digit ms, 4-hex counter, device id), compared as a string. It decides which version wins when two copies are merged.
 - Writers write a complete new archive and replace the old one; they never patch in place.

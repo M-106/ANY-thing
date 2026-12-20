@@ -7,12 +7,12 @@
 import { core, type Handle } from '../bridge';
 import type { Applied, Command, Deck, Manifest, NoteType, ProjectMeta, Rating } from '../bridge/types';
 import * as journal from '../storage/journal';
-import { backupAfterSave, backupBeforeRestore, deleteBackups, readBackup } from '../storage/backups';
+import { backupAfterSave, backupBeforeRestore, deleteBackups, listBackups, orphanBackups, readBackup } from '../storage/backups';
 import {
-  download, forgetHandleOnly, forgetProject, pickOpenFiles, pickSaveFile, readProject, rememberHandle, requestPersistence,
+  browserProjectIds, download, forgetHandleOnly, forgetProject, pickOpenFiles, pickSaveFile, readProject, rememberHandle, requestPersistence,
   writeProject, type Location,
 } from '../storage/files';
-import { now, randomSeed, utcOffsetMinutes } from '../util/clock';
+import { now, observe, randomSeed, utcOffsetMinutes } from '../util/clock';
 import { fileName } from '../util/format';
 import { findEntry, library, removeEntry, updateEntry, upsertEntry } from './library.svelte';
 import { errorMessage, toast } from './toast.svelte';
@@ -37,6 +37,13 @@ const m = messages({
     restored: 'Backup restored. The version it replaced is kept as a backup.',
     moved: (name: string) => `"${name}" has been moved.`,
     verify: 'The copy at the new place could not be checked. Nothing was moved.',
+    journalFailed: (err: string) => `This browser could not note your last change (${err}). ANY-thing saves right away instead — if this keeps happening, free up storage.`,
+    closedUnsaved: (name: string) => `"${name}" could not be saved before closing. Your changes are kept in this browser and saved the next time you open it.`,
+    retry: 'Try again',
+    external: (name: string) => `"${name}" was changed outside ANY-thing. That version is kept as a backup (Settings → Backups); your version was saved.`,
+    recoveredProject: (name: string) => `"${name}" was found in this browser and added back to your library.`,
+    restoredDeleted: (name: string) => `"${name}" is back in your library.`,
+    keptLines: (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'} in this file could not be read (made with a newer ANY-thing, or damaged). ${n === 1 ? 'It is' : 'They are'} kept unchanged.`,
   },
   de: {
     noProject: 'Kein Projekt geöffnet',
@@ -54,6 +61,13 @@ const m = messages({
     restored: 'Sicherung wiederhergestellt. Die ersetzte Version wurde als Sicherung aufbewahrt.',
     moved: (name) => `„${name}“ wurde verschoben.`,
     verify: 'Die Kopie am neuen Ort ließ sich nicht prüfen. Es wurde nichts verschoben.',
+    journalFailed: (err) => `Dieser Browser konnte deine letzte Änderung nicht vormerken (${err}). ANY-thing speichert stattdessen sofort – wenn das öfter passiert, gib Speicherplatz frei.`,
+    closedUnsaved: (name) => `„${name}“ konnte vor dem Schließen nicht gespeichert werden. Deine Änderungen bleiben in diesem Browser und werden beim nächsten Öffnen gespeichert.`,
+    retry: 'Erneut versuchen',
+    external: (name) => `„${name}“ wurde außerhalb von ANY-thing geändert. Diese Version liegt jetzt bei den Sicherungen (Einstellungen → Sicherungen); deine Version wurde gespeichert.`,
+    recoveredProject: (name) => `„${name}“ wurde in diesem Browser gefunden und wieder in deine Bibliothek aufgenommen.`,
+    restoredDeleted: (name) => `„${name}“ ist wieder in deiner Bibliothek.`,
+    keptLines: (n) => (n === 1 ? '1 Eintrag in dieser Datei konnte nicht gelesen werden (neuere ANY-thing-Version oder beschädigt). Er bleibt unverändert erhalten.' : `${n} Einträge in dieser Datei konnten nicht gelesen werden (neuere ANY-thing-Version oder beschädigt). Sie bleiben unverändert erhalten.`),
   },
   zh: {
     noProject: '没有打开的项目',
@@ -71,6 +85,13 @@ const m = messages({
     restored: '备份已恢复。被替换的版本已另存为备份。',
     moved: (name) => `“${name}”已移动。`,
     verify: '无法校验新位置上的副本，项目未移动。',
+    journalFailed: (err) => `此浏览器无法记录你的上一次更改（${err}）。ANY-thing 将立即保存——如果经常出现，请释放存储空间。`,
+    closedUnsaved: (name) => `“${name}”在关闭前无法保存。你的更改保留在此浏览器中，下次打开时会保存。`,
+    retry: '重试',
+    external: (name) => `“${name}”在 ANY-thing 之外被修改过。该版本已保存为备份（设置 → 备份）；你的版本已保存。`,
+    recoveredProject: (name) => `在此浏览器中找到“${name}”，已重新加入资料库。`,
+    restoredDeleted: (name) => `“${name}”已回到你的资料库。`,
+    keptLines: (n) => `此文件中有 ${n} 条记录无法读取（由更新版本的 ANY-thing 创建或已损坏），它们会原样保留。`,
   },
 });
 
@@ -107,7 +128,9 @@ function need0(): OpenProject {
 // Two tabs saving the same project would overwrite each other's changes. The first tab
 // holds a Web Lock; others open the project read-only until it is closed there.
 
-let releaseLock: (() => void) | null = null;
+// One release function per project: Settings can lock another project (move, restore,
+// delete) while one is open, and must never release the open project's lock.
+const releases = new Map<string, () => void>();
 
 async function acquireLock(projectId: string): Promise<boolean> {
   if (typeof navigator === 'undefined' || !navigator.locks) return true;
@@ -118,14 +141,14 @@ async function acquireLock(projectId: string): Promise<boolean> {
         return;
       }
       resolve(true);
-      return new Promise<void>((release) => (releaseLock = release));
+      return new Promise<void>((release) => releases.set(projectId, release));
     });
   });
 }
 
-function unlock(): void {
-  releaseLock?.();
-  releaseLock = null;
+function unlock(projectId: string): void {
+  releases.get(projectId)?.();
+  releases.delete(projectId);
 }
 
 // ------------------------------------------------------------------ open / close
@@ -154,10 +177,21 @@ async function doOpen(projectId: string): Promise<OpenProject> {
     const bytes = await readProject(projectId, entry.location);
     handle = await core.open(bytes, library.deviceId, APP, randomSeed(), utcOffsetMinutes());
   } catch (e) {
-    if (owner) unlock();
+    if (owner) unlock(projectId);
     throw new OpenError(errorMessage(e), projectId);
   }
+  try {
+    return await finishOpen(projectId, entry.location, handle, owner);
+  } catch (e) {
+    await core.close(handle).catch(() => undefined);
+    if (owner) unlock(projectId);
+    throw e;
+  }
+}
+
+async function finishOpen(projectId: string, location: Location, handle: Handle, owner: boolean): Promise<OpenProject> {
   const manifest = await core.manifest(handle);
+  observe(manifest.modifiedAt);
   const newerFormat = await core.isReadOnly(handle);
   const readOnly = newerFormat || !owner;
 
@@ -167,6 +201,7 @@ async function doOpen(projectId: string): Promise<OpenProject> {
   let skipped = 0;
   if (!readOnly) {
     for (const e of await journal.read(projectId)) {
+      observe(e.now);
       if (e.now < manifest.modifiedAt) continue;
       try {
         // Same ids as the first time: later entries refer to them.
@@ -191,7 +226,7 @@ async function doOpen(projectId: string): Promise<OpenProject> {
     manifest,
     noteTypes: await core.noteTypes(handle),
     decks: await core.decks(handle),
-    location: entry.location,
+    location,
     status: readOnly ? 'readonly' : recovered ? 'unsaved' : 'saved',
     readOnly,
     canUndo: false,
@@ -205,6 +240,8 @@ async function doOpen(projectId: string): Promise<OpenProject> {
   } else {
     void refreshLibraryCounts();
   }
+  const kept = await core.keptLines(handle).catch(() => 0);
+  if (kept) toast(m.t.keptLines(kept), { kind: 'error', ms: 10000 });
   if (newerFormat) toast(m.t.newer, { kind: 'error' });
   else if (!owner) {
     toast(m.t.otherTab, {
@@ -230,9 +267,10 @@ export async function closeProject(): Promise<void> {
   // keep saving until nothing is left (a few rounds at most; errors stay in the journal).
   for (let i = 0; i < 5 && (p.status === 'unsaved' || p.status === 'saving'); i++) await saveNow();
   clearTimeout(timer);
+  if (p.status === 'unsaved' || p.status === 'error') toast(m.t.closedUnsaved(p.manifest.name), { kind: 'error', ms: 10000 });
   current.p = null;
   await core.close(p.handle);
-  unlock();
+  unlock(p.projectId);
 }
 
 function need(writable = true): OpenProject {
@@ -246,25 +284,45 @@ function need(writable = true): OpenProject {
 // ------------------------------------------------------------------ mutations
 
 async function afterChange(p: OpenProject, isAnswer: boolean, immediate = false): Promise<void> {
-  if (!isAnswer) p.decks = await core.decks(p.handle);
-  p.rev++;
-  p.canUndo = await core.canUndo(p.handle);
+  // Marked unsaved first, so nothing below can leave a change looking saved.
   changes++;
   p.status = 'unsaved';
   if (isAnswer) answersSinceSave++;
   saveSoon(immediate || answersSinceSave >= 10 ? 0 : 2000);
+  if (!isAnswer) p.decks = await core.decks(p.handle);
+  p.rev++;
+  p.canUndo = await core.canUndo(p.handle);
+}
+
+let journalWarned = false;
+
+/**
+ * Note a change in the crash journal. If that fails (storage full, private mode), the
+ * change is still in memory: the caller then saves at once instead of losing it.
+ */
+async function journalSafe(projectId: string, entry: journal.JournalEntry): Promise<boolean> {
+  try {
+    await journal.append(projectId, entry);
+    return true;
+  } catch (e) {
+    if (!journalWarned) {
+      journalWarned = true;
+      toast(m.t.journalFailed(errorMessage(e)), { kind: 'error', ms: 10000 });
+    }
+    return false;
+  }
 }
 
 export async function apply(cmd: Command): Promise<Applied> {
   const p = need();
   const t = now();
   const res = await core.apply(p.handle, cmd, t);
-  await journal.append(p.projectId, { now: t, op: { kind: 'cmd', cmd }, ids: res.created });
+  const noted = await journalSafe(p.projectId, { now: t, op: { kind: 'cmd', cmd }, ids: res.created });
+  await afterChange(p, false, !noted);
   if (cmd.type === 'updateMeta') {
     p.manifest = await core.manifest(p.handle);
     await updateEntry(p.projectId, { name: p.manifest.name, icon: p.manifest.icon, color: p.manifest.color });
   }
-  await afterChange(p, false);
   return res;
 }
 
@@ -273,8 +331,8 @@ export async function answer(card: string, rating: Rating, elapsedMs: number): P
   const t = now();
   const res = await core.answer(p.handle, card, rating, Math.round(elapsedMs), t);
   // Journaled before the UI shows the next card.
-  await journal.append(p.projectId, { now: t, op: { kind: 'answer', card, rating, elapsedMs: Math.round(elapsedMs) }, ids: res.created });
-  await afterChange(p, true);
+  const noted = await journalSafe(p.projectId, { now: t, op: { kind: 'answer', card, rating, elapsedMs: Math.round(elapsedMs) }, ids: res.created });
+  await afterChange(p, true, !noted);
   return res;
 }
 
@@ -283,7 +341,7 @@ export async function undo(): Promise<boolean> {
   const t = now();
   const done = await core.undo(p.handle, t);
   if (!done) return false;
-  await journal.append(p.projectId, { now: t, op: { kind: 'undo' } });
+  await journalSafe(p.projectId, { now: t, op: { kind: 'undo' } });
   // Saved right away: an undo must not depend on an undo stack that a reload would lose.
   await afterChange(p, false, true);
   if (p.manifest) p.manifest = await core.manifest(p.handle);
@@ -297,6 +355,9 @@ let answersSinceSave = 0;
 let changes = 0;
 let saving: Promise<void> | null = null;
 let saveAgain = false;
+let failures = 0;
+let lastError = '';
+let persistAsked = false;
 
 function saveSoon(ms: number): void {
   clearTimeout(timer);
@@ -318,16 +379,33 @@ export async function saveNow(): Promise<void> {
     try {
       const t = now();
       const bytes = await core.save(p.handle, t);
-      await writeProject(p.projectId, p.location, bytes);
+      await writeProject(p.projectId, p.location, bytes, async (theirs) => {
+        // The file was changed by another program or device since we read it:
+        // keep that version as a backup before ours replaces it.
+        await backupBeforeRestore(p.projectId, theirs);
+        toast(m.t.external(p.manifest.name), { kind: 'error', ms: 12000 });
+      });
       await journal.truncate(p.projectId, t);
       void backupAfterSave(p.projectId, bytes).catch(() => undefined);
       answersSinceSave = 0;
+      failures = 0;
+      lastError = '';
       p.status = changes === changesAtStart ? 'saved' : 'unsaved';
+      if (!persistAsked) {
+        persistAsked = true;
+        void requestPersistence();
+      }
       await refreshLibraryCounts();
     } catch (e) {
       p.status = 'error';
-      toast(m.t.saveFailed(p.manifest.name, errorMessage(e)), { kind: 'error' });
-      saveSoon(5000);
+      failures++;
+      const msg = errorMessage(e);
+      // One message per kind of error, retries slow down (5 s … 1 min); the changes stay in the journal.
+      if (msg !== lastError) {
+        lastError = msg;
+        toast(m.t.saveFailed(p.manifest.name, msg), { kind: 'error', ms: 12000, action: { label: m.t.retry, run: () => void saveNow() } });
+      }
+      saveSoon(Math.min(60_000, 5000 * 2 ** (failures - 1)));
     }
   })();
   try {
@@ -455,19 +533,101 @@ export async function exportCurrent(): Promise<void> {
 }
 
 /** Remove a project from the library. Browser-stored projects are deleted; files stay on disk. */
+/**
+ * Remove a project from the library. Browser-stored projects are deleted; files stay on disk.
+ * Its backups stay (plus a last copy), so it can be brought back from Settings → Your data →
+ * Recently deleted for 30 days.
+ */
 export async function forget(projectId: string): Promise<void> {
   const entry = findEntry(projectId);
   if (!entry) return;
   if (current.p?.projectId === projectId) {
-    const p = current.p;
-    current.p = null;
-    await core.close(p.handle);
-    unlock();
+    if (current.p.readOnly) throw new Error(m.t.closeOther);
+    await closeProject(); // saves first and waits for a save that is still running
   }
-  await forgetProject(projectId, entry.location);
-  await journal.clear(projectId);
+  if (!(await acquireLock(projectId))) throw new Error(m.t.closeOther);
+  try {
+    if (entry.location.type === 'browser') {
+      const bytes = await readProject(projectId, entry.location).catch(() => null);
+      if (bytes) await backupBeforeRestore(projectId, bytes);
+    }
+    await forgetProject(projectId, entry.location);
+    await journal.clear(projectId);
+    await removeEntry(projectId);
+  } finally {
+    unlock(projectId);
+  }
+}
+
+/** Bring back a deleted project from its newest backup (it becomes a browser project). */
+export async function restoreDeleted(projectId: string): Promise<void> {
+  const newest = (await listBackups(projectId))[0];
+  if (!newest) throw new Error(m.t.notInLibrary);
+  await addFromBytes(await readBackup(projectId, newest.name));
+}
+
+/** Delete the backups of a deleted project for good. */
+export async function purgeDeleted(projectId: string): Promise<void> {
+  if (findEntry(projectId)) return;
   await deleteBackups(projectId);
-  await removeEntry(projectId);
+}
+
+/** Validate bytes and add them to the library as a browser project. */
+async function addFromBytes(bytes: Uint8Array, recovered = false): Promise<void> {
+  const h = await core.open(bytes, library.deviceId, APP, randomSeed(), utcOffsetMinutes());
+  try {
+    const manifest = await core.manifest(h);
+    const o = await core.overview(h, Date.now());
+    if (!recovered) await writeProject(manifest.projectId, { type: 'browser' }, bytes);
+    await upsertEntry({
+      projectId: manifest.projectId,
+      name: manifest.name,
+      icon: manifest.icon,
+      color: manifest.color,
+      location: { type: 'browser' },
+      lastOpened: Date.now(),
+      due: o.queue.counts.review + o.queue.counts.learning,
+      newCards: o.queue.counts.new,
+      cards: o.cards,
+    });
+    toast(recovered ? m.t.recoveredProject(manifest.name) : m.t.restoredDeleted(manifest.name), { kind: 'success' });
+  } finally {
+    await core.close(h);
+  }
+}
+
+/**
+ * Project files in this browser that the library does not list (e.g. lost from the list
+ * by an older version, or a crash between two steps) are added back on start.
+ */
+export async function recoverOrphans(): Promise<void> {
+  for (const id of await browserProjectIds()) {
+    if (findEntry(id)) continue;
+    try {
+      await addFromBytes(await readProject(id, { type: 'browser' }), true);
+    } catch {
+      /* unreadable: left alone, never deleted */
+    }
+  }
+}
+
+/** Deleted projects whose backups are still here (newest first), older ones than 30 days are removed. */
+export async function recentlyDeleted(): Promise<{ projectId: string; name: string; time: number }[]> {
+  const known = new Set(library.entries.map((e) => e.projectId));
+  const out: { projectId: string; name: string; time: number }[] = [];
+  for (const o of await orphanBackups(known)) {
+    if (Date.now() - o.newest.time > 30 * 86_400_000) {
+      await deleteBackups(o.projectId);
+      continue;
+    }
+    try {
+      const manifest = await core.readManifest(await readBackup(o.projectId, o.newest.name));
+      out.push({ projectId: o.projectId, name: manifest.name, time: o.newest.time });
+    } catch {
+      /* unreadable backup: skip */
+    }
+  }
+  return out.sort((a, b) => b.time - a.time);
 }
 
 /**
@@ -481,18 +641,22 @@ export async function restoreBackup(projectId: string, name: string): Promise<vo
   const check = await core.open(bytes, library.deviceId, APP, randomSeed(), utcOffsetMinutes());
   await core.close(check);
 
+  // The version being replaced is kept as a backup — taken from memory if the project is
+  // open, so changes that are not saved yet are part of it.
+  let mine: Uint8Array | null = null;
   if (current.p?.projectId === projectId) {
     if (current.p.readOnly) throw new Error(m.t.closeOther);
+    mine = await core.save(current.p.handle, now()).catch(() => null);
     await closeProject();
   }
   if (!(await acquireLock(projectId))) throw new Error(m.t.closeOther);
   try {
-    const old = await readProject(projectId, entry.location).catch(() => null);
+    const old = mine ?? (await readProject(projectId, entry.location).catch(() => null));
     if (old) await backupBeforeRestore(projectId, old);
     await writeProject(projectId, entry.location, bytes);
     await journal.clear(projectId);
   } finally {
-    unlock();
+    unlock(projectId);
   }
   await openProject(projectId);
   toast(m.t.restored, { kind: 'success' });
@@ -542,12 +706,12 @@ export async function moveProject(projectId: string, to: 'browser' | 'file'): Pr
     if (handle) await rememberHandle(projectId, handle);
     await writeProject(projectId, target, bytes);
     const check = await readProject(projectId, target);
-    if (check.byteLength !== bytes.byteLength) throw new Error(m.t.verify);
+    if (check.byteLength !== bytes.byteLength || check.some((b, i) => b !== bytes[i])) throw new Error(m.t.verify);
     await updateEntry(projectId, { location: target });
     if (from.type === 'browser') await forgetProject(projectId, from);
     else await forgetHandleOnly(projectId);
   } finally {
-    unlock();
+    unlock(projectId);
   }
   toast(m.t.moved(entry.name), { kind: 'success' });
 }

@@ -6,7 +6,7 @@
   import HardDrive from '@lucide/svelte/icons/hard-drive';
   import Button from '../design/Button.svelte';
   import { library, sortedEntries, type LibraryEntry } from '../stores/library.svelte';
-  import { deleteProjectBackups, exportProject, forget, moveProject, projectBytes } from '../stores/project.svelte';
+  import { deleteProjectBackups, exportProject, forget, moveProject, projectBytes, purgeDeleted, recentlyDeleted, restoreDeleted } from '../stores/project.svelte';
   import { errorMessage, toast } from '../stores/toast.svelte';
   import {
     askPersistence, backupsSize, canShareFiles, formatBytes, projectSize, shareFile, storageInfo, supportsFilePicker,
@@ -33,7 +33,9 @@
       delBackups: 'Delete backups', delete: 'Delete', remove: 'Remove',
       confirmToBrowser: (n: string) => `Move "${n}" into this browser? The file on your device stays where it is (you can delete it yourself afterwards); ANY-thing then uses the copy in the browser.`,
       confirmDelBackups: (n: string) => `Delete all automatic backups of "${n}" in this browser? The project itself is kept.`,
-      confirmDelete: (n: string) => `Delete "${n}" from this browser? This cannot be undone. Export a file first if you want to keep it.`,
+      confirmDelete: (n: string) => `Delete "${n}" from this browser? For 30 days you can bring it back under Settings → Your data → Recently deleted.`,
+      deletedTitle: 'Recently deleted', deletedHint: 'Deleted projects are kept here for 30 days.', deletedOn: (d: string) => `deleted ${d}`,
+      bringBack: 'Bring back', purge: 'Delete for good', confirmPurge: (n: string) => `Delete "${n}" for good? This cannot be undone.`,
       confirmRemove: (n: string) => `Remove "${n}" from ANY-thing? The file on your device is not deleted.`,
       backupsDeleted: 'Backups deleted', deleted: 'Project deleted', removed: 'Removed from ANY-thing',
       none: 'No projects yet.',
@@ -57,7 +59,9 @@
       delBackups: 'Sicherungen löschen', delete: 'Löschen', remove: 'Entfernen',
       confirmToBrowser: (n) => `„${n}“ in diesen Browser verschieben? Die Datei auf deinem Gerät bleibt, wo sie ist (du kannst sie danach selbst löschen); ANY-thing nutzt dann die Kopie im Browser.`,
       confirmDelBackups: (n) => `Alle automatischen Sicherungen von „${n}“ in diesem Browser löschen? Das Projekt selbst bleibt erhalten.`,
-      confirmDelete: (n) => `„${n}“ aus diesem Browser löschen? Das lässt sich nicht rückgängig machen. Exportiere vorher eine Datei, wenn du es behalten willst.`,
+      confirmDelete: (n) => `„${n}“ aus diesem Browser löschen? 30 Tage lang kannst du es unter Einstellungen → Deine Daten → Zuletzt gelöscht zurückholen.`,
+      deletedTitle: 'Zuletzt gelöscht', deletedHint: 'Gelöschte Projekte bleiben hier 30 Tage lang.', deletedOn: (d) => `gelöscht am ${d}`,
+      bringBack: 'Zurückholen', purge: 'Endgültig löschen', confirmPurge: (n) => `„${n}“ endgültig löschen? Das lässt sich nicht rückgängig machen.`,
       confirmRemove: (n) => `„${n}“ aus ANY-thing entfernen? Die Datei auf deinem Gerät wird nicht gelöscht.`,
       backupsDeleted: 'Sicherungen gelöscht', deleted: 'Projekt gelöscht', removed: 'Aus ANY-thing entfernt',
       none: 'Noch keine Projekte.',
@@ -81,7 +85,9 @@
       delBackups: '删除备份', delete: '删除', remove: '移除',
       confirmToBrowser: (n) => `把“${n}”移到此浏览器？设备上的文件会保留在原处（之后你可以自行删除），ANY-thing 将使用浏览器中的副本。`,
       confirmDelBackups: (n) => `删除此浏览器中“${n}”的所有自动备份？项目本身会保留。`,
-      confirmDelete: (n) => `从此浏览器中删除“${n}”？此操作无法撤销。如需保留，请先导出文件。`,
+      confirmDelete: (n) => `从此浏览器中删除“${n}”？30 天内可在 设置 → 你的数据 → 最近删除 中恢复。`,
+      deletedTitle: '最近删除', deletedHint: '已删除的项目会在这里保留 30 天。', deletedOn: (d) => `删除于 ${d}`,
+      bringBack: '恢复', purge: '永久删除', confirmPurge: (n) => `要永久删除“${n}”吗？此操作无法撤销。`,
       confirmRemove: (n) => `从 ANY-thing 中移除“${n}”？设备上的文件不会被删除。`,
       backupsDeleted: '备份已删除', deleted: '项目已删除', removed: '已从 ANY-thing 中移除',
       none: '还没有项目。',
@@ -96,6 +102,7 @@
   let info = $state<StorageInfo | null>(null);
   let sizes = $state<Record<string, Sizes>>({});
   let busy = $state<string | null>(null);
+  let deleted = $state<{ projectId: string; name: string; time: number }[]>([]);
   const canShare = canShareFiles();
   const entries = $derived(sortedEntries());
 
@@ -106,6 +113,7 @@
       next[e.projectId] = { project: await projectSize(e.projectId, e.location), backups: await backupsSize(e.projectId) };
     }
     sizes = next;
+    deleted = await recentlyDeleted().catch(() => []);
   }
 
   $effect(() => {
@@ -155,6 +163,11 @@
       await forget(e.projectId);
       toast(inBrowser ? m.t.deleted : m.t.removed);
     });
+  }
+
+  function purge(d: { projectId: string; name: string }) {
+    if (!confirm(m.t.confirmPurge(d.name))) return;
+    void run(d.projectId, () => purgeDeleted(d.projectId));
   }
 
   async function protect() {
@@ -212,6 +225,24 @@
     {/each}
   </ul>
 
+  {#if deleted.length}
+    <div class="deleted">
+      <strong class="small">{m.t.deletedTitle}</strong>
+      <p class="muted small">{m.t.deletedHint}</p>
+      <ul class="list">
+        {#each deleted as d (d.projectId)}
+          <li class="item row" aria-busy={busy === d.projectId}>
+            <div class="txt"><strong>{d.name}</strong><span class="muted small">{m.t.deletedOn(new Date(d.time).toLocaleDateString(localeTag()))}</span></div>
+            <div class="actions">
+              <Button size="s" disabled={busy !== null} onclick={() => void run(d.projectId, () => restoreDeleted(d.projectId))}>{m.t.bringBack}</Button>
+              <Button size="s" variant="ghost" disabled={busy !== null} onclick={() => purge(d)}>{m.t.purge}</Button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+
   {#if !isNative}
     <div class="cloud">
       <strong class="small">{m.t.cloudTitle}</strong>
@@ -235,4 +266,6 @@
   .pi { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-size: 1.125rem; background: color-mix(in srgb, var(--tint) 20%, transparent); flex: none; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .cloud { display: flex; flex-direction: column; gap: 2px; }
+  .deleted { display: flex; flex-direction: column; gap: var(--space-2); }
+  .row { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 </style>

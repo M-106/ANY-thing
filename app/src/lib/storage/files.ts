@@ -58,9 +58,14 @@ async function writeBrowser(projectId: string, bytes: Uint8Array): Promise<void>
     const fh = await dir.getFileHandle(opfsName(projectId), { create: true });
     if ('createWritable' in fh) {
       const w = await fh.createWritable();
-      await w.write(bytes as BufferSource);
-      await w.close();
-      await del(idbFileKey(projectId));
+      try {
+        await w.write(bytes as BufferSource);
+        await w.close();
+      } catch (e) {
+        await w.abort().catch(() => undefined); // the old file stays as it was
+        throw e;
+      }
+      await del(idbFileKey(projectId)).catch(() => undefined);
       return;
     }
   }
@@ -68,15 +73,40 @@ async function writeBrowser(projectId: string, bytes: Uint8Array): Promise<void>
 }
 
 async function readBrowser(projectId: string): Promise<Uint8Array> {
-  const fromIdb = await get<Uint8Array>(idbFileKey(projectId));
-  if (fromIdb) return fromIdb;
+  // The file system copy wins: an IndexedDB copy is only left from browsers without it.
   const dir = await projectsDir();
   if (dir) {
-    const fh = await dir.getFileHandle(opfsName(projectId));
-    return new Uint8Array(await (await fh.getFile()).arrayBuffer());
+    try {
+      const file = await (await dir.getFileHandle(opfsName(projectId))).getFile();
+      if (file.size > 0) return new Uint8Array(await file.arrayBuffer());
+    } catch {
+      /* not there: try IndexedDB */
+    }
   }
+  const fromIdb = await get<Uint8Array>(idbFileKey(projectId));
+  if (fromIdb) return fromIdb;
   throw new Error(m.t.gone);
 }
+
+/** Ids of all project files stored in this browser (to find ones the library lost). */
+export async function browserProjectIds(): Promise<string[]> {
+  const dir = await projectsDir();
+  if (!dir) return [];
+  const ids: string[] = [];
+  const iterable = dir as unknown as { values(): AsyncIterable<FileSystemHandle> };
+  try {
+    for await (const h of iterable.values()) {
+      if (h.kind === 'file' && h.name.endsWith('.anything')) ids.push(h.name.slice(0, -'.anything'.length));
+    }
+  } catch {
+    /* listing not supported */
+  }
+  return ids;
+}
+
+// lastModified of each project file as we last read or wrote it, to notice changes made
+// by other programs (a sync tool, another device) before overwriting them.
+const lastSeen = new Map<string, number>();
 
 async function ensurePermission(handle: FileSystemFileHandle): Promise<void> {
   const h = handle as FileSystemFileHandle & {
@@ -95,17 +125,42 @@ export async function readProject(projectId: string, location: Location): Promis
   const handle = await get<FileSystemFileHandle>(handleKey(projectId));
   if (!handle) throw new Error(m.t.unknown);
   await ensurePermission(handle);
-  return new Uint8Array(await (await handle.getFile()).arrayBuffer());
+  const file = await handle.getFile();
+  lastSeen.set(projectId, file.lastModified);
+  return new Uint8Array(await file.arrayBuffer());
 }
 
-export async function writeProject(projectId: string, location: Location, bytes: Uint8Array): Promise<void> {
+/**
+ * Write a project. For a file that changed on disk since we last read or wrote it,
+ * `onExternalChange` gets that version first (to keep it) before it is replaced.
+ */
+export async function writeProject(
+  projectId: string,
+  location: Location,
+  bytes: Uint8Array,
+  onExternalChange?: (theirs: Uint8Array) => Promise<void>,
+): Promise<void> {
   if (location.type === 'browser') return writeBrowser(projectId, bytes);
   const handle = await get<FileSystemFileHandle>(handleKey(projectId));
   if (!handle) throw new Error(m.t.unknown);
   await ensurePermission(handle);
+  const seen = lastSeen.get(projectId);
+  if (onExternalChange && seen !== undefined) {
+    const before = await handle.getFile().catch(() => null);
+    if (before && before.lastModified !== seen && before.size > 0) {
+      await onExternalChange(new Uint8Array(await before.arrayBuffer()));
+    }
+  }
   const w = await handle.createWritable();
-  await w.write(bytes as BufferSource);
-  await w.close();
+  try {
+    await w.write(bytes as BufferSource);
+    await w.close();
+  } catch (e) {
+    await w.abort().catch(() => undefined); // the old file stays as it was
+    throw e;
+  }
+  const after = await handle.getFile().catch(() => null);
+  if (after) lastSeen.set(projectId, after.lastModified);
 }
 
 /** Ask the user where to save a new project file (Chromium only). */

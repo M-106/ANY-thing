@@ -10,6 +10,15 @@ export function now(): number {
   return last;
 }
 
+/**
+ * Never hand out a time at or before `t` again. Called with the time of an opened file
+ * (and its journal), so a computer clock that was set back can never make new changes
+ * look older than the file — they would be skipped as "already saved" after a crash.
+ */
+export function observe(t: number): void {
+  if (Number.isFinite(t) && t > last) last = t;
+}
+
 /** Local time minus UTC in minutes (CET = +60), as the core expects. */
 export function utcOffsetMinutes(): number {
   return -new Date().getTimezoneOffset();
