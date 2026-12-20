@@ -1,5 +1,5 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
-<!-- 14-day due forecast as small bars (docs/06 §4.2). -->
+<!-- 14-day due forecast as small bars (docs/design.md). -->
 <script lang="ts">
   import { messages } from '../i18n/i18n.svelte';
 

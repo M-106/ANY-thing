@@ -1,6 +1,6 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
 <!-- The ONLY component that renders HTML ({@html}). It only ever receives HTML that
-     anything-core has sanitized (docs/03-architecture.md §7, CLAUDE.md rule 6). -->
+     anything-core has sanitized (docs/architecture.md, CLAUDE.md rule 6). -->
 <script lang="ts">
   let { html, lang }: { html: string; lang?: string } = $props();
 </script>

@@ -1,0 +1,99 @@
+# User guide
+
+How to work with ANY-thing. The same help is inside the app under **Help** (in English, German and Chinese).
+
+## The words the app uses
+
+| Word | Meaning |
+|---|---|
+| **Project** | One topic you learn, e.g. "German ↔ Chinese". Saved as one `.anything` file. |
+| **Deck** | An optional part of a project, e.g. "Lesson 1". Study one deck, several, or all. |
+| **Note** | One piece of knowledge you enter, e.g. *Hund — 狗 — gǒu*. |
+| **Card** | A question made from a note. A language note makes two cards: German → Chinese and Chinese → German. |
+| **Review** | One answer you give to a card. ANY-thing uses your reviews to decide when you see the card again. |
+| **Text / Words** | Language projects only: texts you paste into the reader, and the words you marked in them. |
+
+## Getting started
+
+1. **New project** → choose *A language* or *Anything else*, give it a name and an icon.
+2. Choose where to save it. **In this browser** (recommended) is the simplest. You can move the project later.
+3. Add cards (**Add**) or, in a language project, paste a text (**Read**) and tap words.
+4. Press **Study now**. Show the answer, then rate yourself:
+
+| Button | Key | Means | Next time |
+|---|---|---|---|
+| Again | 1 | I didn't know it | in a few minutes |
+| Hard | 2 | I knew it with effort | a bit sooner than normal |
+| Good | 3 or Space | I knew it | the normal interval |
+| Easy | 4 | Too easy | much later |
+
+Each button shows the next interval. Be honest: the schedule only works if the ratings match what you really remembered. Undo the last answer with **U** (or Ctrl+Z); **R** reads the card aloud.
+
+**Type the answer:** press **T** during a review to type instead of only thinking the answer. ANY-thing compares it letter by letter, ignores case and punctuation, accepts any of several answers separated by commas, and for Chinese accepts pinyin with tone marks, tone numbers (`ni3 hao3`) or no tones.
+
+## Language projects
+
+- **Read:** paste any Chinese or German text. Every word becomes tappable and shows pinyin, word type, German meaning, examples, the sentence from your text, and a speaker button.
+- **Mark** words as *to learn*, *difficult* or *known* and add a note. Marked words stay highlighted in every text.
+- **Make card** turns a word into a note with both directions.
+- **Words** lists everything you marked, filtered by status, text or search. Copy one word, a selection or all of them as plain text, Markdown, or tab-separated (pastes into Anki or Excel).
+- **Explain in context** (optional): add your own AI key under *Settings → Language tools → AI helper* (any OpenAI-compatible service, e.g. Gemini or OpenRouter). Only the word and its sentence are sent, directly from your device to that service.
+
+## Decks
+
+In the project view, **Decks → Create a deck**. Then:
+
+- Tap one or more decks to study only those; **All** studies everything. The choice is remembered on this device.
+- New cards go into the chosen deck; you can change it when adding or editing a card.
+- **Move to a deck** above the note list sorts existing cards.
+- The gear next to *Decks* renames or deletes decks. When deleting, you choose whether the cards are kept (they move to *No deck*) or deleted too. Everything can be undone.
+
+The daily limit for new cards counts for the whole project, not per deck.
+
+## Where your projects are saved
+
+| Place | Good for | Keep in mind |
+|---|---|---|
+| **In this browser** (recommended) | Everyone; works in every browser | Deleting the browser's site data deletes the project. Export now and then. |
+| **File on this device** | Keeping the file in a folder you choose, e.g. a cloud-synced folder | Chrome and Edge only. The browser asks for permission once per session. |
+| **In the app** | The Android app | Uninstalling the app deletes the projects. |
+
+**Settings → Your data** shows every project with its place and size, and lets you move it between browser and file, export, share, delete its backups or delete it. *Keep data* asks the browser not to clear ANY-thing's storage when space runs low.
+
+## Moving a project to another device
+
+1. On the first device: open the project → **Export file**, or *Settings → Your data → Share*.
+2. Send the `.anything` file to yourself (cloud drive, e-mail, USB stick, messenger).
+3. On the second device: **Library → Open file…**
+
+Progress travels with the file. Automatic syncing between devices is planned ([roadmap](roadmap.md)); until then, work on one copy at a time.
+
+## Backups
+
+ANY-thing keeps the last 10 versions of every project plus one per day for 7 days, on the same device. **Settings → Backups** (or the project's settings) restores one; the current state is backed up first, so a restore can be undone. Backups are on the same device: they don't help if the device or the browser data is lost, so export important projects too.
+
+## Install as an app
+
+- **Chrome / Edge (PC, Android):** the *Install app* button in the sidebar or the browser menu.
+- **iPhone / iPad (Safari):** *Share → Add to Home Screen*.
+
+Installed, ANY-thing opens in its own window, works offline, and updates itself (it asks before reloading).
+
+## Privacy
+
+There is no account, no tracking and no ANY-thing server. Projects stay on your device or in files you choose. The only network requests are the app's own files and, if you turn it on, the AI helper calling the service you configured.
+
+## Settings at a glance
+
+| Section | What you can change |
+|---|---|
+| Language | App language (automatic, English, German, Chinese) |
+| Appearance | Light / dark / system, transparency effects, reduced motion |
+| Your data | Place and size of every project: move, export, share, delete; *Keep data* |
+| Install the app | Steps for your browser |
+| Language tools | Copy format, dictionary info, AI helper (service, model and your own key, stored only on this device) |
+| Keyboard shortcuts | The review keys |
+| Backups | Restore earlier versions |
+| About | Version, open-source licences, diagnostic report to copy |
+
+App settings are saved per device. Project settings (daily limits, learning steps, desired retention) are saved inside the project file and travel with it.

@@ -3,7 +3,7 @@
 //! The language extension: texts for the reader and the user's word list.
 //!
 //! Only language projects use it. The data lives in the extension entries
-//! `x-reader/texts.jsonl` and `x-reader/words.jsonl` (docs/04-file-format.md §2), so
+//! `x-reader/texts.jsonl` and `x-reader/words.jsonl` (docs/file-format.md), so
 //! cards, notes and scheduling stay exactly the same for every project and older apps
 //! carry the entries along unchanged.
 

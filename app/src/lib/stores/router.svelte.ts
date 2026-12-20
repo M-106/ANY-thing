@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Hash router (docs/06-ui-ux.md §3): works on GitHub Pages without server rewrites.
+// Hash router (docs/design.md): works on GitHub Pages without server rewrites.
 
 export type Route =
   | { name: 'library' }

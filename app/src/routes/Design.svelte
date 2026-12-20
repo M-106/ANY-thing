@@ -1,5 +1,5 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
-<!-- Living style guide (docs/06 §2.2, roadmap 0.5). -->
+<!-- Living style guide (docs/design.md, roadmap 0.5). -->
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
   import Badge from '../lib/design/Badge.svelte';

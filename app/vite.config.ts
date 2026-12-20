@@ -19,7 +19,7 @@ const AI_HOSTS = [
   'http://127.0.0.1:*',
 ];
 
-/** Content Security Policy for production builds (docs/03-architecture.md §7). */
+/** Content Security Policy for production builds (docs/architecture.md). */
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval' 'sha256-THEME_HASH'",
@@ -50,7 +50,7 @@ function csp(): Plugin {
 
 /**
  * Writes dist/sw.js from src/pwa/sw-template.js with the list of every built file
- * and a version derived from their contents (docs/10-distribution.md §1).
+ * and a version derived from their contents (docs/publishing.md).
  */
 function serviceWorker(): Plugin {
   let outDir = 'dist';

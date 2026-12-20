@@ -1,6 +1,6 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
 <!-- App shell: aurora background, glass sidebar (≥ 768 px) or bottom tab bar (phones),
-     and the hash-routed screens (docs/06-ui-ux.md §3). -->
+     and the hash-routed screens (docs/design.md). -->
 <script lang="ts">
   import House from '@lucide/svelte/icons/house';
   import Plus from '@lucide/svelte/icons/plus';

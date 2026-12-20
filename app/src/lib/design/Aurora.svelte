@@ -1,5 +1,5 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
-<!-- The drifting "aurora" background (docs/06 §2.3): blurred blobs from the accent and
+<!-- The drifting "aurora" background (docs/design.md): blurred blobs from the accent and
      project colours. Pure CSS; static with reduced motion. -->
 <script lang="ts">
   let { colors = [] }: { colors?: string[] } = $props();

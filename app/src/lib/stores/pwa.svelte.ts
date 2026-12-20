@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Installing the web app and updating it (docs/10-distribution.md §1, F-APP-07).
+// Installing the web app and updating it (docs/publishing.md, F-APP-07).
 //
 // - Registers the service worker (production builds only), so the app works offline.
 // - Keeps the browser's install prompt so the UI can offer an "Install app" button.

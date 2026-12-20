@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Toasts: bottom-centre, auto-dismiss after 4 s, optional action such as Undo (docs/06 §5).
+// Toasts: bottom-centre, auto-dismiss after 4 s, optional action such as Undo (docs/design.md).
 
 export interface Toast {
   id: number;

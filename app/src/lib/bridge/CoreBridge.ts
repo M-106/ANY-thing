@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// The single interface between UI and core (docs/03-architecture.md §3.2).
+// The single interface between UI and core (docs/architecture.md).
 // Implementations: WasmBridge (web, this phase) and TauriBridge (optional apps, track A1).
 
 import type {

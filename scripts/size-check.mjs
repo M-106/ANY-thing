@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Bundle size budget (docs/02-requirements.md N-PERF-04): gzip size of everything the
+// Bundle size budget (docs/requirements.md N-PERF-04): gzip size of everything the
 // app downloads on first start, excluding source maps.
 // Usage: node scripts/size-check.mjs <dist-dir> <budget-kB>
 

@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Performance at scale (docs/02-requirements.md N-PERF). A project with 10 000 notes
+//! Performance at scale (docs/requirements.md N-PERF). A project with 10 000 notes
 //! (20 000 cards) and 100 000 reviews must stay responsive.
 //!
 //! Run with timings: `cargo test -p anything-core --release --test scale -- --ignored --nocapture`

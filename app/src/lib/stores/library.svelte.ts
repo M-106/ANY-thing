@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // The Library: the projects this device knows about and where each lives
-// (docs/05-storage-and-sync.md §3). Device-local, never synced.
+// (docs/storage.md). Device-local, never synced.
 
 import { get, set } from 'idb-keyval';
 import type { Location } from '../storage/files';

@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // The open project: every mutation goes through here so that it is journaled before
-// the UI advances (N-REL-01) and saved by the save pipeline (docs/05 §5.1):
+// the UI advances (N-REL-01) and saved by the save pipeline (docs/storage.md):
 //   command → core → journal append → debounce 2 s / every 10 reviews / app hidden
 //          → core.save() → atomic write → journal truncate → status "Saved".
 

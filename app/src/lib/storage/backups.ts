@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Automatic local backups (F-STO-09, docs/05-storage-and-sync.md §5.1):
+// Automatic local backups (F-STO-09, docs/storage.md):
 // keep the 10 most recent versions and one per day for 7 days, in the Origin Private
 // File System of this browser — for projects in the browser and for local files alike.
 //

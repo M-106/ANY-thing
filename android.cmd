@@ -4,7 +4,7 @@ rem   android.cmd init       create src-tauri\gen\android (once)
 rem   android.cmd emulator   build a debug APK for the emulator (x86_64)
 rem   android.cmd apk        build a release APK for phones (arm64, armv7)
 rem   android.cmd aab        build a release App Bundle for Google Play
-rem Needs JDK 17, the Android SDK + NDK and the Rust Android targets (see docs/12-android.md).
+rem Needs JDK 17, the Android SDK + NDK and the Rust Android targets (see docs/publishing.md).
 setlocal
 cd /d "%~dp0"
 

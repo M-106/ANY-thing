@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! `ProjectSession`: one open project and every operation on it (docs/03-architecture.md §3.1).
+//! `ProjectSession`: one open project and every operation on it (docs/architecture.md).
 //!
 //! All mutations go through [`Command`]s or [`ProjectSession::answer`], so they are
 //! stamped with the hybrid logical clock, can be undone, and can be replayed from
@@ -1397,7 +1397,7 @@ impl ProjectSession {
         outcome.schedule.apply_to(card);
         card.m = m;
 
-        // Leech detection (docs/07-scheduling.md §6).
+        // Leech detection (docs/scheduling.md).
         let threshold = settings.leech_threshold.max(1);
         let lapses = card.lapses;
         let is_leech = outcome.lapsed

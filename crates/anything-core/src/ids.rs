@@ -4,7 +4,7 @@
 //!
 //! The core has no access to the OS random source, so callers pass a seed and the
 //! session keeps a [`Rng`]. IDs are ULIDs: 48-bit millisecond time + 80 random bits,
-//! encoded as 26 Crockford base32 characters (docs/04-file-format.md §2).
+//! encoded as 26 Crockford base32 characters (docs/file-format.md).
 
 const CROCKFORD: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 

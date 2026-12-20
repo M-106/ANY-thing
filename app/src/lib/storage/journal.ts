@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Crash journal (docs/04-file-format.md §15, N-REL-01). Every change is appended here
+// Crash journal (docs/file-format.md, N-REL-01). Every change is appended here
 // *before* the UI moves on; a successful save drops the entries it contains. On open,
 // entries newer than the file are replayed ("Recovered 3 unsaved reviews").
 

@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Reader and writer for `.anything` project files (docs/04-file-format.md).
+//! Reader and writer for `.anything` project files (docs/file-format.md).
 //!
 //! The reader treats every file as untrusted (N-SEC-03): entry count, total size and
 //! compression ratio are limited, path traversal is rejected, and every error is a
@@ -308,7 +308,7 @@ pub fn write(project: &Project) -> Result<Vec<u8>, FormatError> {
         ));
     }
     for (name, bytes) in &project.blobs {
-        // Media is already compressed: store it so it can be streamed by offset (docs/03 §8).
+        // Media is already compressed: store it so it can be streamed by offset (docs/architecture.md).
         files.push((
             name.clone(),
             bytes.clone(),
@@ -426,7 +426,7 @@ mod tests {
     }
 
     proptest::proptest! {
-        /// docs/08-testing.md §2.1: open(save(p)) == p, including unicode, RTL,
+        /// docs/development.md: open(save(p)) == p, including unicode, RTL,
         /// empty fields and unknown fields.
         #[test]
         fn round_trip_arbitrary_content(

@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Hybrid Logical Clock stamps (docs/04-file-format.md §11.1).
+//! Hybrid Logical Clock stamps (docs/file-format.md).
 //!
 //! Format: `TTTTTTTTTTTTTTTT-CCCC-DEVICEID` (16-digit ms, 4-hex counter, device id),
 //! compared lexicographically. Stamps are strictly increasing per device even if
@@ -89,7 +89,7 @@ mod tests {
     }
 
     proptest! {
-        /// docs/08-testing.md §2.4: stamps strictly increase even if the wall clock goes backwards.
+        /// docs/development.md: stamps strictly increase even if the wall clock goes backwards.
         #[test]
         fn stamps_strictly_increase(times in proptest::collection::vec(0i64..10_000_000, 1..200)) {
             let mut h = Hlc::new("dev_X");

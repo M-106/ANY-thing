@@ -2,7 +2,7 @@
 
 //! `anything-core`: the pure logic of ANY-thing.
 //!
-//! This crate performs **no I/O** (docs/03-architecture.md §1). It receives bytes,
+//! This crate performs **no I/O** (docs/architecture.md). It receives bytes,
 //! timestamps and random seeds from the caller and returns bytes and plain structs,
 //! so it behaves identically natively and in WebAssembly.
 
@@ -25,7 +25,7 @@ pub mod time;
 pub use model::{Card, CardState, Note, NoteType, Project, Rating, ReviewKind, ReviewLog};
 pub use session::{Command, ProjectSession};
 
-/// The `.anything` format version this build reads and writes (docs/04-file-format.md).
+/// The `.anything` format version this build reads and writes (docs/file-format.md).
 pub const FORMAT_VERSION: u32 = 1;
 
 /// Version of the core library.

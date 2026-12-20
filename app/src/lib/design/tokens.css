@@ -1,5 +1,5 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-/* Design tokens — docs/06-ui-ux.md §2.1 and §2.3. The only place with raw colours. */
+/* Design tokens — docs/design.md. The only place with raw colours. */
 
 :root {
   --n-0: #ffffff; --n-50: #f8f8f7; --n-100: #f1f1ef; --n-200: #e4e4e1; --n-300: #cfcfcb;

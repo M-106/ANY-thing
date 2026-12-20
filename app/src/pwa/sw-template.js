@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Service worker (docs/10-distribution.md §1). The build (vite.config.ts, plugin
+// Service worker (docs/publishing.md). The build (vite.config.ts, plugin
 // "anything-sw") fills in VERSION and PRECACHE and writes it to dist/sw.js.
 //
 // - Precaches the whole app shell (HTML, JS, CSS, WebAssembly, icons): the app

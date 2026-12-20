@@ -1,6 +1,6 @@
 # This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 # Native app shell (Tauri 2) around the web app in ../app: Android now, desktop/iOS later
-# (docs/10-distribution.md §2). Not part of the Cargo workspace, so CI and `cargo test`
+# (docs/publishing.md). Not part of the Cargo workspace, so CI and `cargo test`
 # for the core don't build the native toolkit.
 [package]
 name = "anything-app"

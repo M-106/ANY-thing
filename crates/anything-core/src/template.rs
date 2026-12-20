@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Mustache-like card template renderer (docs/02-requirements.md F-NOTE-02).
+//! Mustache-like card template renderer (docs/requirements.md F-NOTE-02).
 //!
 //! Supported in phase 1: `{{Field}}`, `{{FrontSide}}`, `{{#Field}}…{{/Field}}`,
 //! `{{^Field}}…{{/Field}}`, `{{text:Field}}`, `{{ruby:Base|Annotation}}` and

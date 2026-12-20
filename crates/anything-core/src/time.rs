@@ -13,7 +13,7 @@ fn shift(utc_offset_min: i32, day_start_hour: u32) -> i64 {
 
 /// Start (UTC ms) of the study day containing `now`.
 ///
-/// A study day starts at `day_start_hour` local time (docs/07-scheduling.md §4).
+/// A study day starts at `day_start_hour` local time (docs/scheduling.md).
 /// `utc_offset_min` is local time minus UTC in minutes (CET = +60).
 #[must_use]
 pub fn study_day_start(now: i64, utc_offset_min: i32, day_start_hour: u32) -> i64 {

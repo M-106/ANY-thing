@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! "Type the answer" checking (docs/02-requirements.md F-REV-05, docs/06-ui-ux.md).
+//! "Type the answer" checking (docs/requirements.md F-REV-05, docs/design.md).
 //!
 //! The typed text is compared with the expected field value:
 //! - case, surrounding whitespace and punctuation are ignored;

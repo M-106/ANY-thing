@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! FSRS wrapper (docs/07-scheduling.md).
+//! FSRS wrapper (docs/scheduling.md).
 //!
 //! The `fsrs` crate computes memory states (stability, difficulty) and intervals.
 //! This module adds what FSRS leaves to the app: minute-scale learning and
@@ -20,7 +20,7 @@ pub enum SchedError {
     Fsrs(String),
 }
 
-/// The scheduling cache of a card (docs/04-file-format.md §6).
+/// The scheduling cache of a card (docs/file-format.md).
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Schedule {
@@ -88,7 +88,7 @@ pub struct Scheduler {
 impl Scheduler {
     /// Build a scheduler from project settings.
     ///
-    /// ANY-thing uses the FSRS-6 model (21 parameters, docs/00-decisions.md ADR-007).
+    /// ANY-thing uses the FSRS-6 model (21 parameters, docs/architecture.md).
     /// Custom parameter vectors of another length fall back to the defaults.
     ///
     /// # Errors

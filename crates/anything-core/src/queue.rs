@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Today's study queue (docs/07-scheduling.md §5, F-REV-03).
+//! Today's study queue (docs/scheduling.md, F-REV-03).
 
 use std::collections::HashMap;
 

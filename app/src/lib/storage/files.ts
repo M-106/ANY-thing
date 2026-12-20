@@ -1,5 +1,5 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Where project files live in the browser (docs/05-storage-and-sync.md §2).
+// Where project files live in the browser (docs/storage.md).
 //
 //  - 'browser': Origin Private File System. createWritable() writes to a swap file and
 //    commits atomically on close() (F-STO-03). Browsers without it fall back to IndexedDB.

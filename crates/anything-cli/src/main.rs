@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! `anything` — developer/admin CLI (docs/03-architecture.md §2).
+//! `anything` — developer/admin CLI (docs/architecture.md).
 //!
 //! Phase 1 commands: `validate <file>`, `info <file>`. Merge, convert and
 //! fsrs-optimize follow in later phases.

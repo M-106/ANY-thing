@@ -1,7 +1,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! The in-memory data model, 1:1 with the JSON in a `.anything` file
-//! (docs/04-file-format.md §3–§10).
+//! (docs/file-format.md–§10).
 //!
 //! Every record keeps unknown JSON fields in an `extra` map and writes them back
 //! unchanged (N-COMP-02).
@@ -365,7 +365,7 @@ pub struct Project {
     /// Other archive entries (media blobs, thumbs, `x-*` extensions) preserved byte for byte.
     ///
     /// Phase 1 has no media features, so blobs are simply carried along. The media
-    /// pipeline (phase 3) moves them behind a lazy `MediaStore` (docs/03 §3.1).
+    /// pipeline (phase 3) moves them behind a lazy `MediaStore` (docs/architecture.md).
     pub blobs: BTreeMap<String, Vec<u8>>,
     /// Language extension: reader texts and the word list (`x-reader/*`).
     pub reader: ReaderData,

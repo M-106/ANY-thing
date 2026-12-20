@@ -1,5 +1,5 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
-<!-- Review session (F-REV-01, docs/06 §4.3): one card, reveal, four answers.
+<!-- Review session (F-REV-01, docs/design.md): one card, reveal, four answers.
      Optional "type the answer" (F-REV-05): an input on the front, checked by the core on reveal. -->
 <script lang="ts">
   import Keyboard from '@lucide/svelte/icons/keyboard';

@@ -1,74 +1,72 @@
-# ANY-thing
-ANY-thing is platform to learn and remember knowledge similiar to ANKI. The idea is to have a website or app where knowledge is localy or in the cloud saved (externally), so this app can be for free.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/anything-logo-dark.svg">
+    <img src="assets/brand/anything-logo-light.svg" alt="ANY-thing" width="360">
+  </picture>
+</p>
 
-## Use it
+<p align="center"><b>Learn and remember anything — free, beautiful, and your data stays yours.</b></p>
 
-ANY-thing is a website that installs like an app. Nothing to download from a store, no account.
+ANY-thing is a flashcard app with spaced repetition, in the spirit of Anki. It runs as a website that installs like an app, works offline, and needs no account and no server: every learning project is one `.anything` file on your device.
 
-1. Open **https://m-106.github.io/ANY-thing/** (published automatically from `main`).
-2. Click **Install app** in the sidebar, or follow *Settings → Install the app* (Chrome, Edge, Android, iPhone/iPad via *Share → Add to Home Screen*).
-3. It works offline after the first visit and updates itself.
+**→ Open the app: https://m-106.github.io/ANY-thing/**
 
-Your projects are `.anything` files, in the browser or as files on your device. Backups are made automatically (*Settings → Backups*).
+## What it does
 
-When you create a project you pick one of two kinds:
+- **Two kinds of project.** *A language* adds a reader: paste Chinese or German text, tap any word for pinyin, meaning, word type and examples, mark words and turn them into cards. *Anything else* gives classic front/back cards.
+- **Smart reviews.** FSRS scheduling (the algorithm modern Anki uses), Again / Hard / Good / Easy, optional typed answers with a character diff and pinyin support.
+- **Decks.** Split a project into decks (e.g. "Lesson 1", "Lesson 2") and study one, several or all.
+- **Safe by design.** Autosave, crash journal, automatic backups, undo. Projects live in the browser or in files you choose, and can be moved, exported and shared.
+- **For everyone.** English, German and Chinese interface, light and dark mode, phone and desktop, installable and offline.
 
-- **A language**: paste any Chinese or German text and tap a word for its meaning, pinyin, word type, examples and the sentence it is in. Mark words as *to learn* or *difficult* (they stay highlighted), add notes, copy words (text, Markdown or Anki/Excel) and turn them into cards with one click. Optional: "Explain in context" with your own AI key (*Settings → AI helper*).
-- **Anything else**: classic flashcards with a front and a back.
+Optional: an AI "Explain in context" helper with your own key. Nothing else ever leaves your device.
 
 ## Status
 
-Version 0.3.0: phases 0 and 1 of [the roadmap](docs/09-roadmap.md), plus from later phases: type-the-answer with pinyin support, offline/installable app (service worker), automatic backups with restore, one tab per project, GitHub Pages deployment and CI. New in 0.3: project presets, reader with Chinese ↔ German dictionary, word list, copy/export, optional AI helper (F-LANG-01–05 in [the requirements](docs/02-requirements.md)).
+**Version 0.5.0** — usable every day on the web. Done: learning locally, the language reader with an offline Chinese ↔ German dictionary, decks, backups, storage manager, three UI languages, installable offline app. An Android build exists but is on hold. Next: browse and search, media, cloud storage and sync. Details in the [roadmap](docs/roadmap.md).
 
-## Development
+## Documentation
 
-**Windows, one step:** double-click `setup.cmd` (or run `.\setup.cmd`). It installs what is missing (Rust, Node.js, pnpm, C++ build tools) and builds the core. Then:
+| If you want to… | Read |
+|---|---|
+| use the app and understand its options | [User guide](docs/user-guide.md) |
+| see what it should do and what is done | [Requirements](docs/requirements.md) · [Roadmap](docs/roadmap.md) |
+| understand how it is built and why | [Architecture and decisions](docs/architecture.md) |
+| read or write `.anything` files | [File format](docs/file-format.md) |
+| know where data is stored, saved and synced | [Storage and sync](docs/storage.md) |
+| understand the review algorithm | [Scheduling](docs/scheduling.md) |
+| work on the look and feel | [Design system](docs/design.md) |
+| build, test and contribute | [Development](docs/development.md) |
+| publish the website or the Android app | [Publishing](docs/publishing.md) |
+
+## Quick start for developers
+
+**Windows:** run `.\setup.cmd` once (installs Rust, Node.js, pnpm and the C++ build tools if missing), then:
 
 ```powershell
-.\start.cmd    # start the app at http://localhost:5173 and open the browser
-.\test.cmd     # run every check that CI runs
+.\start.cmd   # app at http://localhost:5173
+.\test.cmd    # every check CI runs
 ```
 
-**macOS / Linux:** install Node.js 22+, then `sh scripts/setup.sh` and `pnpm dev`.
+**macOS / Linux:** install Node.js 22+, run `sh scripts/setup.sh`, then `pnpm dev`.
 
-Manual commands:
+All commands, conventions and the test setup: [Development](docs/development.md).
 
-```sh
-pnpm install
-pnpm wasm      # build the Rust core to WebAssembly
-pnpm dict      # download HanDeDict + CC-CEDICT once and build app/public/dict (optional)
-pnpm dev       # start the web app at http://localhost:5173
-pnpm test      # Vitest
-pnpm e2e       # browser tests (after pnpm build; uses Microsoft Edge, set PW_CHANNEL=chrome for Chrome)
-cargo test     # Rust core tests
-pnpm build     # production build in app/dist
-```
+## Repository
 
-If PowerShell refuses `pnpm` ("running scripts is disabled"), type `pnpm.cmd` instead, or allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+| Path | Content |
+|---|---|
+| `crates/anything-core` | Rust core: data model, file format, FSRS scheduling, queue, templates, answer check (no I/O) |
+| `crates/anything-wasm` | WebAssembly bindings for the web app |
+| `crates/anything-cli` | `anything validate` / `anything info` for `.anything` files |
+| `app` | Svelte 5 + TypeScript web app (PWA) |
+| `src-tauri` | Android app shell (Tauri 2), on hold |
+| `scripts` | setup, dictionary build, licence notices, bundle size check |
+| `docs` | the documentation above |
+| `assets/brand` | logo and icons |
 
-CLI: `cargo run -p anything-cli -- validate <file.anything>` or `info <file.anything>`.
+## Licence
 
-Performance check on a project with 20 000 cards and 100 000 reviews:
-`cargo test -p anything-core --release --test scale -- --ignored --nocapture`
+ANY-thing is licensed under the [Mozilla Public License 2.0](LICENSE): free to use and share, and changes to its files must stay open. Bundled libraries keep their own licences; every build lists them under *Settings → About → Open-source licences*. The dictionary is built from [HanDeDict](https://handedict.zydeo.net/) (CC BY-SA 3.0) and [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (CC BY-SA 4.0) and published under the same terms.
 
-## Publishing
-
-`.github/workflows/pages.yml` builds and deploys the web app to GitHub Pages on every push to `main`, after CI passes. The deploy also builds the dictionary. One-time setup: repository *Settings → Pages → Source: GitHub Actions*.
-
-**Android app** (Tauri 2, `src-tauri/`): `.\android.cmd emulator` builds a debug APK for the emulator, `.\android.cmd aab` the App Bundle for Google Play. Setup, signing and the Play Store steps: [docs/12-android.md](docs/12-android.md).
-
-## Layout
-
-- `crates/anything-core`: data model, file format, FSRS scheduling, queue, templates, answer checking, sanitizer (no I/O)
-- `crates/anything-wasm`: WebAssembly bindings for the web app
-- `crates/anything-cli`: command-line tool for checking `.anything` files
-- `app`: Svelte 5 + TypeScript + Vite PWA
-- `scripts`: setup, dictionary build (`build-dict.mjs`) and bundle-size scripts
-
-## Dictionary data
-
-Language projects use a Chinese ↔ German dictionary built from [HanDeDict](https://handedict.zydeo.net/) (CC BY-SA 3.0) and [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (CC BY-SA 4.0). The data is not in this repository: `pnpm dict` downloads it and builds `app/public/dict/`, which is published with the site under the same licence (see `app/public/dict/LICENSE.txt`). The app code stays MPL-2.0.
-
-## Licences of included software
-
-Every build writes `licenses.txt` (*Settings → About → Open-source licences*) with the licence texts of all npm packages and Rust crates compiled into the app, plus the dictionary attribution. It is generated by `scripts/notices.mjs` from what the build actually contains, so it stays complete when dependencies change.
+Made by Tobia Ippolito.

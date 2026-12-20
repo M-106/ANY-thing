@@ -14,7 +14,7 @@ val tauriProperties = Properties().apply {
     }
 }
 
-// Release signing (docs/12-android.md §3): keystore.properties next to this project,
+// Release signing (docs/publishing.md): keystore.properties next to this project,
 // never committed. Without it, release builds are unsigned.
 val keystoreProperties = Properties().apply {
     val propFile = rootProject.file("keystore.properties")
