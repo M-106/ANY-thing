@@ -70,7 +70,9 @@ Progress travels with the file. Automatic syncing between devices is planned ([r
 
 ## Backups
 
-ANY-thing keeps the last 10 versions of every project plus one per day for 7 days, on the same device. **Settings → Backups** (or the project's settings) restores one; the current state is backed up first, so a restore can be undone. Backups are on the same device: they don't help if the device or the browser data is lost, so export important projects too.
+- **Backups on your device (recommended):** copies of your projects as files, outside the browser. In Chrome and Edge you choose a folder once; the 5 newest copies per project stay there. Other browsers save the copy to your downloads. Every now and then — only after changes, sooner after big ones, never more than once a week — ANY-thing asks *Time for a backup* and shows when and where the last copy was saved and how much changed since. One click saves the copies.
+- **Settings → Backups → On your device** shows each project's last copy, whether the file is still there, the changes since, and lets you back up now, restore a copy, or **load a backup** file (also after the browser lost its data).
+- **Automatic backups in the browser:** the last 10 versions plus one per day for 7 days. Restoring backs up the current state first, so it can be undone. They are gone if the browser clears its data — that is what the copies on your device are for.
 
 ## Install as an app
 

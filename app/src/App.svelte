@@ -14,6 +14,7 @@
   import Aurora from './lib/design/Aurora.svelte';
   import Logo from './lib/design/Logo.svelte';
   import Toasts from './lib/design/Toasts.svelte';
+  import BackupPrompt from './lib/components/BackupPrompt.svelte';
   import { library, loadLibrary, sortedEntries } from './lib/stores/library.svelte';
   import { applyPrefs } from './lib/stores/prefs.svelte';
   import { install, pwa } from './lib/stores/pwa.svelte';
@@ -161,6 +162,7 @@
 </div>
 
 <Toasts />
+<BackupPrompt />
 
 {#if !library.loaded}
   <div class="boot" aria-busy="true"><Logo size={56} wordmark={false} /></div>

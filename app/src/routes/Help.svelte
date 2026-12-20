@@ -48,7 +48,8 @@
         ] },
         { id: 'backups', title: 'Backups', body: [
           'ANY-thing keeps backups automatically in this browser: the 10 latest versions and one per day for a week, for every project. Restore one under <em>Settings → Backups</em> or in the project settings. Backups take space; you can delete them in <em>Settings → Storage</em>.',
-          'A backup in the browser does not help if the browser data is deleted — an exported file does.',
+          'A backup in the browser does not help if the browser data is deleted — a copy on your device does. Under <em>Settings → Backups → On your device</em> you choose a folder once (Chrome, Edge; other browsers use your downloads) and back up with one click. ANY-thing reminds you now and then — only after changes, at most once a week — and shows when and where the last copy is.',
+          'To get a project back, use <em>Load a backup …</em> there: it replaces the project or adds it to your library.',
         ] },
         { id: 'install', title: 'Install as an app and use it offline', body: [
           'ANY-thing is a web app: open it once and install it with <em>Install app</em> (or in Safari: Share → <em>Add to Home Screen</em>). It then has its own icon, works without internet and updates itself. Instructions for every device are in <em>Settings → Install the app</em>.',
@@ -98,7 +99,8 @@
         ] },
         { id: 'backups', title: 'Sicherungen', body: [
           'ANY-thing legt in diesem Browser automatisch Sicherungen an: die 10 neuesten Versionen und eine pro Tag für eine Woche, für jedes Projekt. Wiederherstellen kannst du sie unter <em>Einstellungen → Sicherungen</em> oder in den Projekteinstellungen. Sicherungen brauchen Platz; du kannst sie unter <em>Einstellungen → Speicher</em> löschen.',
-          'Eine Sicherung im Browser hilft nicht, wenn die Browserdaten gelöscht werden – eine exportierte Datei schon.',
+          'Eine Sicherung im Browser hilft nicht, wenn die Browserdaten gelöscht werden – eine Kopie auf deinem Gerät schon. Unter <em>Einstellungen → Sicherungen → Auf deinem Gerät</em> wählst du einmal einen Ordner (Chrome, Edge; andere Browser nutzen deine Downloads) und sicherst mit einem Klick. ANY-thing erinnert dich ab und zu – nur nach Änderungen, höchstens einmal pro Woche – und zeigt, wann und wo die letzte Kopie liegt.',
+          'Um ein Projekt zurückzuholen, nutze dort <em>Sicherung laden …</em>: Sie ersetzt das Projekt oder fügt es deiner Bibliothek hinzu.',
         ] },
         { id: 'install', title: 'Als App installieren und offline nutzen', body: [
           'ANY-thing ist eine Web-App: Öffne sie einmal und installiere sie mit <em>App installieren</em> (in Safari: Teilen → <em>Zum Home-Bildschirm</em>). Dann hat sie ihr eigenes Symbol, funktioniert ohne Internet und aktualisiert sich selbst. Anleitungen für jedes Gerät findest du unter <em>Einstellungen → App installieren</em>.',
@@ -148,7 +150,8 @@
         ] },
         { id: 'backups', title: '备份', body: [
           'ANY-thing 会在此浏览器中自动备份：每个项目保留最近 10 个版本，以及一周内每天一个。可以在<em>设置 → 备份</em>或项目设置中恢复。备份会占用空间，可以在<em>设置 → 存储</em>中删除。',
-          '如果浏览器数据被清除，浏览器里的备份也会消失——导出的文件则不会。',
+          '如果浏览器数据被清除，浏览器里的备份也会消失——设备上的副本则不会。在<em>设置 → 备份 → 在你的设备上</em>中选择一次文件夹（Chrome、Edge；其他浏览器使用下载文件夹），一键即可备份。ANY-thing 会不时提醒你——仅在有更改后，每周最多一次——并显示上一次副本的时间和位置。',
+          '要找回项目，请在那里使用<em>加载备份…</em>：它会替换该项目或将其添加到资料库。',
         ] },
         { id: 'install', title: '安装为应用并离线使用', body: [
           'ANY-thing 是网页应用：打开一次后，用<em>安装应用</em>即可安装（Safari 中：分享 → <em>添加到主屏幕</em>）。安装后它有自己的图标，无需网络即可使用，并会自动更新。各设备的安装方法见<em>设置 → 安装应用</em>。',

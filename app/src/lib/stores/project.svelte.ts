@@ -15,6 +15,7 @@ import {
 import { now, observe, randomSeed, utcOffsetMinutes } from '../util/clock';
 import { fileName } from '../util/format';
 import { findEntry, library, removeEntry, updateEntry, upsertEntry } from './library.svelte';
+import { makeCopy, noteChange } from './safecopy.svelte';
 import { errorMessage, toast } from './toast.svelte';
 import { SAMPLE_TEXT, type SampleNote } from '../sample';
 import { platformName } from '../native';
@@ -283,7 +284,17 @@ function need(writable = true): OpenProject {
 
 // ------------------------------------------------------------------ mutations
 
-async function afterChange(p: OpenProject, isAnswer: boolean, immediate = false): Promise<void> {
+/** How much a change counts towards "time for a backup copy": deleting weighs most. */
+function weightOf(cmd: Command): number {
+  if (cmd.type === 'deleteDeck') return cmd.deleteNotes ? 25 : 3;
+  if (cmd.type.startsWith('delete')) return 5;
+  if (cmd.type === 'addNote' || cmd.type === 'addText') return 3;
+  if (cmd.type === 'moveNotes') return Math.min(25, cmd.ids.length);
+  return 2;
+}
+
+async function afterChange(p: OpenProject, isAnswer: boolean, immediate = false, weight = 1): Promise<void> {
+  noteChange(p.projectId, weight);
   // Marked unsaved first, so nothing below can leave a change looking saved.
   changes++;
   p.status = 'unsaved';
@@ -318,7 +329,7 @@ export async function apply(cmd: Command): Promise<Applied> {
   const t = now();
   const res = await core.apply(p.handle, cmd, t);
   const noted = await journalSafe(p.projectId, { now: t, op: { kind: 'cmd', cmd }, ids: res.created });
-  await afterChange(p, false, !noted);
+  await afterChange(p, false, !noted, weightOf(cmd));
   if (cmd.type === 'updateMeta') {
     p.manifest = await core.manifest(p.handle);
     await updateEntry(p.projectId, { name: p.manifest.name, icon: p.manifest.icon, color: p.manifest.color });
@@ -635,9 +646,13 @@ export async function recentlyDeleted(): Promise<{ projectId: string; name: stri
  * and the current version is kept as a new backup, so a restore can itself be undone.
  */
 export async function restoreBackup(projectId: string, name: string): Promise<void> {
+  await restoreBytes(projectId, await readBackup(projectId, name));
+}
+
+/** Replace a project in the library with `bytes` (a backup of it), keeping the current version as a backup. */
+export async function restoreBytes(projectId: string, bytes: Uint8Array): Promise<void> {
   const entry = findEntry(projectId);
   if (!entry) throw new Error(m.t.notInLibrary);
-  const bytes = await readBackup(projectId, name);
   const check = await core.open(bytes, library.deviceId, APP, randomSeed(), utcOffsetMinutes());
   await core.close(check);
 
@@ -714,6 +729,43 @@ export async function moveProject(projectId: string, to: 'browser' | 'file'): Pr
     unlock(projectId);
   }
   toast(m.t.moved(entry.name), { kind: 'success' });
+}
+
+/**
+ * Save backup copies of projects outside the browser (folder or download), see
+ * safecopy.svelte.ts. The open project is saved first so the copy is current.
+ */
+export async function copyProjects(ids: string[], opts: { replaceLast?: boolean; dir?: FileSystemDirectoryHandle | null } = {}): Promise<number> {
+  let done = 0;
+  for (const id of ids) {
+    const entry = findEntry(id);
+    if (!entry) continue;
+    const bytes = await projectBytes(id);
+    await makeCopy(id, entry.name, bytes, entry.cards, opts);
+    done++;
+  }
+  return done;
+}
+
+export interface BackupFile { bytes: Uint8Array; projectId: string; name: string; cards: number; modifiedAt: number; inLibrary: boolean }
+
+/** Read a picked backup file and say what it is (nothing is changed yet). */
+export async function inspectBackupFile(file: File): Promise<BackupFile> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const h = await core.open(bytes, library.deviceId, APP, randomSeed(), utcOffsetMinutes());
+  try {
+    const manifest = await core.manifest(h);
+    const o = await core.overview(h, Date.now());
+    return { bytes, projectId: manifest.projectId, name: manifest.name, cards: o.cards, modifiedAt: manifest.modifiedAt, inLibrary: !!findEntry(manifest.projectId) };
+  } finally {
+    await core.close(h);
+  }
+}
+
+/** Use a backup file: replaces the project if it is in the library, otherwise adds it (in this browser). */
+export async function useBackupFile(b: BackupFile): Promise<void> {
+  if (b.inLibrary) await restoreBytes(b.projectId, b.bytes);
+  else await addFromBytes(b.bytes);
 }
 
 /** Delete the automatic backups of a project (frees space in this browser). */
