@@ -27,7 +27,8 @@ const CSP = [
   "img-src 'self' blob: data:",
   "media-src 'self' blob:",
   // The optional AI helper (src/lib/language/ai.ts) may call these services only.
-  `connect-src 'self' ${AI_HOSTS.join(' ')}`,
+  // ipc: / ipc.localhost: the native app (Tauri) talks to its shell this way.
+  `connect-src 'self' ipc: http://ipc.localhost ${AI_HOSTS.join(' ')}`,
   "worker-src 'self' blob:",
   "base-uri 'self'",
   "form-action 'none'",

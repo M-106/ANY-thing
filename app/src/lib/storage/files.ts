@@ -8,6 +8,7 @@
 // Cloud providers (Google Drive, OneDrive, …) arrive in phase 4 behind the same functions.
 
 import { del, get, set } from 'idb-keyval';
+import { isNative, saveFileNative } from '../native';
 
 export type Location = { type: 'browser' } | { type: 'file'; fileName: string };
 
@@ -107,7 +108,8 @@ export async function pickOpenFiles(): Promise<{ file: File; handle?: FileSystem
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.anything';
+    // Android's file picker greys out files whose type it doesn't know (.anything): no filter there.
+    if (!isNative) input.accept = '.anything';
     input.multiple = true;
     input.onchange = () => resolve(Array.from(input.files ?? []).map((file) => ({ file })));
     input.click();
@@ -129,8 +131,12 @@ export async function forgetProject(projectId: string, location: Location): Prom
   await dir?.removeEntry(opfsName(projectId)).catch(() => undefined);
 }
 
-/** Offer bytes as a download (export, and saving on browsers without file access). */
-export function download(bytes: Uint8Array, name: string): void {
+/**
+ * Offer bytes as a download (export, and saving on browsers without file access).
+ * In the native app: the system's "Save as" dialog. Resolves false if the user cancelled.
+ */
+export async function download(bytes: Uint8Array, name: string): Promise<boolean> {
+  if (isNative) return saveFileNative(bytes, name);
   const blob = new Blob([bytes as BlobPart], { type: 'application/vnd.anything+zip' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -140,6 +146,7 @@ export function download(bytes: Uint8Array, name: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return true;
 }
 
 /** Ask the browser not to evict our storage (Safari/iOS especially). */

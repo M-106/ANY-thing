@@ -15,7 +15,7 @@
   import { coversPair, dictionary, loadDictionary, tokenize } from '../lib/language/dictionary.svelte';
   import { projectLangs, STATUS_LABELS, wordKey } from '../lib/language/project';
   import { sentenceAt, type Token } from '../lib/language/segment';
-  import { canSpeak, speak } from '../lib/language/speech';
+  import { canSpeak, isSpeaking, speak, stopSpeaking } from '../lib/language/speech';
   import { apply, current } from '../lib/stores/project.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
 
@@ -174,15 +174,17 @@
   function listen() {
     if (!text) return;
     if (speaking) {
-      speechSynthesis.cancel();
+      stopSpeaking();
       speaking = false;
       return;
     }
     speak(text.body.slice(0, 4000), lang, 0.85);
     speaking = true;
     const stop = () => (speaking = false);
+    let ticks = 0;
     const poll = setInterval(() => {
-      if (!speechSynthesis.speaking) {
+      // Android's engine needs a moment before it reports that it is speaking.
+      if (++ticks > 2 && !isSpeaking()) {
         stop();
         clearInterval(poll);
       }
@@ -242,7 +244,7 @@
         <article class="body panel" lang={lang} bind:this={bodyEl} onclick={pick} aria-label="Text — tap a word, or use the arrow keys">
           {#each paragraphs as html, i (i)}<p>{@html html}</p>{/each}
         </article>
-        {#if !sel}<p class="muted small center">Tap a word for its meaning · ← → move between words</p>{/if}
+        {#if !sel}<p class="muted small center">Tap a word for its meaning<span class="keys"> · ← → move between words</span></p>{/if}
       {/if}
     </div>
 
@@ -303,4 +305,6 @@
   }
   @keyframes up { from { transform: translateY(30px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+  /* Arrow keys only help with a keyboard: hide the hint on touch screens. */
+  @media (pointer: coarse) { .keys { display: none; } }
 </style>

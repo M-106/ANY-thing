@@ -1,0 +1,6 @@
+/target/
+/gen/schemas
+# Signing keys and their passwords never go into git.
+/gen/android/keystore.properties
+*.jks
+*.keystore

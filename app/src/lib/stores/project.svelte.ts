@@ -17,9 +17,10 @@ import { fileName, plural } from '../util/format';
 import { findEntry, library, removeEntry, updateEntry, upsertEntry } from './library.svelte';
 import { errorMessage, toast } from './toast.svelte';
 import { SAMPLE_TEXT, type SampleNote } from '../sample';
+import { platformName } from '../native';
 
 export const APP_VERSION = '0.3.0';
-const APP = `ANY-thing ${APP_VERSION} (web)`;
+const APP = `ANY-thing ${APP_VERSION} (${platformName()})`;
 
 export type SyncStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'readonly';
 
@@ -391,7 +392,7 @@ export async function exportCurrent(): Promise<void> {
   const p = need(false);
   await saveNow();
   const bytes = await core.save(p.handle, now()).catch(async () => readProject(p.projectId, p.location));
-  download(bytes, fileName(p.manifest.name));
+  await download(bytes, fileName(p.manifest.name));
 }
 
 /** Remove a project from the library. Browser-stored projects are deleted; files stay on disk. */

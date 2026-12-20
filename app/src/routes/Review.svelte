@@ -15,6 +15,7 @@
   import type { AnswerCheck, Outcome, Queue, Rating, RenderedCard, TtsDirective } from '../lib/bridge/types';
   import { answer, current, saveNow, undo } from '../lib/stores/project.svelte';
   import { prefs, savePrefs } from '../lib/stores/prefs.svelte';
+  import { canSpeak, speak } from '../lib/language/speech';
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { formatInterval, plural } from '../lib/util/format';
@@ -170,14 +171,8 @@
     go(`/p/${id}`);
   }
 
-  function speak(list: TtsDirective[]) {
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
-    for (const d of list) {
-      const u = new SpeechSynthesisUtterance(d.text);
-      if (d.lang) u.lang = d.lang;
-      speechSynthesis.speak(u);
-    }
+  function playTts(list: TtsDirective[]) {
+    list.forEach((d, i) => speak(d.text, d.lang, 1, i > 0));
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -196,7 +191,7 @@
       } else void rate(check?.suggested ?? 3);
       return;
     }
-    if (e.key.toLowerCase() === 'r') speak(revealed ? [...card.ttsFront, ...card.ttsBack] : card.ttsFront);
+    if (e.key.toLowerCase() === 'r' && canSpeak) playTts(revealed ? [...card.ttsFront, ...card.ttsBack] : card.ttsFront);
     if (revealed && ['1', '2', '3', '4'].includes(e.key)) void rate(Number(e.key) as Rating);
   }
 
@@ -230,9 +225,9 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <article class="card" onclick={reveal} class:revealed>
-          {#if tts.length}
+          {#if tts.length && canSpeak}
             <span class="speak">
-              <IconButton label="Play audio (R)" onclick={(e) => { e.stopPropagation(); speak(tts); }}><Volume2 size={20} /></IconButton>
+              <IconButton label="Play audio (R)" onclick={(e) => { e.stopPropagation(); playTts(tts); }}><Volume2 size={20} /></IconButton>
             </span>
           {/if}
           <CardView html={card.front} />

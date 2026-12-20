@@ -12,6 +12,7 @@
   import { APP_VERSION } from '../lib/stores/project.svelte';
   import { install, pwa } from '../lib/stores/pwa.svelte';
   import { toast } from '../lib/stores/toast.svelte';
+  import { platformName } from '../lib/native';
 
   let coreVersion = $state('…');
   $effect(() => { void core.version().then((v) => (coreVersion = v)); });
@@ -24,7 +25,7 @@
 
   async function copyDiagnostics() {
     const report = [
-      `ANY-thing ${APP_VERSION} (web), core ${coreVersion}`,
+      `ANY-thing ${APP_VERSION} (${platformName()}), core ${coreVersion}`,
       `Device: ${library.deviceId}`,
       `Projects: ${library.entries.length}`,
       `Browser: ${navigator.userAgent}`,

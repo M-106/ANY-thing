@@ -2,6 +2,7 @@
 // Copy words to the clipboard (F-LANG-03): plain text, Markdown, or tab-separated for
 // Anki / Excel import.
 
+import { androidBridge } from '../native';
 import type { WordInput } from '../bridge/types';
 
 export type CopyFormat = 'plain' | 'markdown' | 'tsv';
@@ -41,6 +42,12 @@ export function formatWords(words: W[], format: CopyFormat): string {
 
 /** Copy text; falls back to a hidden textarea where the async clipboard is unavailable. */
 export async function copyText(text: string): Promise<void> {
+  // The Android app's WebView does not allow web clipboard access; use Android's clipboard.
+  const android = androidBridge();
+  if (android) {
+    if (!android.copy(text)) throw new Error('Copying did not work.');
+    return;
+  }
   try {
     await navigator.clipboard.writeText(text);
     return;

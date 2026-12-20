@@ -7,6 +7,7 @@
 //   underneath the user in the middle of a review.
 
 import { toast } from './toast.svelte';
+import { isNative } from '../native';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -30,7 +31,7 @@ export const pwa = $state({
   /** The browser offers a native install dialog right now. */
   canPrompt: false,
   /** Running as an installed app. */
-  installed: typeof window !== 'undefined' && standalone(),
+  installed: typeof window !== 'undefined' && (standalone() || isNative),
   /** A new version is ready; reloading activates it. */
   updateReady: false,
   /** Works offline (service worker active). */
@@ -83,7 +84,8 @@ export function initPwa(): void {
   });
   matchMedia('(display-mode: standalone)').addEventListener('change', () => (pwa.installed = standalone()));
 
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  // The native app has its files on the device already: no service worker there.
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || isNative) return;
   window.addEventListener('load', async () => {
     try {
       registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });

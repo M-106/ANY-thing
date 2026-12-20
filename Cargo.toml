@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/anything-core", "crates/anything-wasm", "crates/anything-cli"]
+# The native app shell has its own lockfile and is built with the Tauri CLI.
+exclude = ["src-tauri"]
 
 [workspace.package]
 version = "0.3.0"

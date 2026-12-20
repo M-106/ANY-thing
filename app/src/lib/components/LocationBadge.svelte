@@ -4,6 +4,7 @@
   import HardDrive from '@lucide/svelte/icons/hard-drive';
   import Badge from '../design/Badge.svelte';
   import type { Location } from '../storage/files';
+  import { isNative } from '../native';
 
   let { location }: { location: Location } = $props();
 </script>
@@ -12,6 +13,6 @@
   {#if location.type === 'file'}
     <HardDrive size={13} aria-hidden="true" /> This device
   {:else}
-    <Globe size={13} aria-hidden="true" /> This browser
+    <Globe size={13} aria-hidden="true" /> {isNative ? 'In the app' : 'This browser'}
   {/if}
 </Badge>

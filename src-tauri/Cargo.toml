@@ -1,0 +1,32 @@
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+# Native app shell (Tauri 2) around the web app in ../app: Android now, desktop/iOS later
+# (docs/10-distribution.md §2). Not part of the Cargo workspace, so CI and `cargo test`
+# for the core don't build the native toolkit.
+[package]
+name = "anything-app"
+version = "0.3.0"
+description = "ANY-thing: learn and remember anything"
+authors = ["Tobia Ippolito"]
+license = "MPL-2.0"
+repository = "https://github.com/M-106/ANY-thing"
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+name = "anything_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

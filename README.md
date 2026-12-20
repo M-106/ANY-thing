@@ -55,6 +55,8 @@ Performance check on a project with 20 000 cards and 100 000 reviews:
 
 `.github/workflows/pages.yml` builds and deploys the web app to GitHub Pages on every push to `main`, after CI passes. The deploy also builds the dictionary. One-time setup: repository *Settings → Pages → Source: GitHub Actions*.
 
+**Android app** (Tauri 2, `src-tauri/`): `.\android.cmd emulator` builds a debug APK for the emulator, `.\android.cmd aab` the App Bundle for Google Play. Setup, signing and the Play Store steps: [docs/12-android.md](docs/12-android.md).
+
 ## Layout
 
 - `crates/anything-core`: data model, file format, FSRS scheduling, queue, templates, answer checking, sanitizer (no I/O)

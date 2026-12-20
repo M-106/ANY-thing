@@ -9,6 +9,7 @@
   import { supportsFilePicker } from '../lib/storage/files';
   import type { Preset } from '../lib/bridge/types';
   import BookOpen from '@lucide/svelte/icons/book-open';
+  import { isNative } from '../lib/native';
   import Layers from '@lucide/svelte/icons/layers';
 
   const ICONS = ['📚', '🇨🇳', '🇬🇧', '🇫🇷', '🇪🇸', '🇯🇵', '🧬', '⚕️', '⚖️', '💻', '🎵', '🌍', '🧠', '🔬', '📐', '🎨'];
@@ -123,6 +124,8 @@
     {/if}
     {/if}
 
+    <!-- In the native app there is one place: the app's own storage (export a file to share). -->
+    {#if !isNative}
     <fieldset>
       <legend>Where should it be saved?</legend>
       <div class="where">
@@ -141,6 +144,7 @@
       </div>
       <p class="muted small">Google Drive, OneDrive, Dropbox and WebDAV come in a later version.</p>
     </fieldset>
+    {/if}
 
     <Button variant="primary" size="l" type="submit" block disabled={busy || !name.trim()}>Create project</Button>
   </form>
