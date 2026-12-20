@@ -3,6 +3,34 @@
   import Play from '@lucide/svelte/icons/play';
   import type { LibraryEntry } from '../stores/library.svelte';
   import LocationBadge from './LocationBadge.svelte';
+  import { messages } from '../i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      due: (n: number) => `${n} due`,
+      fresh: (n: number) => `${n} new`,
+      noCards: 'No cards yet',
+      done: 'All done for today ✓',
+      study: (name: string) => `Study ${name}`,
+      studyNow: 'Study now',
+    },
+    de: {
+      due: (n) => `${n} fällig`,
+      fresh: (n) => `${n} neu`,
+      noCards: 'Noch keine Karten',
+      done: 'Für heute fertig ✓',
+      study: (name) => `${name} lernen`,
+      studyNow: 'Jetzt lernen',
+    },
+    zh: {
+      due: (n) => `${n} 张待复习`,
+      fresh: (n) => `${n} 张新卡片`,
+      noCards: '还没有卡片',
+      done: '今天已全部完成 ✓',
+      study: (name) => `学习 ${name}`,
+      studyNow: '立即学习',
+    },
+  });
 
   let { entry }: { entry: LibraryEntry } = $props();
   const due = $derived(entry.due + entry.newCards);
@@ -14,17 +42,17 @@
     <span class="name">{entry.name}</span>
     <span class="meta">
       {#if due > 0}
-        <strong>{entry.due} due</strong> · {entry.newCards} new
+        <strong>{m.t.due(entry.due)}</strong> · {m.t.fresh(entry.newCards)}
       {:else if entry.cards === 0}
-        No cards yet
+        {m.t.noCards}
       {:else}
-        All done for today ✓
+        {m.t.done}
       {/if}
     </span>
     <LocationBadge location={entry.location} />
   </a>
   {#if due > 0}
-    <a class="play" href="#/p/{entry.projectId}/review" aria-label="Study {entry.name}" title="Study now">
+    <a class="play" href="#/p/{entry.projectId}/review" aria-label={m.t.study(entry.name)} title={m.t.studyNow}>
       <Play size={18} fill="currentColor" />
     </a>
   {/if}

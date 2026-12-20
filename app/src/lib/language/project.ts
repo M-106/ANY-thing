@@ -3,6 +3,8 @@
 
 import type { Manifest, NoteType, Word, WordInput, WordStatus } from '../bridge/types';
 import { isChinese } from './segment';
+import { messages } from '../i18n/i18n.svelte';
+import { posText } from './wordtype';
 
 /** The language the user learns (back side) and the one they know (front side). */
 export function projectLangs(m: Manifest): { target: string; user: string } {
@@ -11,7 +13,19 @@ export function projectLangs(m: Manifest): { target: string; user: string } {
   return { target, user };
 }
 
-export const STATUS_LABELS: Record<WordStatus, string> = { '': 'Saved', learn: 'To learn', hard: 'Difficult', known: 'Known' };
+const statuses = messages<Record<WordStatus, string>>({
+  en: { '': 'Saved', learn: 'To learn', hard: 'Difficult', known: 'Known' },
+  de: { '': 'Gespeichert', learn: 'Zu lernen', hard: 'Schwierig', known: 'Kann ich' },
+  zh: { '': '已保存', learn: '要学', hard: '困难', known: '已掌握' },
+});
+
+/** Word status names in the app language (read when shown). */
+export const STATUS_LABELS: Readonly<Record<WordStatus, string>> = {
+  get ''() { return statuses.t['']; },
+  get learn() { return statuses.t.learn; },
+  get hard() { return statuses.t.hard; },
+  get known() { return statuses.t.known; },
+};
 
 export const sameLang = (a = '', b = ''): boolean => a.split('-')[0]!.toLowerCase() === b.split('-')[0]!.toLowerCase();
 
@@ -38,7 +52,7 @@ export function cardFields(nt: NoteType, w: Pick<WordInput, 'word' | 'lang' | 'p
   };
   // Pinyin annotates the Translation field (ruby), so it only fits when the word is there.
   if (w.pron && !wordInTerm) fields.f_pron = esc(w.pron);
-  const expl = [w.pos, w.note, wordInTerm && w.pron ? w.pron : ''].filter(Boolean).join(' · ');
+  const expl = [posText(w.pos), w.note, wordInTerm && w.pron ? w.pron : ''].filter(Boolean).join(' · ');
   if (expl) fields.f_expl = esc(expl);
   if (w.examples.length) fields.f_ex = w.examples.slice(0, 3).map(esc).join('<br>');
   return fields;

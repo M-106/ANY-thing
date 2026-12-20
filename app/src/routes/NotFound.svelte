@@ -4,21 +4,46 @@
 <script lang="ts">
   import Backups from '../lib/components/Backups.svelte';
   import Button from '../lib/design/Button.svelte';
+  import { messages } from '../lib/i18n/i18n.svelte';
 
-  let { message = 'This page does not exist.', backupsFor }: { message?: string; backupsFor?: string } = $props();
+  const m = messages({
+    en: {
+      missing: 'This page does not exist.',
+      cantOpen: "This project couldn't be opened",
+      nothing: 'Nothing here',
+      restore: 'Restore a backup',
+      library: 'Go to library',
+    },
+    de: {
+      missing: 'Diese Seite gibt es nicht.',
+      cantOpen: 'Dieses Projekt ließ sich nicht öffnen',
+      nothing: 'Hier ist nichts',
+      restore: 'Sicherung wiederherstellen',
+      library: 'Zur Bibliothek',
+    },
+    zh: {
+      missing: '此页面不存在。',
+      cantOpen: '无法打开此项目',
+      nothing: '这里什么都没有',
+      restore: '恢复备份',
+      library: '前往资料库',
+    },
+  });
+
+  let { message, backupsFor }: { message?: string; backupsFor?: string } = $props();
 </script>
 
 <section class="nf">
   <div class="emoji" aria-hidden="true">{backupsFor ? '🛟' : '🧭'}</div>
-  <h1>{backupsFor ? "This project couldn't be opened" : 'Nothing here'}</h1>
-  <p class="muted">{message}</p>
+  <h1>{backupsFor ? m.t.cantOpen : m.t.nothing}</h1>
+  <p class="muted">{message ?? m.t.missing}</p>
   {#if backupsFor}
     <div class="panel">
-      <h2>Restore a backup</h2>
+      <h2>{m.t.restore}</h2>
       <Backups projectId={backupsFor} limit={5} />
     </div>
   {/if}
-  <Button variant={backupsFor ? 'secondary' : 'primary'} href="#/">Go to library</Button>
+  <Button variant={backupsFor ? 'secondary' : 'primary'} href="#/">{m.t.library}</Button>
 </section>
 
 <style>

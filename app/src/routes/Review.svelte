@@ -18,7 +18,118 @@
   import { canSpeak, speak } from '../lib/language/speech';
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
-  import { formatInterval, plural } from '../lib/util/format';
+  import { formatInterval } from '../lib/util/format';
+  import { messages } from '../lib/i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      verdict: { correct: 'Correct', almost: 'Almost — check the spelling', wrong: 'Not quite', empty: 'No answer typed' } as Record<AnswerCheck['verdict'], string>,
+      pinyin: ' (pinyin)',
+      ratings: { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' } as Record<Rating, string>,
+      typingOn: 'Type answers: on',
+      typingOff: 'Type answers: off',
+      close: 'Close (Esc)',
+      sessionProgress: 'Session progress',
+      cardsLeft: 'Cards left',
+      typeAnswers: 'Type answers (T)',
+      undo: 'Undo (U)',
+      readOnlyTitle: 'Read-only here',
+      readOnlyText: 'This project is open in another tab or window (or was made with a newer ANY-thing). Study there, or close it there and reload this page.',
+      backToProject: 'Back to project',
+      playAudio: 'Play audio (R)',
+      yourAnswerField: (field: string) => `Your answer: ${field}`,
+      typeThe: (field: string) => `Type the ${field.toLowerCase()}…`,
+      pinyinHint: 'Characters or pinyin — with tone marks, numbers (ni3 hao3) or none.',
+      yourAnswer: 'Your answer',
+      correctAnswer: 'Correct answer',
+      check: 'Check',
+      showAnswer: 'Show answer',
+      nextIn: (label: string, ivl: string) => `${label}, next in ${ivl}`,
+      breakTitle: 'Short break',
+      breakText: (n: number, min: number) =>
+        `${n === 1 ? '1 learning card' : `${n} learning cards`} will be ready in about ${min} min. This page picks them up automatically.`,
+      sessionComplete: 'Session complete',
+      allDone: 'All done for today',
+      greatWork: 'Great work — your progress is saved.',
+      nothingDue: 'No cards are due right now. Come back tomorrow.',
+      reviewed: 'Reviewed',
+      correct: 'Correct',
+      time: 'Time',
+      min: (n: number) => `${n} min`,
+      library: 'Library',
+    },
+    de: {
+      verdict: { correct: 'Richtig', almost: 'Fast – prüf die Schreibweise', wrong: 'Nicht ganz', empty: 'Keine Antwort eingegeben' },
+      pinyin: ' (Pinyin)',
+      ratings: { 1: 'Nochmal', 2: 'Schwer', 3: 'Gut', 4: 'Einfach' },
+      typingOn: 'Antwort eintippen: an',
+      typingOff: 'Antwort eintippen: aus',
+      close: 'Schließen (Esc)',
+      sessionProgress: 'Fortschritt der Sitzung',
+      cardsLeft: 'Verbleibende Karten',
+      typeAnswers: 'Antwort eintippen (T)',
+      undo: 'Rückgängig (U)',
+      readOnlyTitle: 'Hier nur lesbar',
+      readOnlyText: 'Dieses Projekt ist in einem anderen Tab oder Fenster geöffnet (oder wurde mit einer neueren ANY-thing-Version erstellt). Lerne dort, oder schließe es dort und lade diese Seite neu.',
+      backToProject: 'Zurück zum Projekt',
+      playAudio: 'Audio abspielen (R)',
+      yourAnswerField: (field) => `Deine Antwort: ${field}`,
+      typeThe: (field) => `${field} eintippen …`,
+      pinyinHint: 'Schriftzeichen oder Pinyin – mit Tonzeichen, Ziffern (ni3 hao3) oder ohne.',
+      yourAnswer: 'Deine Antwort',
+      correctAnswer: 'Richtige Antwort',
+      check: 'Prüfen',
+      showAnswer: 'Antwort zeigen',
+      nextIn: (label, ivl) => `${label}, wieder in ${ivl}`,
+      breakTitle: 'Kurze Pause',
+      breakText: (n, min) =>
+        `${n === 1 ? '1 Lernkarte ist' : `${n} Lernkarten sind`} in etwa ${min} Min. bereit. Diese Seite holt sie automatisch.`,
+      sessionComplete: 'Sitzung beendet',
+      allDone: 'Für heute fertig',
+      greatWork: 'Super gemacht – dein Fortschritt ist gespeichert.',
+      nothingDue: 'Gerade sind keine Karten fällig. Komm morgen wieder.',
+      reviewed: 'Gelernt',
+      correct: 'Richtig',
+      time: 'Zeit',
+      min: (n) => `${n} Min.`,
+      library: 'Bibliothek',
+    },
+    zh: {
+      verdict: { correct: '正确', almost: '差一点——检查一下拼写', wrong: '不太对', empty: '没有输入答案' },
+      pinyin: '（拼音）',
+      ratings: { 1: '重来', 2: '困难', 3: '良好', 4: '简单' },
+      typingOn: '输入答案：开',
+      typingOff: '输入答案：关',
+      close: '关闭 (Esc)',
+      sessionProgress: '本次学习进度',
+      cardsLeft: '剩余卡片',
+      typeAnswers: '输入答案 (T)',
+      undo: '撤销 (U)',
+      readOnlyTitle: '此处为只读',
+      readOnlyText: '此项目已在另一个标签页或窗口中打开（或由更新版本的 ANY-thing 创建）。请在那里学习，或在那里关闭后重新加载此页面。',
+      backToProject: '返回项目',
+      playAudio: '播放音频 (R)',
+      yourAnswerField: (field) => `你的答案：${field}`,
+      typeThe: (field) => `输入${field}…`,
+      pinyinHint: '汉字或拼音均可——带声调符号、数字 (ni3 hao3) 或不带声调。',
+      yourAnswer: '你的答案',
+      correctAnswer: '正确答案',
+      check: '检查',
+      showAnswer: '显示答案',
+      nextIn: (label, ivl) => `${label}，下次：${ivl}`,
+      breakTitle: '稍作休息',
+      breakText: (n, min) => `${n} 张学习中的卡片大约 ${min} 分钟后可以复习。此页面会自动加载。`,
+      sessionComplete: '本次学习完成',
+      allDone: '今天已全部完成',
+      greatWork: '做得好——你的进度已保存。',
+      nothingDue: '现在没有待复习的卡片，明天再来吧。',
+      reviewed: '已学习',
+      correct: '正确率',
+      time: '用时',
+      min: (n) => `${n} 分钟`,
+      library: '资料库',
+    },
+  });
 
   let { id }: { id: string } = $props();
 
@@ -37,12 +148,6 @@
   let inputEl = $state<HTMLInputElement | null>(null);
   const typingOn = $derived(!!prefs.typeAnswers[id]);
   const typeMode = $derived(!!card?.typeAnswer && (card.typeAnswer.explicit || typingOn));
-  const VERDICT: Record<AnswerCheck['verdict'], string> = {
-    correct: 'Correct',
-    almost: 'Almost — check the spelling',
-    wrong: 'Not quite',
-    empty: 'No answer typed',
-  };
   let shownAt = 0;
   let started = false;
 
@@ -53,11 +158,11 @@
   let total = $state(0);
   let tick = $state(Date.now());
 
-  const RATINGS: { r: Rating; label: string; cls: string }[] = [
-    { r: 1, label: 'Again', cls: 'again' },
-    { r: 2, label: 'Hard', cls: 'hard' },
-    { r: 3, label: 'Good', cls: 'good' },
-    { r: 4, label: 'Easy', cls: 'easy' },
+  const RATINGS: { r: Rating; cls: string }[] = [
+    { r: 1, cls: 'again' },
+    { r: 2, cls: 'hard' },
+    { r: 3, cls: 'good' },
+    { r: 4, cls: 'easy' },
   ];
 
   const remaining = $derived(queue ? queue.counts.new + queue.counts.learning + queue.counts.review : 0);
@@ -125,7 +230,7 @@
   function toggleTyping() {
     prefs.typeAnswers = { ...prefs.typeAnswers, [id]: !typingOn };
     savePrefs();
-    toast(prefs.typeAnswers[id] ? 'Type answers: on' : 'Type answers: off');
+    toast(prefs.typeAnswers[id] ? m.t.typingOn : m.t.typingOff);
   }
 
   function oninputkey(e: KeyboardEvent) {
@@ -205,19 +310,19 @@
 {#if p}
   <section class="review" style:--project={p.manifest.color}>
     <header class="top">
-      <IconButton label="Close (Esc)" onclick={close}><X /></IconButton>
-      <div class="progress"><ProgressBar value={progress} label="Session progress" /></div>
-      <span class="count muted" aria-label="Cards left">{remaining}</span>
-      <IconButton label="Type answers (T)" aria-pressed={typingOn} class={typingOn ? 'on' : ''} onclick={toggleTyping}><Keyboard size={20} /></IconButton>
-      <IconButton label="Undo (U)" onclick={undoLast} disabled={!p.canUndo || busy}><Undo2 size={20} /></IconButton>
+      <IconButton label={m.t.close} onclick={close}><X /></IconButton>
+      <div class="progress"><ProgressBar value={progress} label={m.t.sessionProgress} /></div>
+      <span class="count muted" aria-label={m.t.cardsLeft}>{remaining}</span>
+      <IconButton label={m.t.typeAnswers} aria-pressed={typingOn} class={typingOn ? 'on' : ''} onclick={toggleTyping}><Keyboard size={20} /></IconButton>
+      <IconButton label={m.t.undo} onclick={undoLast} disabled={!p.canUndo || busy}><Undo2 size={20} /></IconButton>
     </header>
 
     {#if p.readOnly}
       <div class="end">
         <div class="emoji" aria-hidden="true">🔒</div>
-        <h1>Read-only here</h1>
-        <p class="muted">This project is open in another tab or window (or was made with a newer ANY-thing). Study there, or close it there and reload this page.</p>
-        <div class="end-actions"><Button size="l" href="#/p/{id}">Back to project</Button></div>
+        <h1>{m.t.readOnlyTitle}</h1>
+        <p class="muted">{m.t.readOnlyText}</p>
+        <div class="end-actions"><Button size="l" href="#/p/{id}">{m.t.backToProject}</Button></div>
       </div>
     {:else if card}
       <div class="stage">
@@ -227,7 +332,7 @@
         <article class="card" onclick={reveal} class:revealed>
           {#if tts.length && canSpeak}
             <span class="speak">
-              <IconButton label="Play audio (R)" onclick={(e) => { e.stopPropagation(); playTts(tts); }}><Volume2 size={20} /></IconButton>
+              <IconButton label={m.t.playAudio} onclick={(e) => { e.stopPropagation(); playTts(tts); }}><Volume2 size={20} /></IconButton>
             </span>
           {/if}
           <CardView html={card.front} />
@@ -238,14 +343,14 @@
                 bind:value={typed}
                 class="type-input"
                 lang={card.typeAnswer.lang ?? undefined}
-                aria-label="Your answer: {card.typeAnswer.field}"
-                placeholder="Type the {card.typeAnswer.field.toLowerCase()}…"
+                aria-label={m.t.yourAnswerField(card.typeAnswer.field)}
+                placeholder={m.t.typeThe(card.typeAnswer.field)}
                 autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
                 onkeydown={oninputkey}
                 onclick={(e) => e.stopPropagation()}
               />
               {#if card.typeAnswer.acceptsPinyin}
-                <small class="muted">Characters or pinyin — with tone marks, numbers (ni3 hao3) or none.</small>
+                <small class="muted">{m.t.pinyinHint}</small>
               {/if}
             </div>
           {/if}
@@ -253,13 +358,13 @@
             <div class="answer" aria-live="polite">
               {#if check}
                 <div class="result {check.verdict}">
-                  <span class="verdict">{VERDICT[check.verdict]}{check.viaAlternative ? ' (pinyin)' : ''}</span>
+                  <span class="verdict">{m.t.verdict[check.verdict]}{check.viaAlternative ? m.t.pinyin : ''}</span>
                   {#if check.verdict !== 'empty'}
-                    <p class="diff" aria-label="Your answer">
+                    <p class="diff" aria-label={m.t.yourAnswer}>
                       {#each check.diff as s, i (i)}{#if s.kind !== 'missing'}<span class={s.kind}>{s.text}</span>{/if}{/each}
                     </p>
                     {#if check.verdict !== 'correct'}
-                      <p class="diff" aria-label="Correct answer">
+                      <p class="diff" aria-label={m.t.correctAnswer}>
                         {#each check.diff as s, i (i)}{#if s.kind !== 'extra'}<span class={s.kind}>{s.text}</span>{/if}{/each}
                       </p>
                     {/if}
@@ -275,14 +380,14 @@
       <footer class="controls">
         {#if !revealed}
           <Button variant="primary" size="l" block onclick={reveal}>
-            {typeMode ? 'Check' : 'Show answer'} <span class="k"><Kbd>{typeMode ? 'Enter' : 'Space'}</Kbd></span>
+            {typeMode ? m.t.check : m.t.showAnswer} <span class="k"><Kbd>{typeMode ? 'Enter' : 'Space'}</Kbd></span>
           </Button>
         {:else}
           <div class="ratings">
-            {#each RATINGS as { r, label, cls }, i (r)}
+            {#each RATINGS as { r, cls }, i (r)}
               <button type="button" class="rate {cls}" class:suggested={check?.suggested === r} onclick={() => rate(r)} disabled={busy}
-                aria-label="{label}, next in {outcomes[i] ? formatInterval(outcomes[i].intervalMs) : ''}">
-                <span class="lbl">{label}</span>
+                aria-label={m.t.nextIn(m.t.ratings[r], outcomes[i] ? formatInterval(outcomes[i].intervalMs) : '')}>
+                <span class="lbl">{m.t.ratings[r]}</span>
                 <span class="ivl">{outcomes[i] ? formatInterval(outcomes[i].intervalMs) : ''}</span>
                 <span class="k"><Kbd>{r}</Kbd></span>
               </button>
@@ -294,23 +399,23 @@
       <div class="end">
         {#if waitMs > 0 && queue.counts.learning > 0}
           <div class="emoji" aria-hidden="true">⏳</div>
-          <h1>Short break</h1>
-          <p class="muted">{plural(queue.counts.learning, 'learning card')} will be ready in about {minutes(waitMs)} min. This page picks them up automatically.</p>
+          <h1>{m.t.breakTitle}</h1>
+          <p class="muted">{m.t.breakText(queue.counts.learning, minutes(waitMs))}</p>
         {:else}
           <div class="emoji pop" aria-hidden="true">🎉</div>
-          <h1>{reviewed ? 'Session complete' : 'All done for today'}</h1>
-          <p class="muted">{reviewed ? 'Great work — your progress is saved.' : 'No cards are due right now. Come back tomorrow.'}</p>
+          <h1>{reviewed ? m.t.sessionComplete : m.t.allDone}</h1>
+          <p class="muted">{reviewed ? m.t.greatWork : m.t.nothingDue}</p>
         {/if}
         {#if reviewed}
           <dl class="summary">
-            <div><dt>Reviewed</dt><dd>{reviewed}</dd></div>
-            <div><dt>Correct</dt><dd>{Math.round((correct / reviewed) * 100)} %</dd></div>
-            <div><dt>Time</dt><dd>{minutes(Date.now() - sessionStart)} min</dd></div>
+            <div><dt>{m.t.reviewed}</dt><dd>{reviewed}</dd></div>
+            <div><dt>{m.t.correct}</dt><dd>{Math.round((correct / reviewed) * 100)} %</dd></div>
+            <div><dt>{m.t.time}</dt><dd>{m.t.min(minutes(Date.now() - sessionStart))}</dd></div>
           </dl>
         {/if}
         <div class="end-actions">
-          <Button variant="primary" size="l" onclick={close}>Back to project</Button>
-          <Button size="l" href="#/">Library</Button>
+          <Button variant="primary" size="l" onclick={close}>{m.t.backToProject}</Button>
+          <Button size="l" href="#/">{m.t.library}</Button>
         </div>
       </div>
     {/if}

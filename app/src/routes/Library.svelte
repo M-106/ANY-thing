@@ -10,7 +10,56 @@
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { SAMPLE_META, SAMPLE_NOTES } from '../lib/sample';
-  import { greeting, plural } from '../lib/util/format';
+  import { greeting } from '../lib/util/format';
+  import { messages } from '../lib/i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      sampleCreated: 'Sample project created — 50 cards are waiting.',
+      tagline: 'Learn anything. Remember everything.',
+      helpLink: 'How does ANY-thing work?',
+      waiting: (n: number) => (n === 1 ? '1 card waiting for you today.' : `${n} cards waiting for you today.`),
+      caughtUp: "You're all caught up. Nice work!",
+      study: (name: string) => `Study ${name}`,
+      firstTitle: 'Create your first project',
+      firstText: 'A project holds everything about one topic — for example "Deutsch ↔ 中文 HSK 1". It is saved as one file that you own.',
+      newProject: 'New project',
+      trySample: 'Try a sample (German ↔ Chinese)',
+      openAnything: 'Open a .anything file…',
+      openFile: 'Open file…',
+      addSample: 'Add sample project',
+    },
+    de: {
+      sampleCreated: 'Beispielprojekt erstellt – 50 Karten warten auf dich.',
+      tagline: 'Lerne alles. Behalte alles.',
+      helpLink: 'Wie funktioniert ANY-thing?',
+      waiting: (n) => (n === 1 ? 'Heute wartet 1 Karte auf dich.' : `Heute warten ${n} Karten auf dich.`),
+      caughtUp: 'Alles erledigt. Gut gemacht!',
+      study: (name) => `${name} lernen`,
+      firstTitle: 'Erstelle dein erstes Projekt',
+      firstText: 'Ein Projekt enthält alles zu einem Thema – zum Beispiel „Deutsch ↔ 中文 HSK 1“. Es wird als eine Datei gespeichert, die dir gehört.',
+      newProject: 'Neues Projekt',
+      trySample: 'Beispiel ausprobieren (Deutsch ↔ Chinesisch)',
+      openAnything: '.anything-Datei öffnen …',
+      openFile: 'Datei öffnen …',
+      addSample: 'Beispielprojekt hinzufügen',
+    },
+    zh: {
+      sampleCreated: '示例项目已创建——50 张卡片等你学习。',
+      tagline: '学什么都行，记住每一样。',
+      helpLink: 'ANY-thing 怎么用？',
+      waiting: (n) => `今天有 ${n} 张卡片等你学习。`,
+      caughtUp: '今天的任务都完成了，真棒！',
+      study: (name) => `学习 ${name}`,
+      firstTitle: '创建你的第一个项目',
+      firstText: '一个项目包含一个主题的全部内容，例如“Deutsch ↔ 中文 HSK 1”。它保存为一个属于你自己的文件。',
+      newProject: '新建项目',
+      trySample: '试用示例（德语 ↔ 中文）',
+      openAnything: '打开 .anything 文件…',
+      openFile: '打开文件…',
+      addSample: '添加示例项目',
+    },
+  });
 
   const entries = $derived(sortedEntries());
   const totalDue = $derived(library.entries.reduce((n, e) => n + e.due + e.newCards, 0));
@@ -30,7 +79,7 @@
     busy = true;
     try {
       const id = await createProject(SAMPLE_META, 'browser', SAMPLE_NOTES);
-      toast('Sample project created — 50 cards are waiting.', { kind: 'success' });
+      toast(m.t.sampleCreated, { kind: 'success' });
       go(`/p/${id}`);
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
@@ -46,29 +95,30 @@
       <h1>{greeting()}</h1>
       <p class="muted">
         {#if !library.entries.length}
-          Learn anything. Remember everything.
+          {m.t.tagline}
         {:else if totalDue}
-          {plural(totalDue, 'card')} waiting for you today.
+          {m.t.waiting(totalDue)}
         {:else}
-          You're all caught up. Nice work!
+          {m.t.caughtUp}
         {/if}
       </p>
+      <a class="help" href="#/help">{m.t.helpLink}</a>
     </div>
     {#if firstDue}
-      <Button variant="primary" size="l" href="#/p/{firstDue.projectId}/review">Study {firstDue.name}</Button>
+      <Button variant="primary" size="l" href="#/p/{firstDue.projectId}/review">{m.t.study(firstDue.name)}</Button>
     {/if}
   </header>
 
   {#if library.loaded && !library.entries.length}
     <div class="empty glass">
       <img src="./brand/anything-icon.svg" alt="" width="88" height="88" />
-      <h2>Create your first project</h2>
-      <p class="muted">A project holds everything about one topic — for example "Deutsch ↔ 中文 HSK 1". It is saved as one file that you own.</p>
+      <h2>{m.t.firstTitle}</h2>
+      <p class="muted">{m.t.firstText}</p>
       <div class="actions">
-        <Button variant="primary" size="l" href="#/new"><Plus size={20} /> New project</Button>
-        <Button size="l" onclick={trySample} disabled={busy}><Sparkles size={18} /> Try a sample (German ↔ Chinese)</Button>
+        <Button variant="primary" size="l" href="#/new"><Plus size={20} /> {m.t.newProject}</Button>
+        <Button size="l" onclick={trySample} disabled={busy}><Sparkles size={18} /> {m.t.trySample}</Button>
       </div>
-      <Button variant="ghost" onclick={openFile}><FolderOpen size={18} /> Open a .anything file…</Button>
+      <Button variant="ghost" onclick={openFile}><FolderOpen size={18} /> {m.t.openAnything}</Button>
     </div>
   {:else}
     <div class="grid">
@@ -77,12 +127,12 @@
       {/each}
       <a class="new-tile" href="#/new">
         <span class="plus"><Plus size={26} /></span>
-        New project
+        {m.t.newProject}
       </a>
     </div>
     <div class="secondary">
-      <Button variant="ghost" onclick={openFile}><FolderOpen size={18} /> Open file…</Button>
-      <Button variant="ghost" onclick={trySample} disabled={busy}><Sparkles size={18} /> Add sample project</Button>
+      <Button variant="ghost" onclick={openFile}><FolderOpen size={18} /> {m.t.openFile}</Button>
+      <Button variant="ghost" onclick={trySample} disabled={busy}><Sparkles size={18} /> {m.t.addSample}</Button>
     </div>
   {/if}
 </section>
@@ -92,6 +142,8 @@
   .hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); }
   .hero h1 { font-size: clamp(1.75rem, 4vw, 2.25rem); }
   .hero p { margin-top: 4px; font-size: 1.0625rem; }
+  .help { display: inline-block; margin-top: var(--space-2); font-size: .875rem; font-weight: 550; color: var(--accent-600); text-decoration: none; }
+  .help:hover { text-decoration: underline; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4); }
   @media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: var(--space-3); } }
   .new-tile {

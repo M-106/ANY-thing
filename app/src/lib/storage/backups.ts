@@ -5,6 +5,8 @@
 //
 // The app saves every few seconds, so a "recent" backup is taken at most every 30 minutes.
 
+import { tr } from '../i18n/i18n.svelte';
+
 export interface BackupInfo {
   name: string;
   kind: 'daily' | 'recent';
@@ -82,7 +84,7 @@ export async function listBackups(projectId: string): Promise<BackupInfo[]> {
 
 export async function readBackup(projectId: string, name: string): Promise<Uint8Array> {
   const dir = await backupDir(projectId, false);
-  if (!dir) throw new Error('No backups are stored in this browser.');
+  if (!dir) throw new Error(tr('No backups are stored in this browser.', 'In diesem Browser sind keine Sicherungen gespeichert.', '此浏览器中没有保存备份。'));
   const fh = await dir.getFileHandle(name);
   return new Uint8Array(await (await fh.getFile()).arrayBuffer());
 }

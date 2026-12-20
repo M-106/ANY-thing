@@ -6,6 +6,11 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Download from '@lucide/svelte/icons/download';
   import SettingsIcon from '@lucide/svelte/icons/settings';
+  import CircleHelp from '@lucide/svelte/icons/circle-help';
+  import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
+  import flagFont from 'country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2?url';
+  import { messages } from './lib/i18n/i18n.svelte';
+  import Help from './routes/Help.svelte';
   import Aurora from './lib/design/Aurora.svelte';
   import Logo from './lib/design/Logo.svelte';
   import Toasts from './lib/design/Toasts.svelte';
@@ -28,6 +33,14 @@
   import Settings from './routes/Settings.svelte';
 
   applyPrefs();
+  // Windows has no flag emoji (🇩🇪 shows as "DE"): a small flag-only font fills the gap there.
+  polyfillCountryFlagEmojis('Twemoji Country Flags', flagFont);
+
+  const m = messages({
+    en: { main: 'Main', home: 'ANY-thing home', library: 'Library', projects: 'Projects', newProject: 'New project', install: 'Install app', help: 'Help', settings: 'Settings', tabHome: 'Home', addCards: 'Add cards' },
+    de: { main: 'Hauptmenü', home: 'ANY-thing Startseite', library: 'Bibliothek', projects: 'Projekte', newProject: 'Neues Projekt', install: 'App installieren', help: 'Hilfe', settings: 'Einstellungen', tabHome: 'Start', addCards: 'Karten hinzufügen' },
+    zh: { main: '主菜单', home: 'ANY-thing 首页', library: '资料库', projects: '项目', newProject: '新建项目', install: '安装应用', help: '帮助', settings: '设置', tabHome: '首页', addCards: '添加卡片' },
+  });
   const ready = loadLibrary();
 
   const route = $derived(router.route);
@@ -67,11 +80,11 @@
 
 <div class="shell" class:fullscreen>
   {#if !fullscreen}
-    <nav class="sidebar glass" aria-label="Main">
-      <a class="brand" href="#/" aria-label="ANY-thing home"><Logo size={34} /></a>
-      <a class="nav" class:active={route.name === 'library'} href="#/"><House size={20} /> <span>Library</span></a>
+    <nav class="sidebar glass" aria-label={m.t.main}>
+      <a class="brand" href="#/" aria-label={m.t.home}><Logo size={34} /></a>
+      <a class="nav" class:active={route.name === 'library'} href="#/"><House size={20} /> <span>{m.t.library}</span></a>
       {#if entries.length}
-        <p class="section">Projects</p>
+        <p class="section">{m.t.projects}</p>
         <ul class="projects">
           {#each entries as e (e.projectId)}
             <li>
@@ -84,12 +97,13 @@
           {/each}
         </ul>
       {/if}
-      <a class="nav" class:active={route.name === 'new'} href="#/new"><Plus size={20} /> <span>New project</span></a>
+      <a class="nav" class:active={route.name === 'new'} href="#/new"><Plus size={20} /> <span>{m.t.newProject}</span></a>
       <div class="grow"></div>
       {#if pwa.canPrompt && !pwa.installed}
-        <button type="button" class="nav install" onclick={() => void install()}><Download size={20} /> <span>Install app</span></button>
+        <button type="button" class="nav install" onclick={() => void install()}><Download size={20} /> <span>{m.t.install}</span></button>
       {/if}
-      <a class="nav" class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={20} /> <span>Settings</span></a>
+      <a class="nav" class:active={route.name === 'help'} href="#/help"><CircleHelp size={20} /> <span>{m.t.help}</span></a>
+      <a class="nav" class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={20} /> <span>{m.t.settings}</span></a>
     </nav>
   {/if}
 
@@ -117,6 +131,8 @@
         <Words id={route.id} />
       {:else if route.name === 'settings'}
         <Settings />
+      {:else if route.name === 'help'}
+        <Help topic={route.topic} />
       {:else if route.name === 'design'}
         <Design />
       {:else}
@@ -126,10 +142,10 @@
   </main>
 
   {#if !fullscreen}
-    <nav class="tabbar glass" aria-label="Main">
-      <a class:active={route.name === 'library' || route.name === 'project' || route.name === 'read' || route.name === 'readText' || route.name === 'words'} href="#/"><House size={22} /><span>Home</span></a>
-      <a class="add" href={addHref} aria-label="Add cards"><Plus size={26} /></a>
-      <a class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={22} /><span>Settings</span></a>
+    <nav class="tabbar glass" aria-label={m.t.main}>
+      <a class:active={route.name === 'library' || route.name === 'project' || route.name === 'read' || route.name === 'readText' || route.name === 'words'} href="#/"><House size={22} /><span>{m.t.tabHome}</span></a>
+      <a class="add" href={addHref} aria-label={m.t.addCards}><Plus size={26} /></a>
+      <a class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={22} /><span>{m.t.settings}</span></a>
     </nav>
   {/if}
 </div>

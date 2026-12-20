@@ -17,7 +17,92 @@
   import { apply, current, undo } from '../lib/stores/project.svelte';
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
-  import { plural } from '../lib/util/format';
+  import { localeTag, messages } from '../lib/i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      back: 'Back to project',
+      title: 'Read',
+      words: 'Words',
+      textLabel: 'Text to read',
+      placeholder: (lang: string) => `Paste a ${lang} text here — an article, a message, song lyrics, a chapter…`,
+      paste: 'Paste',
+      titlePh: 'Title (optional)',
+      langLabel: 'Language of the text',
+      chars: (n: string) => `${n} characters`,
+      detected: 'detected: ',
+      readIt: 'Read it',
+      dictLoading: 'Getting the dictionary ready',
+      dictOnce: (mb: number) => ` (about ${mb} MB, once)`,
+      dictError: 'The dictionary could not be loaded.',
+      retry: 'Try again',
+      yourTexts: 'Your texts',
+      meta: (chars: number, words: number) =>
+        `${chars === 1 ? '1 character' : `${chars.toLocaleString('en')} characters`}${words ? ` · ${words === 1 ? '1 saved word' : `${words} saved words`}` : ''}`,
+      deleteText: 'Delete text',
+      hint: 'Paste any text and tap a word to see its meaning, pinyin, word type and examples. Mark words to learn — they stay highlighted and land in your word list.',
+      clipEmpty: 'The clipboard is empty.',
+      clipDenied: 'The browser did not allow reading the clipboard. Paste with Ctrl+V (or long-press → Paste).',
+      deleted: (t: string) => `Deleted "${t}"`,
+      undo: 'Undo',
+      langs: { zh: 'Chinese (Mandarin)', de: 'German', en: 'English' } as Record<string, string>,
+    },
+    de: {
+      back: 'Zurück zum Projekt',
+      title: 'Lesen',
+      words: 'Wörter',
+      textLabel: 'Text zum Lesen',
+      placeholder: (lang) => `Füge hier einen Text auf ${lang} ein – einen Artikel, eine Nachricht, einen Songtext, ein Kapitel…`,
+      paste: 'Einfügen',
+      titlePh: 'Titel (optional)',
+      langLabel: 'Sprache des Textes',
+      chars: (n) => `${n} Zeichen`,
+      detected: 'erkannt: ',
+      readIt: 'Lesen',
+      dictLoading: 'Wörterbuch wird vorbereitet',
+      dictOnce: (mb) => ` (etwa ${mb} MB, einmalig)`,
+      dictError: 'Das Wörterbuch konnte nicht geladen werden.',
+      retry: 'Nochmal versuchen',
+      yourTexts: 'Deine Texte',
+      meta: (chars, words) =>
+        `${chars.toLocaleString('de-DE')} Zeichen${words ? ` · ${words === 1 ? '1 gespeichertes Wort' : `${words} gespeicherte Wörter`}` : ''}`,
+      deleteText: 'Text löschen',
+      hint: 'Füge einen beliebigen Text ein und tippe auf ein Wort, um Bedeutung, Aussprache, Wortart und Beispiele zu sehen. Markiere Wörter zum Lernen – sie bleiben hervorgehoben und landen in deiner Wortliste.',
+      clipEmpty: 'Die Zwischenablage ist leer.',
+      clipDenied: 'Der Browser hat das Lesen der Zwischenablage nicht erlaubt. Füge mit Ctrl+V ein (oder lange drücken → Einfügen).',
+      deleted: (t) => `„${t}“ gelöscht`,
+      undo: 'Rückgängig',
+      langs: { zh: 'Chinesisch', de: 'Deutsch', en: 'Englisch' },
+    },
+    zh: {
+      back: '返回项目',
+      title: '阅读',
+      words: '词语',
+      textLabel: '要阅读的文本',
+      placeholder: (lang) => `在这里粘贴一段${lang}文本——文章、消息、歌词、章节都可以…`,
+      paste: '粘贴',
+      titlePh: '标题（可选）',
+      langLabel: '文本语言',
+      chars: (n) => `${n} 个字符`,
+      detected: '检测到：',
+      readIt: '开始阅读',
+      dictLoading: '正在准备词典',
+      dictOnce: (mb) => `（约 ${mb} MB，仅需一次）`,
+      dictError: '词典加载失败。',
+      retry: '重试',
+      yourTexts: '你的文本',
+      meta: (chars, words) => `${chars.toLocaleString('zh-CN')} 个字符${words ? ` · 已保存 ${words} 个词语` : ''}`,
+      deleteText: '删除文本',
+      hint: '粘贴任意文本，点击词语即可查看释义、发音、词性和例句。标记要学的词语——它们会保持高亮，并加入你的词语列表。',
+      clipEmpty: '剪贴板是空的。',
+      clipDenied: '浏览器不允许读取剪贴板。请用 Ctrl+V 粘贴（或长按 → 粘贴）。',
+      deleted: (t) => `已删除“${t}”`,
+      undo: '撤销',
+      langs: { zh: '中文', de: '德语', en: '英语' },
+    },
+  });
+  /** Language name in the app language. */
+  const lname = (code: string) => m.t.langs[code.split('-')[0]!.toLowerCase()] ?? langName(code);
 
   let { id }: { id: string } = $props();
 
@@ -52,9 +137,9 @@
     try {
       const t = await navigator.clipboard.readText();
       if (t.trim()) body = t;
-      else toast('The clipboard is empty.');
+      else toast(m.t.clipEmpty);
     } catch {
-      toast('The browser did not allow reading the clipboard. Paste with Ctrl+V (or long-press → Paste).');
+      toast(m.t.clipDenied);
     }
   }
 
@@ -79,7 +164,7 @@
   async function remove(t: TextRow) {
     try {
       await apply({ type: 'deleteText', id: t.id });
-      toast(`Deleted "${t.title}"`, { action: { label: 'Undo', run: () => void undo() } });
+      toast(m.t.deleted(t.title), { action: { label: m.t.undo, run: () => void undo() } });
     } catch (err) {
       toast(errorMessage(err), { kind: 'error' });
     }
@@ -93,14 +178,14 @@
 {#if p}
   <section class="page" style:--project={p.manifest.color}>
     <header class="bar">
-      <IconButton label="Back to project" href="#/p/{id}"><ChevronLeft /></IconButton>
-      <h1>Read</h1>
+      <IconButton label={m.t.back} href="#/p/{id}"><ChevronLeft /></IconButton>
+      <h1>{m.t.title}</h1>
       <span class="spacer"></span>
-      <Button size="s" href="#/p/{id}/words"><Bookmark size={16} /> Words</Button>
+      <Button size="s" href="#/p/{id}/words"><Bookmark size={16} /> {m.t.words}</Button>
     </header>
 
     <form class="paste panel" onsubmit={read}>
-      <label class="visually-hidden" for="body">Text to read</label>
+      <label class="visually-hidden" for="body">{m.t.textLabel}</label>
       <!-- svelte-ignore a11y_autofocus -->
       <textarea
         id="body"
@@ -108,47 +193,47 @@
         onkeydown={onKey}
         rows="6"
         lang={lang}
-        placeholder={`Paste a ${langName(langs.target)} text here — an article, a message, song lyrics, a chapter…`}
+        placeholder={m.t.placeholder(lname(langs.target))}
         maxlength="200000"
         autofocus={loaded && texts.length === 0}
       ></textarea>
       <div class="row">
-        <Button size="s" onclick={pasteClipboard}><ClipboardPaste size={16} /> Paste</Button>
-        <input class="title" type="text" bind:value={title} placeholder="Title (optional)" maxlength="120" />
-        <select bind:value={() => lang, (v) => (langChoice = v)} aria-label="Language of the text">
-          <option value={langs.target}>{langName(langs.target)}</option>
-          <option value={langs.user}>{langName(langs.user)}</option>
+        <Button size="s" onclick={pasteClipboard}><ClipboardPaste size={16} /> {m.t.paste}</Button>
+        <input class="title" type="text" bind:value={title} placeholder={m.t.titlePh} maxlength="120" />
+        <select bind:value={() => lang, (v) => (langChoice = v)} aria-label={m.t.langLabel}>
+          <option value={langs.target}>{lname(langs.target)}</option>
+          <option value={langs.user}>{lname(langs.user)}</option>
         </select>
       </div>
       {#if body.trim()}
-        <p class="muted small">{body.trim().length.toLocaleString()} characters · {langChoice ? '' : 'detected: '}{langName(lang)}</p>
+        <p class="muted small">{m.t.chars(body.trim().length.toLocaleString(localeTag()))} · {langChoice ? '' : m.t.detected}{lname(lang)}</p>
       {/if}
-      <Button variant="primary" size="l" type="submit" block disabled={busy || !body.trim()}><BookOpen size={18} /> Read it</Button>
+      <Button variant="primary" size="l" type="submit" block disabled={busy || !body.trim()}><BookOpen size={18} /> {m.t.readIt}</Button>
       {#if dictionary.status === 'loading'}
-        <p class="muted small center">Getting the dictionary ready{dictionary.bytes ? ` · ${(dictionary.bytes / 1e6).toFixed(1)} MB` : ` (about ${DICT_DOWNLOAD_MB} MB, once)`}…</p>
+        <p class="muted small center">{m.t.dictLoading}{dictionary.bytes ? ` · ${(dictionary.bytes / 1e6).toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB` : m.t.dictOnce(DICT_DOWNLOAD_MB)}…</p>
       {:else if dictionary.status === 'error'}
-        <p class="small center">The dictionary could not be loaded. <button type="button" class="link" onclick={() => void loadDictionary()}>Try again</button></p>
+        <p class="small center">{m.t.dictError} <button type="button" class="link" onclick={() => void loadDictionary()}>{m.t.retry}</button></p>
       {/if}
     </form>
 
     {#if texts.length}
       <div class="panel">
-        <h2>Your texts</h2>
+        <h2>{m.t.yourTexts}</h2>
         <ul>
           {#each texts as t (t.id)}
             <li>
               <a class="text" href="#/p/{id}/read/{t.id}">
                 <span class="t1" lang={t.lang}>{t.title}</span>
                 <span class="t2 muted" lang={t.lang}>{t.preview}</span>
-                <span class="meta muted">{langName(t.lang)} · {plural(t.chars, 'character')}{t.words ? ` · ${plural(t.words, 'saved word')}` : ''} · {new Date(t.created).toLocaleDateString()}</span>
+                <span class="meta muted">{lname(t.lang)} · {m.t.meta(t.chars, t.words)} · {new Date(t.created).toLocaleDateString(localeTag())}</span>
               </a>
-              <IconButton label="Delete text" onclick={() => remove(t)}><Trash2 size={16} /></IconButton>
+              <IconButton label={m.t.deleteText} onclick={() => remove(t)}><Trash2 size={16} /></IconButton>
             </li>
           {/each}
         </ul>
       </div>
     {:else if loaded}
-      <p class="muted hint">Paste any text and tap a word to see its meaning, pinyin, word type and examples. Mark words to learn — they stay highlighted and land in your word list.</p>
+      <p class="muted hint">{m.t.hint}</p>
     {/if}
   </section>
 {/if}

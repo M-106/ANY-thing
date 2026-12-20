@@ -8,6 +8,122 @@
   import { DICT_DOWNLOAD_MB, dictionary, loadDictionary } from '../language/dictionary.svelte';
   import { prefs, savePrefs } from '../stores/prefs.svelte';
   import { errorMessage, toast } from '../stores/toast.svelte';
+  import { localeTag, messages } from '../i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      title: 'Language tools',
+      copyAs: 'Copy words as',
+      copyFormat: 'Copy format',
+      tsvHint: '“Anki / Excel” copies tab-separated columns: word, pronunciation, meaning, word type, example, note.',
+      dictionary: 'Dictionary',
+      entries: (n: string) => `${n} entries · ready offline`,
+      loading: 'Loading',
+      notAvailable: 'Not available on this site',
+      loadNow: (mb: number) => `Load now (${mb} MB)`,
+      dictFrom: 'Chinese ↔ German from',
+      dictAnd: 'and',
+      dictEnglish: '(CC BY-SA 4.0, English, for words HanDeDict lacks).',
+      dictStored: 'Downloaded once, then stored in this browser.',
+      aiTitle: 'AI helper',
+      optional: '(optional)',
+      aiIntro:
+        'Adds “Explain in context” to the reader. You need a key from an AI service — many have a free tier. The key is stored only in this browser. When you ask, the word and its sentence are sent to the service you choose; nothing else is.',
+      service: 'Service',
+      apiAddress: 'API address (OpenAI-compatible)',
+      model: 'Model',
+      modelFreePh: 'e.g. a model whose name ends in :free',
+      modelPh: 'model name',
+      apiKey: 'API key',
+      keyPh: 'Paste your key',
+      hide: 'Hide',
+      show: 'Show',
+      getKey: (p: string) => `Get a key from ${p} ↗`,
+      save: 'Save',
+      testing: 'Testing…',
+      test: 'Test',
+      removeKey: 'Remove key',
+      other: 'Other (OpenAI-compatible)',
+      saved: 'AI helper saved on this device',
+      off: 'AI helper turned off',
+      works: (s: string) => `It works: ${s}`,
+    },
+    de: {
+      title: 'Sprachwerkzeuge',
+      copyAs: 'Wörter kopieren als',
+      copyFormat: 'Kopierformat',
+      tsvHint: '„Anki / Excel“ kopiert Spalten mit Tabulator getrennt: Wort, Aussprache, Bedeutung, Wortart, Beispiel, Notiz.',
+      dictionary: 'Wörterbuch',
+      entries: (n) => `${n} Einträge · offline bereit`,
+      loading: 'Wird geladen',
+      notAvailable: 'Auf dieser Seite nicht verfügbar',
+      loadNow: (mb) => `Jetzt laden (${mb} MB)`,
+      dictFrom: 'Chinesisch ↔ Deutsch aus',
+      dictAnd: 'und',
+      dictEnglish: '(CC BY-SA 4.0, Englisch, für Wörter, die in HanDeDict fehlen).',
+      dictStored: 'Wird einmal heruntergeladen und dann in diesem Browser gespeichert.',
+      aiTitle: 'KI-Helfer',
+      optional: '(optional)',
+      aiIntro:
+        'Fügt beim Lesen „Im Zusammenhang erklären“ hinzu. Du brauchst einen Schlüssel von einem KI-Dienst – viele haben ein kostenloses Kontingent. Der Schlüssel wird nur in diesem Browser gespeichert. Wenn du fragst, werden das Wort und sein Satz an den gewählten Dienst geschickt – sonst nichts.',
+      service: 'Dienst',
+      apiAddress: 'API-Adresse (OpenAI-kompatibel)',
+      model: 'Modell',
+      modelFreePh: 'z. B. ein Modell, dessen Name auf :free endet',
+      modelPh: 'Modellname',
+      apiKey: 'API-Schlüssel',
+      keyPh: 'Schlüssel einfügen',
+      hide: 'Verbergen',
+      show: 'Anzeigen',
+      getKey: (p) => `Schlüssel bei ${p} holen ↗`,
+      save: 'Speichern',
+      testing: 'Teste…',
+      test: 'Testen',
+      removeKey: 'Schlüssel entfernen',
+      other: 'Anderer (OpenAI-kompatibel)',
+      saved: 'KI-Helfer auf diesem Gerät gespeichert',
+      off: 'KI-Helfer ausgeschaltet',
+      works: (s) => `Es klappt: ${s}`,
+    },
+    zh: {
+      title: '语言工具',
+      copyAs: '复制词语格式',
+      copyFormat: '复制格式',
+      tsvHint: '“Anki / Excel”会复制用制表符分隔的列：词语、发音、释义、词性、例句、备注。',
+      dictionary: '词典',
+      entries: (n) => `${n} 个词条 · 可离线使用`,
+      loading: '正在加载',
+      notAvailable: '此网站不可用',
+      loadNow: (mb) => `立即加载（${mb} MB）`,
+      dictFrom: '中文 ↔ 德语词典来自',
+      dictAnd: '和',
+      dictEnglish: '（CC BY-SA 4.0，英语，用于 HanDeDict 缺少的词）。',
+      dictStored: '只需下载一次，之后保存在此浏览器中。',
+      aiTitle: 'AI 助手',
+      optional: '（可选）',
+      aiIntro:
+        '为阅读添加“结合上下文解释”功能。你需要一个 AI 服务的密钥——很多服务有免费额度。密钥只保存在此浏览器中。提问时，只会把词语和所在句子发送给你选择的服务，不会发送其他内容。',
+      service: '服务',
+      apiAddress: 'API 地址（兼容 OpenAI）',
+      model: '模型',
+      modelFreePh: '例如名称以 :free 结尾的模型',
+      modelPh: '模型名称',
+      apiKey: 'API 密钥',
+      keyPh: '粘贴你的密钥',
+      hide: '隐藏',
+      show: '显示',
+      getKey: (p) => `从 ${p} 获取密钥 ↗`,
+      save: '保存',
+      testing: '正在测试…',
+      test: '测试',
+      removeKey: '移除密钥',
+      other: '其他（兼容 OpenAI）',
+      saved: 'AI 助手已保存在此设备上',
+      off: 'AI 助手已关闭',
+      works: (s) => `可以使用：${s}`,
+    },
+  });
+  const providerLabel = (v: string, label: string) => (v === 'custom' ? m.t.other : label);
 
   let ai = $state<AiSettings>(loadAi());
   let showKey = $state(false);
@@ -22,14 +138,14 @@
 
   function save() {
     saveAi(ai);
-    toast(ai.key.trim() ? 'AI helper saved on this device' : 'AI helper turned off', { kind: 'success' });
+    toast(ai.key.trim() ? m.t.saved : m.t.off, { kind: 'success' });
   }
 
   async function test() {
     testing = true;
     try {
       const r = await explain(ai, { word: '学习', sentence: '我在学习中文。', lang: 'zh-CN', userLang: 'de' });
-      toast(`It works: ${(r.meaning || r.explanation).slice(0, 80)}`, { kind: 'success' });
+      toast(m.t.works((r.meaning || r.explanation).slice(0, 80)), { kind: 'success' });
     } catch (e) {
       toast(errorMessage(e), { kind: 'error', ms: 10000 });
     } finally {
@@ -44,60 +160,57 @@
 </script>
 
 <div class="panel" id="language">
-  <h2>Language tools</h2>
+  <h2>{m.t.title}</h2>
   <div class="row">
-    <span class="label">Copy words as</span>
-    <Segmented options={COPY_FORMATS.map((f) => ({ value: f.value, label: f.label }))} value={prefs.copyFormat} onchange={(v: string) => setCopy(v as CopyFormat)} label="Copy format" />
+    <span class="label">{m.t.copyAs}</span>
+    <Segmented options={COPY_FORMATS.map((f) => ({ value: f.value, label: f.label }))} value={prefs.copyFormat} onchange={(v: string) => setCopy(v as CopyFormat)} label={m.t.copyFormat} />
   </div>
-  <p class="muted small">“Anki / Excel” copies tab-separated columns: word, pronunciation, meaning, word type, example, note.</p>
+  <p class="muted small">{m.t.tsvHint}</p>
 
   <div class="row">
-    <span class="label">Dictionary</span>
+    <span class="label">{m.t.dictionary}</span>
     {#if dictionary.status === 'ready' && dictionary.info}
-      <span class="muted small">{dictionary.info.entries.toLocaleString()} entries · ready offline</span>
+      <span class="muted small">{m.t.entries(dictionary.info.entries.toLocaleString(localeTag()))}</span>
     {:else if dictionary.status === 'loading'}
-      <span class="muted small">Loading{dictionary.bytes ? ` ${(dictionary.bytes / 1e6).toFixed(1)} MB` : ''}…</span>
+      <span class="muted small">{m.t.loading}{dictionary.bytes ? ` ${(dictionary.bytes / 1e6).toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB` : ''}…</span>
     {:else if dictionary.status === 'missing'}
-      <span class="muted small">Not available on this site</span>
+      <span class="muted small">{m.t.notAvailable}</span>
     {:else}
-      <Button size="s" onclick={() => void loadDictionary()}>Load now ({DICT_DOWNLOAD_MB} MB)</Button>
+      <Button size="s" onclick={() => void loadDictionary()}>{m.t.loadNow(DICT_DOWNLOAD_MB)}</Button>
     {/if}
   </div>
   <p class="muted small">
-    Chinese ↔ German from <a href="https://handedict.zydeo.net/" target="_blank" rel="noopener">HanDeDict</a> (CC BY-SA 3.0)
-    and <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" target="_blank" rel="noopener">CC-CEDICT</a> (CC BY-SA 4.0, English, for words HanDeDict lacks).
-    Downloaded once, then stored in this browser.
+    {m.t.dictFrom} <a href="https://handedict.zydeo.net/" target="_blank" rel="noopener">HanDeDict</a> (CC BY-SA 3.0)
+    {m.t.dictAnd} <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" target="_blank" rel="noopener">CC-CEDICT</a> {m.t.dictEnglish}
+    {m.t.dictStored}
   </p>
 </div>
 
 <div class="panel" id="ai">
-  <h2>AI helper <span class="muted small">(optional)</span></h2>
-  <p class="muted small">
-    Adds “Explain in context” to the reader. You need a key from an AI service — many have a free tier. The key is stored only in this
-    browser. When you ask, the word and its sentence are sent to the service you choose; nothing else is.
-  </p>
-  <label>Service
+  <h2>{m.t.aiTitle} <span class="muted small">{m.t.optional}</span></h2>
+  <p class="muted small">{m.t.aiIntro}</p>
+  <label>{m.t.service}
     <select value={ai.provider} onchange={(e) => setProvider(e.currentTarget.value as AiSettings['provider'])}>
-      {#each Object.entries(AI_PROVIDERS) as [v, prov] (v)}<option value={v}>{prov.label}</option>{/each}
+      {#each Object.entries(AI_PROVIDERS) as [v, prov] (v)}<option value={v}>{providerLabel(v, prov.label)}</option>{/each}
     </select>
   </label>
   {#if ai.provider === 'custom'}
-    <label>API address (OpenAI-compatible) <input type="url" bind:value={ai.baseUrl} placeholder="https://…/v1" /></label>
+    <label>{m.t.apiAddress} <input type="url" bind:value={ai.baseUrl} placeholder="https://…/v1" /></label>
   {/if}
-  <label>Model
-    <input type="text" bind:value={ai.model} placeholder={ai.provider === 'openrouter' ? 'e.g. a model whose name ends in :free' : 'model name'} />
+  <label>{m.t.model}
+    <input type="text" bind:value={ai.model} placeholder={ai.provider === 'openrouter' ? m.t.modelFreePh : m.t.modelPh} />
   </label>
-  <label>API key
+  <label>{m.t.apiKey}
     <span class="keyrow">
-      <input type={showKey ? 'text' : 'password'} bind:value={ai.key} autocomplete="off" spellcheck="false" placeholder="Paste your key" />
-      <Button size="s" variant="ghost" onclick={() => (showKey = !showKey)}>{showKey ? 'Hide' : 'Show'}</Button>
+      <input type={showKey ? 'text' : 'password'} bind:value={ai.key} autocomplete="off" spellcheck="false" placeholder={m.t.keyPh} />
+      <Button size="s" variant="ghost" onclick={() => (showKey = !showKey)}>{showKey ? m.t.hide : m.t.show}</Button>
     </span>
   </label>
-  {#if provider.keyUrl}<p class="small"><a href={provider.keyUrl} target="_blank" rel="noopener">Get a key from {provider.label} ↗</a></p>{/if}
+  {#if provider.keyUrl}<p class="small"><a href={provider.keyUrl} target="_blank" rel="noopener">{m.t.getKey(provider.label)}</a></p>{/if}
   <div class="actions">
-    <Button variant="primary" onclick={save}>Save</Button>
-    <Button onclick={test} disabled={testing || !aiReady(ai)}>{testing ? 'Testing…' : 'Test'}</Button>
-    {#if ai.key}<Button variant="ghost" onclick={() => { ai.key = ''; save(); }}>Remove key</Button>{/if}
+    <Button variant="primary" onclick={save}>{m.t.save}</Button>
+    <Button onclick={test} disabled={testing || !aiReady(ai)}>{testing ? m.t.testing : m.t.test}</Button>
+    {#if ai.key}<Button variant="ghost" onclick={() => { ai.key = ''; save(); }}>{m.t.removeKey}</Button>{/if}
   </div>
 </div>
 

@@ -1,9 +1,18 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-import { describe, expect, it, vi } from 'vitest';
-import { buildPrompt, explain, parseExplanation, type AiSettings } from './ai';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { prefs } from '../stores/prefs.svelte';
+import { buildPrompt, explain, langName, parseExplanation, type AiSettings } from './ai';
 import { formatWords } from './copy';
 import { Dictionary, germanKeys, summarize, type DictData } from './dict';
 import { detectLang, germanForms, maxMatch, mergeKnown, sentenceAt, tokenize } from './segment';
+import { posName, posText } from './wordtype';
+
+// The real prefs store needs a browser (localStorage, matchMedia); a plain object is enough here.
+vi.mock('../stores/prefs.svelte', () => ({ prefs: { language: 'en' } }));
+
+afterEach(() => {
+  prefs.language = 'en';
+});
 
 const DATA: DictData = {
   v: 1,
@@ -135,6 +144,27 @@ describe('copy formats', () => {
     expect(md).toHaveLength(4);
     expect(md[3]).toContain('Hallo \\| Tag');
   });
+  it('writes word types and headers in the app language', () => {
+    prefs.language = 'de';
+    expect(formatWords(words, 'plain').split('\n')[0]).toBe('学生 [xué sheng] (Nomen) — Schüler');
+    expect(formatWords(words, 'markdown').split('\n')[0]).toBe('| Wort | Aussprache | Bedeutung | Wortart | Beispiel | Notiz |');
+  });
+});
+
+describe('word types', () => {
+  it('keeps the stored English labels and translates them for display', () => {
+    expect(summarize(dict.lookup('学生', 'zh-CN'), 'zh-CN').pos).toBe('Noun');
+    expect(posName('S')).toBe('Noun');
+    prefs.language = 'de';
+    expect(summarize(dict.lookup('学生', 'zh-CN'), 'zh-CN').pos).toBe('Noun');
+    expect(posName('S')).toBe('Nomen');
+    expect(posText('Verb, Adjective')).toBe('Verb, Adjektiv');
+    expect(posText('noun')).toBe('Nomen');
+    expect(posText('n., Pl.')).toBe('n., Pl.');
+    prefs.language = 'zh';
+    expect(posText('Noun, Measure word')).toBe('名词, 量词');
+    expect(langName('zh-CN')).toBe('中文');
+  });
 });
 
 describe('AI helper', () => {
@@ -146,8 +176,19 @@ describe('AI helper', () => {
     expect(parseExplanation('just text').explanation).toBe('just text');
   });
 
-  it('asks in the learner language and sends only word and sentence', async () => {
-    expect(buildPrompt({ word: '学生', sentence: '我是学生。', lang: 'zh-CN', userLang: 'de' })).toContain('Answer in German');
+  it('asks for an answer in the app language', () => {
+    const o = { word: '学生', sentence: '我是学生。', lang: 'zh-CN', userLang: 'de' };
+    expect(buildPrompt(o)).toContain('Answer in English');
+    prefs.language = 'de';
+    expect(buildPrompt(o)).toContain('Answer in German');
+    // App in the language being learned: answer in the learner's own language.
+    prefs.language = 'zh';
+    expect(buildPrompt(o)).toContain('Answer in German');
+    expect(buildPrompt({ ...o, lang: 'de', userLang: 'zh-CN' })).toContain('Answer in Chinese');
+  });
+
+  it('sends only word and sentence', async () => {
+    expect(buildPrompt({ word: '学生', sentence: '我是学生。', lang: 'zh-CN', userLang: 'de', answerLang: 'de' })).toContain('Answer in German');
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"explanation":"ok"}' } }] })));
     vi.stubGlobal('fetch', fetchMock);
     const r = await explain(settings, { word: '学生', sentence: '我是学生。', lang: 'zh-CN', userLang: 'de' });

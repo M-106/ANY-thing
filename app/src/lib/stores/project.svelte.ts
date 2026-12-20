@@ -9,17 +9,72 @@ import type { Applied, Command, Manifest, NoteType, ProjectMeta, Rating } from '
 import * as journal from '../storage/journal';
 import { backupAfterSave, backupBeforeRestore, deleteBackups, readBackup } from '../storage/backups';
 import {
-  download, forgetProject, pickOpenFiles, pickSaveFile, readProject, rememberHandle, requestPersistence,
+  download, forgetHandleOnly, forgetProject, pickOpenFiles, pickSaveFile, readProject, rememberHandle, requestPersistence,
   writeProject, type Location,
 } from '../storage/files';
 import { now, randomSeed, utcOffsetMinutes } from '../util/clock';
-import { fileName, plural } from '../util/format';
+import { fileName } from '../util/format';
 import { findEntry, library, removeEntry, updateEntry, upsertEntry } from './library.svelte';
 import { errorMessage, toast } from './toast.svelte';
 import { SAMPLE_TEXT, type SampleNote } from '../sample';
 import { platformName } from '../native';
+import { messages } from '../i18n/i18n.svelte';
 
-export const APP_VERSION = '0.3.0';
+const m = messages({
+  en: {
+    noProject: 'No project is open',
+    notInLibrary: 'This project is not in your library on this device.',
+    notRestored: (n: number) => `${n} unsaved ${n === 1 ? 'change' : 'changes'} from last time could not be restored.`,
+    recovered: (n: number) => `Recovered ${n} unsaved ${n === 1 ? 'change' : 'changes'}`,
+    newer: 'This project was made with a newer ANY-thing and opens read-only.',
+    otherTab: 'This project is open in another tab or window, so it opens read-only here. Close it there and reload this page to edit.',
+    readOnly: 'This project is read-only here (open in another tab, or made with a newer ANY-thing).',
+    saveFailed: (name: string, err: string) => `Couldn't save "${name}": ${err} Your changes are kept on this device and saving is retried.`,
+    already: (name: string) => `"${name}" is already in your library.`,
+    added: (name: string) => `Added "${name}"`,
+    cantOpen: (file: string, err: string) => `"${file}" could not be opened: ${err}`,
+    closeOther: 'This project is open in another tab. Close it there first.',
+    restored: 'Backup restored. The version it replaced is kept as a backup.',
+    moved: (name: string) => `"${name}" has been moved.`,
+    verify: 'The copy at the new place could not be checked. Nothing was moved.',
+  },
+  de: {
+    noProject: 'Kein Projekt geöffnet',
+    notInLibrary: 'Dieses Projekt ist auf diesem Gerät nicht in deiner Bibliothek.',
+    notRestored: (n) => (n === 1 ? '1 ungespeicherte Änderung vom letzten Mal konnte nicht wiederhergestellt werden.' : `${n} ungespeicherte Änderungen vom letzten Mal konnten nicht wiederhergestellt werden.`),
+    recovered: (n) => (n === 1 ? '1 ungespeicherte Änderung wiederhergestellt' : `${n} ungespeicherte Änderungen wiederhergestellt`),
+    newer: 'Dieses Projekt wurde mit einer neueren ANY-thing-Version erstellt und ist nur lesbar.',
+    otherTab: 'Dieses Projekt ist in einem anderen Tab oder Fenster geöffnet und hier nur lesbar. Schließe es dort und lade diese Seite neu, um es zu bearbeiten.',
+    readOnly: 'Dieses Projekt ist hier nur lesbar (in einem anderen Tab geöffnet oder mit einer neueren ANY-thing-Version erstellt).',
+    saveFailed: (name, err) => `„${name}“ konnte nicht gespeichert werden: ${err} Deine Änderungen bleiben auf diesem Gerät erhalten, das Speichern wird wiederholt.`,
+    already: (name) => `„${name}“ ist schon in deiner Bibliothek.`,
+    added: (name) => `„${name}“ hinzugefügt`,
+    cantOpen: (file, err) => `„${file}“ konnte nicht geöffnet werden: ${err}`,
+    closeOther: 'Dieses Projekt ist in einem anderen Tab geöffnet. Schließe es dort zuerst.',
+    restored: 'Sicherung wiederhergestellt. Die ersetzte Version wurde als Sicherung aufbewahrt.',
+    moved: (name) => `„${name}“ wurde verschoben.`,
+    verify: 'Die Kopie am neuen Ort ließ sich nicht prüfen. Es wurde nichts verschoben.',
+  },
+  zh: {
+    noProject: '没有打开的项目',
+    notInLibrary: '此项目不在本设备的资料库中。',
+    notRestored: (n) => `上次有 ${n} 处未保存的更改无法恢复。`,
+    recovered: (n) => `已恢复 ${n} 处未保存的更改`,
+    newer: '此项目由更新版本的 ANY-thing 创建，只能以只读方式打开。',
+    otherTab: '此项目已在另一个标签页或窗口中打开，因此这里为只读。请先在那里关闭它，然后刷新此页面再编辑。',
+    readOnly: '此项目在这里为只读（已在另一个标签页中打开，或由更新版本的 ANY-thing 创建）。',
+    saveFailed: (name, err) => `无法保存“${name}”：${err} 你的更改仍保留在此设备上，系统会重试保存。`,
+    already: (name) => `“${name}”已在你的资料库中。`,
+    added: (name) => `已添加“${name}”`,
+    cantOpen: (file, err) => `无法打开“${file}”：${err}`,
+    closeOther: '此项目已在另一个标签页中打开，请先在那里关闭。',
+    restored: '备份已恢复。被替换的版本已另存为备份。',
+    moved: (name) => `“${name}”已移动。`,
+    verify: '无法校验新位置上的副本，项目未移动。',
+  },
+});
+
+export const APP_VERSION = '0.4.0';
 const APP = `ANY-thing ${APP_VERSION} (${platformName()})`;
 
 export type SyncStatus = 'saved' | 'unsaved' | 'saving' | 'error' | 'readonly';
@@ -42,7 +97,7 @@ export const current = $state<{ p: OpenProject | null }>({ p: null });
 let opening: Promise<OpenProject> | null = null;
 
 function need0(): OpenProject {
-  if (!current.p) throw new Error('No project is open');
+  if (!current.p) throw new Error(m.t.noProject);
   return current.p;
 }
 
@@ -90,7 +145,7 @@ export async function openProject(projectId: string): Promise<OpenProject> {
 async function doOpen(projectId: string): Promise<OpenProject> {
   await closeProject();
   const entry = findEntry(projectId);
-  if (!entry) throw new Error('This project is not in your library on this device.');
+  if (!entry) throw new Error(m.t.notInLibrary);
   const owner = await acquireLock(projectId);
   let handle: Handle;
   try {
@@ -124,7 +179,7 @@ async function doOpen(projectId: string): Promise<OpenProject> {
       }
     }
     if (skipped) {
-      toast(`${skipped} unsaved ${skipped === 1 ? 'change' : 'changes'} from last time could not be restored.`, { kind: 'error' });
+      toast(m.t.notRestored(skipped), { kind: 'error' });
     }
   }
 
@@ -142,14 +197,14 @@ async function doOpen(projectId: string): Promise<OpenProject> {
   current.p = p;
   await updateEntry(projectId, { lastOpened: Date.now(), name: manifest.name, icon: manifest.icon, color: manifest.color });
   if (recovered) {
-    toast(`Recovered ${plural(recovered, 'unsaved change')}`, { kind: 'success' });
+    toast(m.t.recovered(recovered), { kind: 'success' });
     void saveNow();
   } else {
     void refreshLibraryCounts();
   }
-  if (newerFormat) toast('This project was made with a newer ANY-thing and opens read-only.', { kind: 'error' });
+  if (newerFormat) toast(m.t.newer, { kind: 'error' });
   else if (!owner) {
-    toast('This project is open in another tab or window, so it opens read-only here. Close it there and reload this page to edit.', {
+    toast(m.t.otherTab, {
       kind: 'error',
       ms: 10000,
     });
@@ -180,7 +235,7 @@ export async function closeProject(): Promise<void> {
 function need(writable = true): OpenProject {
   const p = need0();
   if (writable && p.readOnly) {
-    throw new Error('This project is read-only here (open in another tab, or made with a newer ANY-thing).');
+    throw new Error(m.t.readOnly);
   }
   return p;
 }
@@ -267,7 +322,7 @@ export async function saveNow(): Promise<void> {
       await refreshLibraryCounts();
     } catch (e) {
       p.status = 'error';
-      toast(`Couldn't save "${p.manifest.name}": ${errorMessage(e)} Your changes are kept on this device and saving is retried.`, { kind: 'error' });
+      toast(m.t.saveFailed(p.manifest.name, errorMessage(e)), { kind: 'error' });
       saveSoon(5000);
     }
   })();
@@ -350,7 +405,7 @@ export async function importFiles(): Promise<string | undefined> {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const manifest = await core.readManifest(bytes);
       if (findEntry(manifest.projectId)) {
-        toast(`"${manifest.name}" is already in your library.`);
+        toast(m.t.already(manifest.name));
         lastId = manifest.projectId;
         continue;
       }
@@ -377,10 +432,10 @@ export async function importFiles(): Promise<string | undefined> {
         newCards: o.queue.counts.new,
         cards: o.cards,
       });
-      toast(`Added "${manifest.name}"`, { kind: 'success' });
+      toast(m.t.added(manifest.name), { kind: 'success' });
       lastId = manifest.projectId;
     } catch (e) {
-      toast(`"${file.name}" could not be opened: ${errorMessage(e)}`, { kind: 'error' });
+      toast(m.t.cantOpen(file.name, errorMessage(e)), { kind: 'error' });
     }
   }
   void requestPersistence();
@@ -417,16 +472,16 @@ export async function forget(projectId: string): Promise<void> {
  */
 export async function restoreBackup(projectId: string, name: string): Promise<void> {
   const entry = findEntry(projectId);
-  if (!entry) throw new Error('This project is not in your library on this device.');
+  if (!entry) throw new Error(m.t.notInLibrary);
   const bytes = await readBackup(projectId, name);
   const check = await core.open(bytes, library.deviceId, APP, randomSeed(), utcOffsetMinutes());
   await core.close(check);
 
   if (current.p?.projectId === projectId) {
-    if (current.p.readOnly) throw new Error('This project is open in another tab. Close it there first.');
+    if (current.p.readOnly) throw new Error(m.t.closeOther);
     await closeProject();
   }
-  if (!(await acquireLock(projectId))) throw new Error('This project is open in another tab. Close it there first.');
+  if (!(await acquireLock(projectId))) throw new Error(m.t.closeOther);
   try {
     const old = await readProject(projectId, entry.location).catch(() => null);
     if (old) await backupBeforeRestore(projectId, old);
@@ -436,5 +491,64 @@ export async function restoreBackup(projectId: string, name: string): Promise<vo
     unlock();
   }
   await openProject(projectId);
-  toast('Backup restored. The version it replaced is kept as a backup.', { kind: 'success' });
+  toast(m.t.restored, { kind: 'success' });
+}
+
+// ------------------------------------------------------------------ storage management (Settings → Storage)
+
+/** The current bytes of any project in the library (the open one is saved first). */
+export async function projectBytes(projectId: string): Promise<Uint8Array> {
+  const entry = findEntry(projectId);
+  if (!entry) throw new Error(m.t.notInLibrary);
+  const p = current.p;
+  if (p?.projectId === projectId) {
+    await saveNow();
+    return core.save(p.handle, now()).catch(() => readProject(projectId, entry.location));
+  }
+  return readProject(projectId, entry.location);
+}
+
+/** Download any project as a `.anything` file. */
+export async function exportProject(projectId: string): Promise<boolean> {
+  const entry = findEntry(projectId);
+  if (!entry) throw new Error(m.t.notInLibrary);
+  return download(await projectBytes(projectId), fileName(entry.name));
+}
+
+/**
+ * Move a project between this browser and a file on this device. The copy at the new
+ * place is written and read back before the old one is removed; a file that is left
+ * behind on disk (file → browser) is not deleted, only forgotten.
+ */
+export async function moveProject(projectId: string, to: 'browser' | 'file'): Promise<void> {
+  const entry = findEntry(projectId);
+  if (!entry) throw new Error(m.t.notInLibrary);
+  if (entry.location.type === to) return;
+  // The file picker must open while the click's user activation is still valid.
+  const handle = to === 'file' ? await pickSaveFile(fileName(entry.name)) : undefined;
+  if (current.p?.projectId === projectId) {
+    if (current.p.readOnly) throw new Error(m.t.closeOther);
+    await closeProject();
+  }
+  if (!(await acquireLock(projectId))) throw new Error(m.t.closeOther);
+  try {
+    const from = entry.location;
+    const bytes = await readProject(projectId, from);
+    const target: Location = handle ? { type: 'file', fileName: handle.name } : { type: 'browser' };
+    if (handle) await rememberHandle(projectId, handle);
+    await writeProject(projectId, target, bytes);
+    const check = await readProject(projectId, target);
+    if (check.byteLength !== bytes.byteLength) throw new Error(m.t.verify);
+    await updateEntry(projectId, { location: target });
+    if (from.type === 'browser') await forgetProject(projectId, from);
+    else await forgetHandleOnly(projectId);
+  } finally {
+    unlock();
+  }
+  toast(m.t.moved(entry.name), { kind: 'success' });
+}
+
+/** Delete the automatic backups of a project (frees space in this browser). */
+export async function deleteProjectBackups(projectId: string): Promise<void> {
+  await deleteBackups(projectId);
 }

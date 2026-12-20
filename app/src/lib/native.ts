@@ -4,6 +4,8 @@
 // installed), and files are saved through the system's "Save as" dialog because a WebView
 // cannot download. The Tauri modules are loaded only in the app, never on the website.
 
+import { tr } from './i18n/i18n.svelte';
+
 /** Provided by MainActivity.kt in the Android app (Android's speech and clipboard). */
 export interface AndroidBridge {
   speak(text: string, lang: string, rate: number, flush: boolean): void;
@@ -24,7 +26,7 @@ export const isNative = typeof window !== 'undefined' && '__TAURI_INTERNALS__' i
 /** Save bytes where the user chooses. Returns false if the user cancelled. */
 export async function saveFileNative(bytes: Uint8Array, name: string): Promise<boolean> {
   const [{ save }, { writeFile }] = await Promise.all([import('@tauri-apps/plugin-dialog'), import('@tauri-apps/plugin-fs')]);
-  const path = await save({ defaultPath: name, filters: [{ name: 'ANY-thing project', extensions: ['anything'] }] });
+  const path = await save({ defaultPath: name, filters: [{ name: tr('ANY-thing project', 'ANY-thing-Projekt', 'ANY-thing 项目'), extensions: ['anything'] }] });
   if (!path) return false;
   await writeFile(path, bytes);
   return true;

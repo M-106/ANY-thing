@@ -72,7 +72,7 @@ function serviceWorker(): Plugin {
       await walk(outDir);
       // The dictionary (dict/) is large and only needed by language projects: it is cached
       // on first use instead (see sw-template.js).
-      const precache = files.filter((f) => !f.endsWith('.map') && f !== 'sw.js' && !f.startsWith('dict/') && f !== 'licenses.txt').sort();
+      const precache = files.filter((f) => !f.endsWith('.map') && f !== 'sw.js' && !f.startsWith('dict/') && f !== 'licenses.txt' && !f.includes('TwemojiCountryFlags')).sort();
       const template = await fs.readFile(path.resolve(import.meta.dirname, 'src/pwa/sw-template.js'), 'utf8');
       // The worker's own code counts too: a fix in sw-template.js alone must give a new version.
       const hash = createHash('sha256').update(template);

@@ -22,7 +22,190 @@
   import { apply, current, exportCurrent, forget, undo } from '../lib/stores/project.svelte';
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
-  import { plural } from '../lib/util/format';
+  import { messages } from '../lib/i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      back: 'Back to library',
+      exportFile: 'Export file',
+      projectSettings: 'Project settings',
+      name: 'Name',
+      icon: 'Icon',
+      colour: 'Colour',
+      newPerDay: 'New cards per day',
+      reviewsPerDay: 'Maximum reviews per day',
+      retention: (pct: number) => `Desired retention: ${pct} %`,
+      retentionHint: 'Higher means more reviews and better memory. 90 % is a good default.',
+      deleteProject: 'Delete project',
+      removeFromLibrary: 'Remove from library',
+      cancel: 'Cancel',
+      save: 'Save',
+      backups: 'Backups',
+      saved: 'Project settings saved',
+      deleted: (what: string) => `Deleted "${what}"`,
+      undo: 'Undo',
+      confirmDelete: (name: string) => `Delete "${name}" from this browser? This cannot be undone. Export a file first if you want to keep it.`,
+      confirmRemove: (name: string) => `Remove "${name}" from your library? The file on your device is not deleted.`,
+      projectDeleted: 'Project deleted',
+      removedFromLibrary: 'Removed from library',
+      read: 'Read',
+      readHint: 'Paste a text — an article, a chat, song lyrics — and tap any word to see its meaning, pronunciation and examples.',
+      texts: (n: number) => (n === 1 ? '1 text' : `${n} texts`),
+      words: 'Words',
+      wordsHint: 'Every word you marked while reading. Copy them or turn them into cards.',
+      wordCount: (n: number, learn: number) => `${n === 1 ? '1 word' : `${n} words`} · ${learn} to learn`,
+      startTitle: 'How to start',
+      langSteps: [
+        'Read a text: paste something in the language you are learning.',
+        'Tap words you don’t know, mark them “To learn” and make cards.',
+        'Study a few minutes every day — the app shows each card at the right time.',
+      ],
+      generalSteps: [
+        'Add cards: a question on the front, the answer on the back.',
+        'Study a few minutes every day — the app shows each card at the right time.',
+      ],
+      readText: 'Read a text',
+      addCards: 'Add cards',
+      new: 'New',
+      learning: 'Learning',
+      due: 'Due',
+      studyNow: (n: number) => `Study now (${n})`,
+      addFirst: 'Add your first cards',
+      allDone: 'All done for today ✓',
+      comeBack: 'Come back tomorrow.',
+      cards: (n: number) => (n === 1 ? '1 card' : `${n} cards`),
+      reviews: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
+      streak: (n: number) => `${n}-day streak`,
+      notes: 'Notes',
+      add: 'Add',
+      filterNotes: 'Filter notes',
+      filterPlaceholder: 'Filter notes…',
+      edit: 'Edit',
+      delete: 'Delete',
+      noMatch: (f: string) => `No notes match "${f}".`,
+      noNotes: 'No notes yet. Each note becomes one or more cards — a language note creates cards in both directions.',
+    },
+    de: {
+      back: 'Zurück zur Bibliothek',
+      exportFile: 'Datei exportieren',
+      projectSettings: 'Projekteinstellungen',
+      name: 'Name',
+      icon: 'Symbol',
+      colour: 'Farbe',
+      newPerDay: 'Neue Karten pro Tag',
+      reviewsPerDay: 'Höchstens Wiederholungen pro Tag',
+      retention: (pct) => `Gewünschte Merkquote: ${pct} %`,
+      retentionHint: 'Höher heißt mehr Wiederholungen und besseres Behalten. 90 % ist ein guter Standardwert.',
+      deleteProject: 'Projekt löschen',
+      removeFromLibrary: 'Aus der Bibliothek entfernen',
+      cancel: 'Abbrechen',
+      save: 'Speichern',
+      backups: 'Sicherungen',
+      saved: 'Projekteinstellungen gespeichert',
+      deleted: (what) => `„${what}“ gelöscht`,
+      undo: 'Rückgängig',
+      confirmDelete: (name) => `„${name}“ aus diesem Browser löschen? Das lässt sich nicht rückgängig machen. Exportiere vorher eine Datei, wenn du es behalten willst.`,
+      confirmRemove: (name) => `„${name}“ aus deiner Bibliothek entfernen? Die Datei auf deinem Gerät bleibt erhalten.`,
+      projectDeleted: 'Projekt gelöscht',
+      removedFromLibrary: 'Aus der Bibliothek entfernt',
+      read: 'Lesen',
+      readHint: 'Füge einen Text ein – einen Artikel, einen Chat, einen Songtext – und tippe auf ein Wort, um Bedeutung, Aussprache und Beispiele zu sehen.',
+      texts: (n) => (n === 1 ? '1 Text' : `${n} Texte`),
+      words: 'Wörter',
+      wordsHint: 'Alle Wörter, die du beim Lesen markiert hast. Kopiere sie oder mach Karten daraus.',
+      wordCount: (n, learn) => `${n === 1 ? '1 Wort' : `${n} Wörter`} · ${learn} zu lernen`,
+      startTitle: 'So fängst du an',
+      langSteps: [
+        'Lies einen Text: Füge etwas in der Sprache ein, die du lernst.',
+        'Tippe auf Wörter, die du nicht kennst, markiere sie mit „Zu lernen“ und erstelle Karten.',
+        'Lerne jeden Tag ein paar Minuten – die App zeigt dir jede Karte zur richtigen Zeit.',
+      ],
+      generalSteps: [
+        'Füge Karten hinzu: vorne eine Frage, hinten die Antwort.',
+        'Lerne jeden Tag ein paar Minuten – die App zeigt dir jede Karte zur richtigen Zeit.',
+      ],
+      readText: 'Text lesen',
+      addCards: 'Karten hinzufügen',
+      new: 'Neu',
+      learning: 'Lernen',
+      due: 'Fällig',
+      studyNow: (n) => `Jetzt lernen (${n})`,
+      addFirst: 'Erste Karten hinzufügen',
+      allDone: 'Für heute fertig ✓',
+      comeBack: 'Komm morgen wieder.',
+      cards: (n) => (n === 1 ? '1 Karte' : `${n} Karten`),
+      reviews: (n) => (n === 1 ? '1 Wiederholung' : `${n} Wiederholungen`),
+      streak: (n) => (n === 1 ? '1 Tag in Folge' : `${n} Tage in Folge`),
+      notes: 'Notizen',
+      add: 'Hinzufügen',
+      filterNotes: 'Notizen filtern',
+      filterPlaceholder: 'Notizen filtern…',
+      edit: 'Bearbeiten',
+      delete: 'Löschen',
+      noMatch: (f) => `Keine Notiz passt zu „${f}“.`,
+      noNotes: 'Noch keine Notizen. Aus jeder Notiz werden eine oder mehrere Karten – eine Sprachnotiz erzeugt Karten in beide Richtungen.',
+    },
+    zh: {
+      back: '返回资料库',
+      exportFile: '导出文件',
+      projectSettings: '项目设置',
+      name: '名称',
+      icon: '图标',
+      colour: '颜色',
+      newPerDay: '每天新卡片数',
+      reviewsPerDay: '每天最多复习数',
+      retention: (pct) => `目标记忆率：${pct}%`,
+      retentionHint: '越高复习越多，记得越牢。90% 是不错的默认值。',
+      deleteProject: '删除项目',
+      removeFromLibrary: '从资料库移除',
+      cancel: '取消',
+      save: '保存',
+      backups: '备份',
+      saved: '项目设置已保存',
+      deleted: (what) => `已删除“${what}”`,
+      undo: '撤销',
+      confirmDelete: (name) => `要从此浏览器删除“${name}”吗？此操作无法撤销。如需保留，请先导出文件。`,
+      confirmRemove: (name) => `要从资料库移除“${name}”吗？设备上的文件不会被删除。`,
+      projectDeleted: '项目已删除',
+      removedFromLibrary: '已从资料库移除',
+      read: '阅读',
+      readHint: '粘贴一段文本（文章、聊天记录、歌词都可以），点击任意词语即可查看释义、发音和例句。',
+      texts: (n) => `${n} 篇文本`,
+      words: '词语',
+      wordsHint: '你在阅读时标记的所有词语，可以复制或制作成卡片。',
+      wordCount: (n, learn) => `${n} 个词语 · ${learn} 个要学`,
+      startTitle: '如何开始',
+      langSteps: [
+        '阅读文本：粘贴一段你正在学习的语言的文字。',
+        '点击不认识的词语，标记为“要学”，然后制作卡片。',
+        '每天学习几分钟——应用会在合适的时间展示每张卡片。',
+      ],
+      generalSteps: [
+        '添加卡片：正面写问题，背面写答案。',
+        '每天学习几分钟——应用会在合适的时间展示每张卡片。',
+      ],
+      readText: '阅读文本',
+      addCards: '添加卡片',
+      new: '新卡片',
+      learning: '学习中',
+      due: '待复习',
+      studyNow: (n) => `开始学习（${n}）`,
+      addFirst: '添加第一批卡片',
+      allDone: '今天完成了 ✓',
+      comeBack: '明天再来吧。',
+      cards: (n) => `${n} 张卡片`,
+      reviews: (n) => `${n} 次复习`,
+      streak: (n) => `连续 ${n} 天`,
+      notes: '笔记',
+      add: '添加',
+      filterNotes: '筛选笔记',
+      filterPlaceholder: '筛选笔记…',
+      edit: '编辑',
+      delete: '删除',
+      noMatch: (f) => `没有符合“${f}”的笔记。`,
+      noNotes: '还没有笔记。每条笔记会生成一张或多张卡片——语言笔记会生成双向卡片。',
+    },
+  });
 
   let { id }: { id: string } = $props();
 
@@ -46,17 +229,22 @@
     const h = p.handle;
     const isLang = language;
     void (async () => {
-      overview = await core.overview(h, Date.now());
-      notes = await core.notes(h, f, 200);
+      const ov = await core.overview(h, Date.now());
+      const ns = await core.notes(h, f, 200);
+      // Load the language data before showing anything, so the "How to start" box does not
+      // flash for a project that already has texts.
       if (isLang) {
         words = await core.words(h);
         textCount = (await core.texts(h)).length;
       }
+      notes = ns;
+      overview = ov;
     })();
   });
 
   const q = $derived(overview?.queue.counts);
   const toStudy = $derived(q ? q.new + q.learning + q.review : 0);
+  const showStart = $derived(!!overview && overview.cards === 0 && (!language || textCount === 0));
 
   async function openSettings() {
     if (!p) return;
@@ -79,7 +267,7 @@
         desiredRetention: Number(settings.desiredRetention),
       });
       showSettings = false;
-      toast('Project settings saved', { kind: 'success' });
+      toast(m.t.saved, { kind: 'success' });
     } catch (err) {
       toast(errorMessage(err), { kind: 'error' });
     }
@@ -88,7 +276,7 @@
   async function deleteNote(row: NoteRow) {
     try {
       await apply({ type: 'deleteNote', id: row.id });
-      toast(`Deleted "${row.sortText}"`, { action: { label: 'Undo', run: () => void undo() } });
+      toast(m.t.deleted(row.sortText), { action: { label: m.t.undo, run: () => void undo() } });
     } catch (err) {
       toast(errorMessage(err), { kind: 'error' });
     }
@@ -105,12 +293,10 @@
   async function removeProject() {
     if (!p) return;
     const inBrowser = p.location.type === 'browser';
-    const msg = inBrowser
-      ? `Delete "${p.manifest.name}" from this browser? This cannot be undone. Export a file first if you want to keep it.`
-      : `Remove "${p.manifest.name}" from your library? The file on your device is not deleted.`;
+    const msg = inBrowser ? m.t.confirmDelete(p.manifest.name) : m.t.confirmRemove(p.manifest.name);
     if (!confirm(msg)) return;
     await forget(p.projectId);
-    toast(inBrowser ? 'Project deleted' : 'Removed from library');
+    toast(inBrowser ? m.t.projectDeleted : m.t.removedFromLibrary);
     go('/');
   }
 </script>
@@ -119,10 +305,10 @@
   <section class="page" style:--project={p.manifest.color}>
     <header class="head glass" style:--tint={p.manifest.color}>
       <div class="top">
-        <IconButton label="Back to library" href="#/"><ChevronLeft /></IconButton>
+        <IconButton label={m.t.back} href="#/"><ChevronLeft /></IconButton>
         <div class="spacer"></div>
-        <IconButton label="Export file" onclick={exportFile}><FileDown size={20} /></IconButton>
-        <IconButton label="Project settings" onclick={openSettings} aria-expanded={showSettings}><Settings size={20} /></IconButton>
+        <IconButton label={m.t.exportFile} onclick={exportFile}><FileDown size={20} /></IconButton>
+        <IconButton label={m.t.projectSettings} onclick={openSettings} aria-expanded={showSettings}><Settings size={20} /></IconButton>
       </div>
       <div class="title">
         <span class="icon" aria-hidden="true">{p.manifest.icon}</span>
@@ -136,62 +322,84 @@
 
     {#if showSettings && settings}
       <form class="panel settings" onsubmit={saveSettings}>
-        <h2>Project settings</h2>
+        <h2>{m.t.projectSettings}</h2>
         <div class="grid2">
-          <label>Name <input type="text" bind:value={editName} maxlength="120" /></label>
-          <label>Icon <input type="text" bind:value={editIcon} maxlength="8" /></label>
-          <label>Colour <input type="color" bind:value={editColor} /></label>
-          <label>New cards per day <input type="number" min="0" max="9999" bind:value={settings.newPerDay} /></label>
-          <label>Maximum reviews per day <input type="number" min="0" max="99999" bind:value={settings.reviewsPerDay} /></label>
+          <label>{m.t.name} <input type="text" bind:value={editName} maxlength="120" /></label>
+          <label>{m.t.icon} <input type="text" bind:value={editIcon} maxlength="8" /></label>
+          <label>{m.t.colour} <input type="color" bind:value={editColor} /></label>
+          <label>{m.t.newPerDay} <input type="number" min="0" max="9999" bind:value={settings.newPerDay} /></label>
+          <label>{m.t.reviewsPerDay} <input type="number" min="0" max="99999" bind:value={settings.reviewsPerDay} /></label>
           <label>
-            Desired retention: {Math.round(settings.desiredRetention * 100)} %
+            {m.t.retention(Math.round(settings.desiredRetention * 100))}
             <input type="range" min="0.7" max="0.99" step="0.01" bind:value={settings.desiredRetention} />
-            <span class="muted small">Higher means more reviews and better memory. 90 % is a good default.</span>
+            <span class="muted small">{m.t.retentionHint}</span>
           </label>
         </div>
         <div class="row-actions">
-          <Button variant="danger" onclick={removeProject}><Trash2 size={18} /> {p.location.type === 'browser' ? 'Delete project' : 'Remove from library'}</Button>
+          <Button variant="danger" onclick={removeProject}><Trash2 size={18} /> {p.location.type === 'browser' ? m.t.deleteProject : m.t.removeFromLibrary}</Button>
           <span class="spacer"></span>
-          <Button variant="ghost" onclick={() => (showSettings = false)}>Cancel</Button>
-          <Button variant="primary" type="submit">Save</Button>
+          <Button variant="ghost" onclick={() => (showSettings = false)}>{m.t.cancel}</Button>
+          <Button variant="primary" type="submit">{m.t.save}</Button>
         </div>
         <details class="backups-box">
-          <summary>Backups</summary>
+          <summary>{m.t.backups}</summary>
           <Backups projectId={p.projectId} />
         </details>
       </form>
+    {/if}
+
+    {#if showStart}
+      <div class="start panel">
+        <h2>{m.t.startTitle}</h2>
+        <ol class="steps">
+          {#each language ? m.t.langSteps : m.t.generalSteps as step, i (i)}
+            <li><span class="step-n" aria-hidden="true">{i + 1}</span><span>{step}</span></li>
+          {/each}
+        </ol>
+        {#if language}
+          <Button variant="primary" href="#/p/{id}/read"><BookOpen size={18} /> {m.t.readText}</Button>
+        {:else}
+          <Button variant="primary" href="#/p/{id}/add"><Plus size={18} /> {m.t.addCards}</Button>
+        {/if}
+      </div>
     {/if}
 
     {#if language}
       <div class="lang">
         <a class="act panel" href="#/p/{id}/read">
           <span class="ai"><BookOpen size={22} /></span>
-          <span class="at"><strong>Read</strong><span class="muted">{textCount ? plural(textCount, 'text') : 'Paste a text, tap words'}</span></span>
+          <span class="at">
+            <strong>{m.t.read}{#if textCount}<span class="count">{m.t.texts(textCount)}</span>{/if}</strong>
+            <span class="muted">{m.t.readHint}</span>
+          </span>
         </a>
         <a class="act panel" href="#/p/{id}/words">
           <span class="ai"><Bookmark size={22} /></span>
-          <span class="at"><strong>Words</strong><span class="muted">{words.length ? `${plural(words.length, 'word')} · ${words.filter((w) => w.status === 'learn' || w.status === 'hard').length} to learn` : 'Your saved words'}</span></span>
+          <span class="at">
+            <strong>{m.t.words}{#if words.length}<span class="count">{m.t.wordCount(words.length, words.filter((w) => w.status === 'learn' || w.status === 'hard').length)}</span>{/if}</strong>
+            <span class="muted">{m.t.wordsHint}</span>
+          </span>
         </a>
       </div>
     {/if}
 
     <div class="study panel">
       <div class="nums">
-        <div class="num new"><span class="n">{q?.new ?? '–'}</span><span class="l">New</span></div>
-        <div class="num learn"><span class="n">{q?.learning ?? '–'}</span><span class="l">Learning</span></div>
-        <div class="num due"><span class="n">{q?.review ?? '–'}</span><span class="l">Due</span></div>
+        <div class="num new"><span class="n">{q?.new ?? '–'}</span><span class="l">{m.t.new}</span></div>
+        <div class="num learn"><span class="n">{q?.learning ?? '–'}</span><span class="l">{m.t.learning}</span></div>
+        <div class="num due"><span class="n">{q?.review ?? '–'}</span><span class="l">{m.t.due}</span></div>
       </div>
       {#if toStudy > 0}
-        <Button variant="primary" size="l" block href="#/p/{id}/review"><Play size={18} fill="currentColor" /> Study now ({toStudy})</Button>
+        <Button variant="primary" size="l" block href="#/p/{id}/review"><Play size={18} fill="currentColor" /> {m.t.studyNow(toStudy)}</Button>
       {:else if overview && overview.cards === 0}
-        <Button variant="primary" size="l" block href="#/p/{id}/add"><Plus size={20} /> Add your first cards</Button>
+        {#if !showStart}<Button variant="primary" size="l" block href="#/p/{id}/add"><Plus size={20} /> {m.t.addFirst}</Button>{/if}
       {:else}
-        <p class="done">All done for today ✓ <span class="muted">Come back tomorrow.</span></p>
+        <p class="done">{m.t.allDone} <span class="muted">{m.t.comeBack}</span></p>
       {/if}
       {#if overview}
         <div class="stats muted">
-          <span>{plural(overview.cards, 'card')}</span>·<span>{plural(overview.reviewsTotal, 'review')}</span>
-          {#if overview.streak}·<span class="streak"><Flame size={14} /> {overview.streak}-day streak</span>{/if}
+          <span>{m.t.cards(overview.cards)}</span>·<span>{m.t.reviews(overview.reviewsTotal)}</span>
+          {#if overview.streak}·<span class="streak"><Flame size={14} /> {m.t.streak(overview.streak)}</span>{/if}
         </div>
         <Sparkline values={overview.forecast} />
       {/if}
@@ -199,14 +407,14 @@
 
     <div class="notes panel">
       <div class="notes-head">
-        <h2>Notes</h2>
-        <Button variant="primary" size="s" href="#/p/{id}/add"><Plus size={16} /> Add</Button>
+        <h2>{m.t.notes}</h2>
+        <Button variant="primary" size="s" href="#/p/{id}/add"><Plus size={16} /> {m.t.add}</Button>
       </div>
       {#if overview && overview.notes > 0}
         <label class="search">
           <Search size={16} aria-hidden="true" />
-          <span class="visually-hidden">Filter notes</span>
-          <input type="search" placeholder="Filter notes…" bind:value={filter} />
+          <span class="visually-hidden">{m.t.filterNotes}</span>
+          <input type="search" placeholder={m.t.filterPlaceholder} bind:value={filter} />
         </label>
         <ul>
           {#each notes as row (row.id)}
@@ -216,15 +424,15 @@
                 <span class="t2 muted">{row.secondText}</span>
               </a>
               <span class="tags">{#each row.tags.slice(0, 3) as t (t)}<span class="tag">{t}</span>{/each}</span>
-              <IconButton label="Edit" href="#/p/{id}/edit/{row.id}"><Pencil size={16} /></IconButton>
-              <IconButton label="Delete" onclick={() => deleteNote(row)}><Trash2 size={16} /></IconButton>
+              <IconButton label={m.t.edit} href="#/p/{id}/edit/{row.id}"><Pencil size={16} /></IconButton>
+              <IconButton label={m.t.delete} onclick={() => deleteNote(row)}><Trash2 size={16} /></IconButton>
             </li>
           {:else}
-            <li class="muted empty">No notes match "{filter}".</li>
+            <li class="muted empty">{m.t.noMatch(filter)}</li>
           {/each}
         </ul>
       {:else}
-        <p class="muted">No notes yet. Each note becomes one or more cards — a language note creates cards in both directions.</p>
+        <p class="muted">{m.t.noNotes}</p>
       {/if}
     </div>
   </section>
@@ -237,7 +445,13 @@
   .act:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); }
   .act .ai { width: 48px; height: 48px; flex: none; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--project) 16%, transparent); color: var(--project); }
   .at { display: flex; flex-direction: column; min-width: 0; }
-  .at .muted { font-size: .8125rem; }
+  .at .muted { font-size: .8125rem; line-height: 1.4; }
+  .at strong { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); }
+  .count { font-size: .75rem; font-weight: 550; color: var(--project); }
+  .start { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); border-color: color-mix(in srgb, var(--project) 35%, var(--border)); background: linear-gradient(150deg, color-mix(in srgb, var(--project) 8%, transparent), transparent 70%), var(--surface); }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+  .steps li { display: flex; align-items: flex-start; gap: var(--space-3); border: 0; }
+  .step-n { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: .8125rem; font-weight: 650; background: color-mix(in srgb, var(--project) 16%, transparent); color: var(--project); }
   .backups-box { border-top: 1px solid var(--border); padding-top: var(--space-3); }
   .backups-box summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; }
   .page { max-width: 880px; margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); }

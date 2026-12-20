@@ -1,6 +1,13 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
 <script lang="ts">
+  import { messages } from '../i18n/i18n.svelte';
   import { dismiss, toasts } from '../stores/toast.svelte';
+
+  const m = messages({
+    en: { dismiss: 'Dismiss' },
+    de: { dismiss: 'Ausblenden' },
+    zh: { dismiss: '关闭' },
+  });
 </script>
 
 <div class="toasts" role="status" aria-live="polite">
@@ -10,7 +17,7 @@
       {#if t.action}
         <button type="button" class="action" onclick={() => { t.action?.run(); dismiss(t.id); }}>{t.action.label}</button>
       {/if}
-      <button type="button" class="close" aria-label="Dismiss" onclick={() => dismiss(t.id)}>×</button>
+      <button type="button" class="close" aria-label={m.t.dismiss} onclick={() => dismiss(t.id)}>×</button>
     </div>
   {/each}
 </div>

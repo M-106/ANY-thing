@@ -19,7 +19,126 @@
   import { prefs, savePrefs } from '../lib/stores/prefs.svelte';
   import { apply, current, undo } from '../lib/stores/project.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
-  import { plural } from '../lib/util/format';
+  import { localeTag, messages } from '../lib/i18n/i18n.svelte';
+  import { posText } from '../lib/language/wordtype';
+
+  const m = messages({
+    en: {
+      back: 'Back to project',
+      title: 'Words',
+      read: 'Read',
+      noWords: 'No words yet.',
+      noWordsHint: 'Open a text in the reader, tap a word and mark it as “To learn” or “Difficult”, or add a note. It shows up here — ready to copy or to turn into cards.',
+      readText: 'Read a text',
+      filterStatus: 'Filter by status',
+      all: 'All',
+      searchWords: 'Search words',
+      searchPh: 'Search words, meanings, notes…',
+      filterText: 'Filter by text',
+      allTexts: 'All texts',
+      selected: (n: number) => `${n} selected`,
+      selectAll: 'Select all',
+      copyFormat: 'Copy format',
+      copySelected: 'Copy selected',
+      copyN: (n: number) => (n === 1 ? 'Copy 1 word' : `Copy ${n} words`),
+      cards: 'Cards',
+      select: (w: string) => `Select ${w}`,
+      hasCard: 'Has a card',
+      copyWord: (w: string) => `Copy ${w}`,
+      from: (t: string) => `from “${t}”`,
+      listen: 'Listen',
+      statusLabel: 'Status',
+      meaning: 'Meaning',
+      note: 'Note',
+      remove: 'Remove',
+      makeCard: 'Make card',
+      editCard: 'Edit card',
+      save: 'Save',
+      noMatch: 'No words match.',
+      copied: (n: number) => (n === 1 ? 'Copied 1 word' : `Copied ${n} words`),
+      removed: (w: string) => `Removed "${w}"`,
+      undo: 'Undo',
+      created: (n: number) => (n === 1 ? 'Created 1 card from 1 word' : `Created ${n} cards from ${n} words`),
+      already: 'These words already have cards.',
+    },
+    de: {
+      back: 'Zurück zum Projekt',
+      title: 'Wörter',
+      read: 'Lesen',
+      noWords: 'Noch keine Wörter.',
+      noWordsHint: 'Öffne einen Text zum Lesen, tippe auf ein Wort und markiere es mit „Zu lernen“ oder „Schwierig“, oder schreib eine Notiz. Dann erscheint es hier – bereit zum Kopieren oder als Karte.',
+      readText: 'Text lesen',
+      filterStatus: 'Nach Status filtern',
+      all: 'Alle',
+      searchWords: 'Wörter suchen',
+      searchPh: 'Wörter, Bedeutungen, Notizen suchen…',
+      filterText: 'Nach Text filtern',
+      allTexts: 'Alle Texte',
+      selected: (n) => `${n} ausgewählt`,
+      selectAll: 'Alle auswählen',
+      copyFormat: 'Kopierformat',
+      copySelected: 'Auswahl kopieren',
+      copyN: (n) => (n === 1 ? '1 Wort kopieren' : `${n} Wörter kopieren`),
+      cards: 'Karten',
+      select: (w) => `${w} auswählen`,
+      hasCard: 'Hat eine Karte',
+      copyWord: (w) => `${w} kopieren`,
+      from: (t) => `aus „${t}“`,
+      listen: 'Anhören',
+      statusLabel: 'Status',
+      meaning: 'Bedeutung',
+      note: 'Notiz',
+      remove: 'Entfernen',
+      makeCard: 'Karte erstellen',
+      editCard: 'Karte bearbeiten',
+      save: 'Speichern',
+      noMatch: 'Keine passenden Wörter.',
+      copied: (n) => (n === 1 ? '1 Wort kopiert' : `${n} Wörter kopiert`),
+      removed: (w) => `„${w}“ entfernt`,
+      undo: 'Rückgängig',
+      created: (n) => (n === 1 ? '1 Karte aus 1 Wort erstellt' : `${n} Karten aus ${n} Wörtern erstellt`),
+      already: 'Diese Wörter haben schon Karten.',
+    },
+    zh: {
+      back: '返回项目',
+      title: '词语',
+      read: '阅读',
+      noWords: '还没有词语。',
+      noWordsHint: '在阅读中打开一篇文本，点击词语并标记为“要学”或“困难”，或者添加备注。它就会出现在这里——可以复制，也可以制作成卡片。',
+      readText: '阅读文本',
+      filterStatus: '按状态筛选',
+      all: '全部',
+      searchWords: '搜索词语',
+      searchPh: '搜索词语、释义、备注…',
+      filterText: '按文本筛选',
+      allTexts: '全部文本',
+      selected: (n) => `已选 ${n} 个`,
+      selectAll: '全选',
+      copyFormat: '复制格式',
+      copySelected: '复制所选',
+      copyN: (n) => `复制 ${n} 个词语`,
+      cards: '卡片',
+      select: (w) => `选择 ${w}`,
+      hasCard: '已有卡片',
+      copyWord: (w) => `复制 ${w}`,
+      from: (t) => `来自“${t}”`,
+      listen: '收听',
+      statusLabel: '状态',
+      meaning: '释义',
+      note: '备注',
+      remove: '移除',
+      makeCard: '制作卡片',
+      editCard: '编辑卡片',
+      save: '保存',
+      noMatch: '没有匹配的词语。',
+      copied: (n) => `已复制 ${n} 个词语`,
+      removed: (w) => `已移除“${w}”`,
+      undo: '撤销',
+      created: (n) => `已从 ${n} 个词语制作 ${n} 张卡片`,
+      already: '这些词语已经有卡片了。',
+    },
+  });
+
 
   let { id }: { id: string } = $props();
 
@@ -75,7 +194,7 @@
     if (!list.length) return;
     try {
       await copyText(formatWords(list, prefs.copyFormat));
-      toast(`Copied ${plural(list.length, 'word')}`);
+      toast(m.t.copied(list.length));
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
     }
@@ -92,7 +211,7 @@
   async function remove(w: Word) {
     try {
       await apply({ type: 'deleteWord', word: w.word, lang: w.lang });
-      toast(`Removed "${w.word}"`, { action: { label: 'Undo', run: () => void undo() } });
+      toast(m.t.removed(w.word), { action: { label: m.t.undo, run: () => void undo() } });
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
     }
@@ -115,8 +234,8 @@
       }
     }
     making = false;
-    if (made) toast(`Created ${plural(made, 'card')} from ${plural(made, 'word')}`, { kind: 'success' });
-    else toast('These words already have cards.');
+    if (made) toast(m.t.created(made), { kind: 'success' });
+    else toast(m.t.already);
   }
 
   function expand(w: Word) {
@@ -140,27 +259,27 @@
     savePrefs();
   }
 
-  const FILTERS: ['all' | WordStatus, string][] = [['all', 'All'], ['learn', STATUS_LABELS.learn], ['hard', STATUS_LABELS.hard], ['known', STATUS_LABELS.known], ['', STATUS_LABELS['']]];
+  const FILTERS = $derived<['all' | WordStatus, string][]>([['all', m.t.all], ['learn', STATUS_LABELS.learn], ['hard', STATUS_LABELS.hard], ['known', STATUS_LABELS.known], ['', STATUS_LABELS['']]]);
 </script>
 
 {#if p}
   <section class="page" style:--project={p.manifest.color}>
     <header class="bar">
-      <IconButton label="Back to project" href="#/p/{id}"><ChevronLeft /></IconButton>
-      <h1>Words</h1>
+      <IconButton label={m.t.back} href="#/p/{id}"><ChevronLeft /></IconButton>
+      <h1>{m.t.title}</h1>
       <span class="spacer"></span>
-      <Button size="s" href="#/p/{id}/read"><BookOpen size={16} /> Read</Button>
+      <Button size="s" href="#/p/{id}/read"><BookOpen size={16} /> {m.t.read}</Button>
     </header>
 
     {#if words.length === 0}
       <div class="panel empty">
-        <p><strong>No words yet.</strong></p>
-        <p class="muted">Open a text in the reader, tap a word and mark it as “To learn” or “Difficult”, or add a note. It shows up here — ready to copy or to turn into cards.</p>
-        <Button variant="primary" href="#/p/{id}/read"><BookOpen size={18} /> Read a text</Button>
+        <p><strong>{m.t.noWords}</strong></p>
+        <p class="muted">{m.t.noWordsHint}</p>
+        <Button variant="primary" href="#/p/{id}/read"><BookOpen size={18} /> {m.t.readText}</Button>
       </div>
     {:else}
       <div class="panel filters">
-        <div class="chips" role="group" aria-label="Filter by status">
+        <div class="chips" role="group" aria-label={m.t.filterStatus}>
           {#each FILTERS as [v, label] (v)}
             {#if v === 'all' || counts[v]}
               <button type="button" class="chip" class:on={status === v} aria-pressed={status === v} onclick={() => (status = v)}>{label} <span class="muted">{counts[v] ?? 0}</span></button>
@@ -170,24 +289,24 @@
         <div class="row">
           <label class="search">
             <Search size={16} aria-hidden="true" />
-            <span class="visually-hidden">Search words</span>
-            <input type="search" placeholder="Search words, meanings, notes…" bind:value={query} />
+            <span class="visually-hidden">{m.t.searchWords}</span>
+            <input type="search" placeholder={m.t.searchPh} bind:value={query} />
           </label>
           {#if texts.length}
-            <select bind:value={source} aria-label="Filter by text">
-              <option value="">All texts</option>
+            <select bind:value={source} aria-label={m.t.filterText}>
+              <option value="">{m.t.allTexts}</option>
               {#each texts as t (t.id)}<option value={t.id}>{t.title}</option>{/each}
             </select>
           {/if}
         </div>
         <div class="row copyrow">
-          <label class="check"><input type="checkbox" checked={shown.length > 0 && selection.length === shown.length} indeterminate={selection.length > 0 && selection.length < shown.length} onchange={toggleAll} /> {selection.length ? `${selection.length} selected` : 'Select all'}</label>
+          <label class="check"><input type="checkbox" checked={shown.length > 0 && selection.length === shown.length} indeterminate={selection.length > 0 && selection.length < shown.length} onchange={toggleAll} /> {selection.length ? m.t.selected(selection.length) : m.t.selectAll}</label>
           <span class="spacer"></span>
-          <select value={prefs.copyFormat} onchange={(e) => setFormat(e.currentTarget.value)} aria-label="Copy format" title={COPY_FORMATS.find((f) => f.value === prefs.copyFormat)?.hint}>
+          <select value={prefs.copyFormat} onchange={(e) => setFormat(e.currentTarget.value)} aria-label={m.t.copyFormat} title={COPY_FORMATS.find((f) => f.value === prefs.copyFormat)?.hint}>
             {#each COPY_FORMATS as f (f.value)}<option value={f.value}>{f.label}</option>{/each}
           </select>
-          <Button size="s" variant="primary" onclick={() => copy(selection.length ? selection : shown)} disabled={!shown.length}><Copy size={16} /> Copy {selection.length ? 'selected' : plural(shown.length, 'word')}</Button>
-          {#if nt}<Button size="s" onclick={() => makeCards(selection.length ? selection : shown)} disabled={!shown.length || making}><Plus size={16} /> Cards</Button>{/if}
+          <Button size="s" variant="primary" onclick={() => copy(selection.length ? selection : shown)} disabled={!shown.length}><Copy size={16} /> {selection.length ? m.t.copySelected : m.t.copyN(shown.length)}</Button>
+          {#if nt}<Button size="s" onclick={() => makeCards(selection.length ? selection : shown)} disabled={!shown.length || making}><Plus size={16} /> {m.t.cards}</Button>{/if}
         </div>
       </div>
 
@@ -195,46 +314,46 @@
         {#each shown as w (w.id)}
           <li class:open={open === w.id}>
             <div class="line">
-              <input type="checkbox" checked={checked.has(w.id)} onchange={() => toggle(w)} aria-label="Select {w.word}" />
+              <input type="checkbox" checked={checked.has(w.id)} onchange={() => toggle(w)} aria-label={m.t.select(w.word)} />
               <button type="button" class="main" onclick={() => expand(w)} aria-expanded={open === w.id}>
                 <span class="w" lang={w.lang}>{w.word}</span>
                 {#if w.pron}<span class="pron">{w.pron}</span>{/if}
                 <span class="m">{w.meaning}</span>
               </button>
               <span class="st st-{w.status || 'saved'}">{STATUS_LABELS[w.status]}</span>
-              {#if w.noteId}<span class="card" title="Has a card">🂠</span>{/if}
-              <IconButton label="Copy {w.word}" onclick={() => copy([w])}><Copy size={16} /></IconButton>
+              {#if w.noteId}<span class="card" title={m.t.hasCard}>🂠</span>{/if}
+              <IconButton label={m.t.copyWord(w.word)} onclick={() => copy([w])}><Copy size={16} /></IconButton>
             </div>
             {#if open === w.id}
               <form class="detail" onsubmit={(e) => saveEdit(e, w)}>
                 <div class="meta muted">
-                  {#if w.pos}<span>{w.pos}</span>{/if}
-                  {#if w.source && textTitle.get(w.source)}<a href="#/p/{id}/read/{w.source}">from “{textTitle.get(w.source)}”</a>{/if}
-                  <span>{new Date(w.created).toLocaleDateString()}</span>
-                  {#if canSpeak}<IconButton label="Listen" onclick={() => speak(w.word, w.lang)}><Volume2 size={16} /></IconButton>{/if}
+                  {#if w.pos}<span>{posText(w.pos)}</span>{/if}
+                  {#if w.source && textTitle.get(w.source)}<a href="#/p/{id}/read/{w.source}">{m.t.from(textTitle.get(w.source) ?? '')}</a>{/if}
+                  <span>{new Date(w.created).toLocaleDateString(localeTag())}</span>
+                  {#if canSpeak}<IconButton label={m.t.listen} onclick={() => speak(w.word, w.lang)}><Volume2 size={16} /></IconButton>{/if}
                 </div>
-                <div class="status" role="group" aria-label="Status">
+                <div class="status" role="group" aria-label={m.t.statusLabel}>
                   {#each ['learn', 'hard', 'known'] as const as s (s)}
                     <button type="button" class="chip" class:on={w.status === s} aria-pressed={w.status === s} onclick={() => save(w, { status: w.status === s ? '' : s })}>{STATUS_LABELS[s]}</button>
                   {/each}
                 </div>
-                <label>Meaning <textarea rows="2" bind:value={editMeaning} maxlength="4000"></textarea></label>
+                <label>{m.t.meaning} <textarea rows="2" bind:value={editMeaning} maxlength="4000"></textarea></label>
                 {#if w.examples.length}
                   <div class="examples">{#each w.examples as x, i (i)}<div lang={w.lang}>{x}</div>{/each}</div>
                 {/if}
-                <label>Note <textarea rows="2" bind:value={editNote} maxlength="4000"></textarea></label>
+                <label>{m.t.note} <textarea rows="2" bind:value={editNote} maxlength="4000"></textarea></label>
                 <div class="row">
-                  <Button size="s" variant="danger" onclick={() => remove(w)}><Trash2 size={16} /> Remove</Button>
+                  <Button size="s" variant="danger" onclick={() => remove(w)}><Trash2 size={16} /> {m.t.remove}</Button>
                   <span class="spacer"></span>
-                  {#if nt && !w.noteId}<Button size="s" onclick={() => makeCards([w])} disabled={making}><Plus size={16} /> Make card</Button>{/if}
-                  {#if w.noteId}<Button size="s" href="#/p/{id}/edit/{w.noteId}">Edit card</Button>{/if}
-                  <Button size="s" variant="primary" type="submit">Save</Button>
+                  {#if nt && !w.noteId}<Button size="s" onclick={() => makeCards([w])} disabled={making}><Plus size={16} /> {m.t.makeCard}</Button>{/if}
+                  {#if w.noteId}<Button size="s" href="#/p/{id}/edit/{w.noteId}">{m.t.editCard}</Button>{/if}
+                  <Button size="s" variant="primary" type="submit">{m.t.save}</Button>
                 </div>
               </form>
             {/if}
           </li>
         {:else}
-          <li class="muted none">No words match.</li>
+          <li class="muted none">{m.t.noMatch}</li>
         {/each}
       </ul>
     {/if}

@@ -1,12 +1,15 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 import { expect, type Page } from '@playwright/test';
 
-/** Creates a project from the New project page and waits for its first screen. */
+/** Creates a project from the New project page, checks that it lands on the project page, then opens its first screen (Read or Add). */
 export async function createProject(page: Page, name: string, preset: 'language' | 'general'): Promise<void> {
   await page.goto('./#/new');
   await page.locator(`input[value=${preset}]`).check({ force: true });
   await page.locator('#pname').fill(name);
   await page.getByRole('button', { name: 'Create project' }).click();
+  await expect(page).toHaveURL(/#\/p\/\w+$/);
+  await expect(page.getByText(preset === 'language' ? 'Read a text' : 'Add cards').first()).toBeVisible();
+  await page.goto(`./#/p/${projectId(page)}/${preset === 'language' ? 'read' : 'add'}`);
   await expect(page).toHaveURL(preset === 'language' ? /#\/p\/\w+\/read$/ : /#\/p\/\w+\/add$/);
 }
 

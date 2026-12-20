@@ -12,6 +12,82 @@
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { htmlToText, textToHtml } from '../lib/util/format';
+  import { messages } from '../lib/i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      noteSaved: 'Note saved',
+      added: (n: number) => (n === 1 ? 'Added · 1 card' : `Added · ${n} cards`),
+      undo: 'Undo',
+      back: 'Back to project',
+      editNote: 'Edit note',
+      addCards: 'Add cards',
+      noteType: 'Note type',
+      tags: 'Tags',
+      tagsHint: '(separated by spaces)',
+      tagsPlaceholder: 'e.g. hsk1 animals',
+      addedSession: (n: number) => `${n} added this session`,
+      done: 'Done',
+      save: 'Save',
+      add: 'Add',
+      cardPreview: 'Card preview',
+      preview: 'Preview',
+      previewEmpty: 'Fill in the first field to see the cards this note creates.',
+      placeholders: {
+        Term: 'e.g. Hund', Translation: 'e.g. 狗', Pronunciation: 'e.g. gǒu',
+        Explanation: 'Optional notes, e.g. measure word 只 (zhī)', Example: 'Optional example sentence',
+        Front: 'Question', Back: 'Answer',
+      } as Record<string, string>,
+    },
+    de: {
+      noteSaved: 'Notiz gespeichert',
+      added: (n) => (n === 1 ? 'Hinzugefügt · 1 Karte' : `Hinzugefügt · ${n} Karten`),
+      undo: 'Rückgängig',
+      back: 'Zurück zum Projekt',
+      editNote: 'Notiz bearbeiten',
+      addCards: 'Karten hinzufügen',
+      noteType: 'Notiztyp',
+      tags: 'Schlagwörter',
+      tagsHint: '(durch Leerzeichen getrennt)',
+      tagsPlaceholder: 'z. B. hsk1 tiere',
+      addedSession: (n) => `${n} in dieser Sitzung hinzugefügt`,
+      done: 'Fertig',
+      save: 'Speichern',
+      add: 'Hinzufügen',
+      cardPreview: 'Kartenvorschau',
+      preview: 'Vorschau',
+      previewEmpty: 'Füll das erste Feld aus, um die Karten zu sehen, die diese Notiz erzeugt.',
+      placeholders: {
+        Term: 'z. B. Hund', Translation: 'z. B. 狗', Pronunciation: 'z. B. gǒu',
+        Explanation: 'Optionale Hinweise, z. B. Zählwort 只 (zhī)', Example: 'Optionaler Beispielsatz',
+        Front: 'Frage', Back: 'Antwort',
+      },
+    },
+    zh: {
+      noteSaved: '笔记已保存',
+      added: (n) => `已添加 · ${n} 张卡片`,
+      undo: '撤销',
+      back: '返回项目',
+      editNote: '编辑笔记',
+      addCards: '添加卡片',
+      noteType: '笔记类型',
+      tags: '标签',
+      tagsHint: '（用空格分隔）',
+      tagsPlaceholder: '例如 hsk1 动物',
+      addedSession: (n) => `本次已添加 ${n} 条`,
+      done: '完成',
+      save: '保存',
+      add: '添加',
+      cardPreview: '卡片预览',
+      preview: '预览',
+      previewEmpty: '填写第一个字段，即可看到这条笔记生成的卡片。',
+      placeholders: {
+        Term: '例如 Hund', Translation: '例如 狗', Pronunciation: '例如 gǒu',
+        Explanation: '可选备注，例如量词 只 (zhī)', Example: '可选例句',
+        Front: '问题', Back: '答案',
+      },
+    },
+  });
 
   let { id, noteId }: { id: string; noteId?: string } = $props();
 
@@ -87,13 +163,13 @@
       const tagList = tags.split(/\s+/).filter(Boolean);
       if (noteId) {
         await apply({ type: 'updateNote', id: noteId, fields: fieldsAsHtml(), tags: tagList });
-        toast('Note saved', { kind: 'success' });
+        toast(m.t.noteSaved, { kind: 'success' });
         go(`/p/${id}`);
       } else {
         const res = await apply({ type: 'addNote', noteType: noteType.id, fields: fieldsAsHtml(), tags: tagList });
         localStorage.setItem(`anything.lastType.${p.projectId}`, noteType.id);
         added++;
-        toast(`Added · ${res.ids.length - 1} ${res.ids.length === 2 ? 'card' : 'cards'}`, { action: { label: 'Undo', run: () => void undo() } });
+        toast(m.t.added(res.ids.length - 1), { action: { label: m.t.undo, run: () => void undo() } });
         values = {};
         firstInput?.focus();
       }
@@ -110,7 +186,7 @@
   }
 
   function placeholder(name: string): string {
-    return ({ Term: 'e.g. Hund', Translation: 'e.g. 狗', Pronunciation: 'e.g. gǒu', Explanation: 'Optional notes, e.g. measure word 只 (zhī)', Example: 'Optional example sentence', Front: 'Question', Back: 'Answer' } as Record<string, string>)[name] ?? '';
+    return m.t.placeholders[name] ?? '';
   }
 </script>
 
@@ -119,15 +195,15 @@
 {#if p && noteType}
   <section class="page" style:--project={p.manifest.color}>
     <header class="bar">
-      <IconButton label="Back to project" href="#/p/{id}"><ChevronLeft /></IconButton>
-      <h1>{editing ? 'Edit note' : 'Add cards'}</h1>
+      <IconButton label={m.t.back} href="#/p/{id}"><ChevronLeft /></IconButton>
+      <h1>{editing ? m.t.editNote : m.t.addCards}</h1>
       <span class="muted proj">{p.manifest.icon} {p.manifest.name}</span>
     </header>
 
     <div class="layout">
       <form class="editor panel" onsubmit={submit}>
         {#if !editing}
-          <div class="types" role="radiogroup" aria-label="Note type">
+          <div class="types" role="radiogroup" aria-label={m.t.noteType}>
             {#each p.noteTypes as nt (nt.id)}
               <button type="button" role="radio" aria-checked={nt.id === noteType.id} class:on={nt.id === noteType.id} onclick={() => (noteTypeId = nt.id)}>{nt.name}</button>
             {/each}
@@ -146,22 +222,22 @@
         {/each}
 
         <div class="field">
-          <label for="tags">Tags <span class="muted">(separated by spaces)</span></label>
-          <input id="tags" type="text" bind:value={tags} placeholder="e.g. hsk1 animals" autocomplete="off" />
+          <label for="tags">{m.t.tags} <span class="muted">{m.t.tagsHint}</span></label>
+          <input id="tags" type="text" bind:value={tags} placeholder={m.t.tagsPlaceholder} autocomplete="off" />
         </div>
 
         <div class="actions">
-          {#if !editing && added > 0}<span class="muted small">{added} added this session</span>{/if}
+          {#if !editing && added > 0}<span class="muted small">{m.t.addedSession(added)}</span>{/if}
           <span class="spacer"></span>
-          <Button variant="ghost" href="#/p/{id}">Done</Button>
+          <Button variant="ghost" href="#/p/{id}">{m.t.done}</Button>
           <Button variant="primary" type="submit" disabled={busy}>
-            {editing ? 'Save' : 'Add'} <span class="hint"><Kbd>Ctrl</Kbd><Kbd>↵</Kbd></span>
+            {editing ? m.t.save : m.t.add} <span class="hint"><Kbd>Ctrl</Kbd><Kbd>↵</Kbd></span>
           </Button>
         </div>
       </form>
 
-      <aside class="preview" aria-label="Card preview">
-        <h2 class="muted">Preview</h2>
+      <aside class="preview" aria-label={m.t.cardPreview}>
+        <h2 class="muted">{m.t.preview}</h2>
         {#each previews as card, i (i)}
           <div class="pcard">
             <span class="tname muted">{card.templateName}</span>
@@ -169,7 +245,7 @@
             <CardView html={card.back.replace(card.front, '')} />
           </div>
         {:else}
-          <p class="muted small">Fill in the first field to see the cards this note creates.</p>
+          <p class="muted small">{m.t.previewEmpty}</p>
         {/each}
       </aside>
     </div>

@@ -17,6 +17,8 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}/`,
     channel: process.env.CI ? undefined : (process.env.PW_CHANNEL ?? 'msedge'),
     trace: 'retain-on-failure',
+    // The app follows the browser language; the tests check the English texts.
+    locale: 'en-US',
   },
   webServer: {
     command: `node node_modules/vite/bin/vite.js preview --port ${PORT} --strictPort`,

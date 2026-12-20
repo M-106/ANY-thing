@@ -7,6 +7,37 @@
   import { listBackups, type BackupInfo } from '../storage/backups';
   import { restoreBackup } from '../stores/project.svelte';
   import { errorMessage, toast } from '../stores/toast.svelte';
+  import { localeTag, messages } from '../i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      loading: 'Loading backups…',
+      none: 'No backups yet. They are made automatically while you use the project: up to 10 recent versions and one per day for a week.',
+      daily: 'daily',
+      recent: 'recent',
+      restore: 'Restore',
+      confirm: 'Confirm restore',
+      failed: (msg: string) => `Couldn't restore: ${msg}`,
+    },
+    de: {
+      loading: 'Sicherungen werden geladen …',
+      none: 'Noch keine Sicherungen. Sie entstehen automatisch, während du das Projekt nutzt: bis zu 10 aktuelle Versionen und eine pro Tag für eine Woche.',
+      daily: 'täglich',
+      recent: 'aktuell',
+      restore: 'Wiederherstellen',
+      confirm: 'Wirklich wiederherstellen',
+      failed: (msg) => `Wiederherstellen fehlgeschlagen: ${msg}`,
+    },
+    zh: {
+      loading: '正在加载备份…',
+      none: '还没有备份。使用项目时会自动创建备份：最多保留 10 个最近版本，以及一周内每天一个。',
+      daily: '每日',
+      recent: '最近',
+      restore: '恢复',
+      confirm: '确认恢复',
+      failed: (msg) => `无法恢复：${msg}`,
+    },
+  });
 
   let { projectId, limit = 17 }: { projectId: string; limit?: number } = $props();
 
@@ -22,7 +53,7 @@
     void load();
   });
 
-  const fmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const fmt = $derived(new Intl.DateTimeFormat(localeTag(), { dateStyle: 'medium', timeStyle: 'short' }));
   const kb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} kB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
   async function restore(b: BackupInfo) {
@@ -36,7 +67,7 @@
       confirming = null;
       await load();
     } catch (e) {
-      toast(`Couldn't restore: ${errorMessage(e)}`, { kind: 'error' });
+      toast(m.t.failed(errorMessage(e)), { kind: 'error' });
     } finally {
       busy = false;
     }
@@ -44,18 +75,18 @@
 </script>
 
 {#if list === null}
-  <p class="muted">Loading backups…</p>
+  <p class="muted">{m.t.loading}</p>
 {:else if list.length === 0}
-  <p class="muted">No backups yet. They are made automatically while you use the project: up to 10 recent versions and one per day for a week.</p>
+  <p class="muted">{m.t.none}</p>
 {:else}
   <ul class="backups">
     {#each list as b (b.name)}
       <li>
         <History size={18} aria-hidden="true" />
         <span class="when">{fmt.format(b.time)}</span>
-        <span class="muted kind">{b.kind === 'daily' ? 'daily' : 'recent'} · {kb(b.size)}</span>
+        <span class="muted kind">{b.kind === 'daily' ? m.t.daily : m.t.recent} · {kb(b.size)}</span>
         <Button size="s" variant={confirming === b.name ? 'primary' : 'secondary'} disabled={busy} onclick={() => restore(b)}>
-          {confirming === b.name ? 'Confirm restore' : 'Restore'}
+          {confirming === b.name ? m.t.confirm : m.t.restore}
         </Button>
       </li>
     {/each}

@@ -1,0 +1,202 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- The guide: how ANY-thing is used, what the options mean, how to move projects.
+     #/help/<topic> scrolls to one section. Texts are fixed HTML from this file. -->
+<script lang="ts">
+  import { tick } from 'svelte';
+  import Button from '../lib/design/Button.svelte';
+  import { messages } from '../lib/i18n/i18n.svelte';
+
+  let { topic }: { topic?: string } = $props();
+
+  interface Section { id: string; title: string; body: string[] }
+
+  const m = messages<{ title: string; intro: string; contents: string; newProject: string; settings: string; sections: Section[] }>({
+    en: {
+      title: 'How ANY-thing works',
+      intro: 'ANY-thing helps you remember things for good: you make cards, and the app shows each card again just before you would forget it. Everything stays on your device.',
+      contents: 'Contents', newProject: 'Create a project', settings: 'Open settings',
+      sections: [
+        { id: 'start', title: 'Getting started in one minute', body: [
+          '<ol><li><strong>Create a project</strong> under <em>New project</em>. Choose <em>A language</em> (with reader and dictionary) or <em>Anything else</em> (classic front/back cards).</li><li><strong>Fill it.</strong> Language: open <em>Read</em>, paste a text and tap words. General: <em>Add cards</em> with a front and a back.</li><li><strong>Study a few minutes every day.</strong> <em>Study</em> shows the cards that are due. You say how well you knew each one, and ANY-thing plans when you see it again.</li></ol>',
+          'Not sure where to save? Take <em>In this browser</em> — you can change it later.',
+        ] },
+        { id: 'language', title: 'Language projects: Read and Words', body: [
+          '<strong>Read</strong> is your reading room: paste any text — an article, a chat message, song lyrics. Every word becomes tappable and shows its meaning, pronunciation (pinyin), word type and examples, and can be read aloud.',
+          'Mark words as <em>To learn</em>, <em>Difficult</em> or <em>Known</em>, and add your own note. Marked words are highlighted in all your texts.',
+          '<strong>Words</strong> lists every marked word. Filter by status or text, copy them (plain text, Markdown, or tab-separated for Anki and Excel), or press <em>Make card</em> to study a word.',
+          'The Chinese ↔ German dictionary is built in and works offline.',
+        ] },
+        { id: 'review', title: 'Studying and the four buttons', body: [
+          'Look at the card, try to remember the answer, then press <em>Show answer</em> and be honest:',
+          '<ul><li><strong>Again</strong> — forgotten. The card comes back in a few minutes.</li><li><strong>Hard</strong> — remembered, but only with effort.</li><li><strong>Good</strong> — remembered. The normal choice.</li><li><strong>Easy</strong> — far too easy. The card waits much longer.</li></ul>',
+          'The time on each button tells you when the card comes back. <em>New</em> cards are ones you have never seen, <em>Learning</em> ones you are just learning, <em>Due</em> ones that are ready for a review. How many new cards per day is set in the project settings.',
+          'Optional: press <kbd>T</kbd> to <strong>type the answer</strong> instead of only thinking it — ANY-thing checks it for you. Made a mistake? <em>Undo</em> (<kbd>Z</kbd>) takes your last answer back.',
+        ] },
+        { id: 'storage', title: 'Where are my projects saved?', body: [
+          '<strong>In this browser (recommended).</strong> The simplest way: saved automatically, works in every browser and offline. Keep in mind: another browser or device does not see it, and deleting the browser data (“clear site data”) deletes it too. So export a file now and then.',
+          '<strong>As a file on this device.</strong> You pick a <code>.anything</code> file, for example in a Google Drive, OneDrive or Dropbox folder, so it is synced. Only in Chrome and Edge, and the browser may ask for permission when you open it.',
+          'You can switch at any time: <em>Settings → Storage</em> shows where each project is and how much space it uses, and moves it between browser and file.',
+        ] },
+        { id: 'devices', title: 'Moving to another device or sharing', body: [
+          '<ol><li>On the old device: open the project and press <em>Export file</em> (or <em>Settings → Storage → Export / Share</em>). You get one <code>.anything</code> file with all cards, words, texts and your progress.</li><li>Bring the file to the new device: by USB stick, e-mail, chat or a cloud folder.</li><li>On the new device: open ANY-thing, then <em>Library → Open file…</em> and choose the file.</li></ol>',
+          'There is no automatic sync between devices yet: each device then has its own copy. Learn on one device and export again when you switch.',
+        ] },
+        { id: 'backups', title: 'Backups', body: [
+          'ANY-thing keeps backups automatically in this browser: the 10 latest versions and one per day for a week, for every project. Restore one under <em>Settings → Backups</em> or in the project settings. Backups take space; you can delete them in <em>Settings → Storage</em>.',
+          'A backup in the browser does not help if the browser data is deleted — an exported file does.',
+        ] },
+        { id: 'install', title: 'Install as an app and use it offline', body: [
+          'ANY-thing is a web app: open it once and install it with <em>Install app</em> (or in Safari: Share → <em>Add to Home Screen</em>). It then has its own icon, works without internet and updates itself. Instructions for every device are in <em>Settings → Install the app</em>.',
+        ] },
+        { id: 'ai', title: 'The optional AI helper', body: [
+          'In language projects, <em>Explain in context</em> asks an AI service about a word in its sentence. It is off until you enter your own key in the settings (for example a free Gemini or OpenRouter key). Only the word and its sentence are sent, directly to the service you chose.',
+        ] },
+        { id: 'terms', title: 'Words used in the app', body: [
+          '<dl><dt>Project</dt><dd>Everything about one topic, saved as one <code>.anything</code> file.</dd><dt>Note</dt><dd>What you enter, e.g. a word with its translation. One note can make several cards (e.g. German → Chinese and Chinese → German).</dd><dt>Card</dt><dd>One question with its answer, as shown when studying.</dd><dt>Due</dt><dd>A card that should be reviewed today.</dd><dt>Interval</dt><dd>The time until a card comes back. It grows each time you remember it.</dd><dt>Export</dt><dd>Save a copy of a project as a file.</dd></dl>',
+        ] },
+      ],
+    },
+    de: {
+      title: 'So funktioniert ANY-thing',
+      intro: 'ANY-thing hilft dir, Dinge dauerhaft zu behalten: Du erstellst Karten, und die App zeigt jede Karte genau dann wieder, kurz bevor du sie vergessen würdest. Alles bleibt auf deinem Gerät.',
+      contents: 'Inhalt', newProject: 'Projekt erstellen', settings: 'Einstellungen öffnen',
+      sections: [
+        { id: 'start', title: 'Der Start in einer Minute', body: [
+          '<ol><li><strong>Projekt erstellen</strong> unter <em>Neues Projekt</em>. Wähle <em>Eine Sprache</em> (mit Lesen und Wörterbuch) oder <em>Etwas anderes</em> (klassische Karten mit Vorder- und Rückseite).</li><li><strong>Füllen.</strong> Sprache: Öffne <em>Lesen</em>, füge einen Text ein und tippe auf Wörter. Sonst: <em>Karten hinzufügen</em> mit Vorder- und Rückseite.</li><li><strong>Jeden Tag ein paar Minuten lernen.</strong> <em>Lernen</em> zeigt die fälligen Karten. Du sagst, wie gut du jede wusstest, und ANY-thing plant, wann sie wiederkommt.</li></ol>',
+          'Unsicher, wo du speichern sollst? Nimm <em>In diesem Browser</em> – du kannst es später ändern.',
+        ] },
+        { id: 'language', title: 'Sprachprojekte: Lesen und Wörter', body: [
+          '<strong>Lesen</strong> ist dein Leseraum: Füge irgendeinen Text ein – einen Artikel, eine Chatnachricht, einen Songtext. Jedes Wort wird antippbar und zeigt Bedeutung, Aussprache (Pinyin), Wortart und Beispiele und kann vorgelesen werden.',
+          'Markiere Wörter als <em>Zu lernen</em>, <em>Schwierig</em> oder <em>Kann ich</em> und schreib dir eine Notiz dazu. Markierte Wörter werden in all deinen Texten hervorgehoben.',
+          '<strong>Wörter</strong> listet alle markierten Wörter. Filtere nach Status oder Text, kopiere sie (Text, Markdown oder mit Tabs getrennt für Anki und Excel) oder drücke <em>Karte erstellen</em>, um ein Wort zu lernen.',
+          'Das Wörterbuch Chinesisch ↔ Deutsch ist eingebaut und funktioniert offline.',
+        ] },
+        { id: 'review', title: 'Lernen und die vier Knöpfe', body: [
+          'Schau dir die Karte an, versuche dich an die Antwort zu erinnern, drücke dann <em>Antwort zeigen</em> und sei ehrlich:',
+          '<ul><li><strong>Nochmal</strong> – vergessen. Die Karte kommt in wenigen Minuten wieder.</li><li><strong>Schwer</strong> – gewusst, aber nur mit Mühe.</li><li><strong>Gut</strong> – gewusst. Die normale Wahl.</li><li><strong>Einfach</strong> – viel zu leicht. Die Karte wartet deutlich länger.</li></ul>',
+          'Die Zeit auf jedem Knopf sagt dir, wann die Karte wiederkommt. <em>Neu</em> sind Karten, die du noch nie gesehen hast, <em>Lernen</em> solche, die du gerade lernst, <em>Fällig</em> solche, die zur Wiederholung bereit sind. Wie viele neue Karten pro Tag kommen, stellst du in den Projekteinstellungen ein.',
+          'Optional: Drücke <kbd>T</kbd>, um die <strong>Antwort einzutippen</strong>, statt sie nur zu denken – ANY-thing prüft sie für dich. Vertan? <em>Rückgängig</em> (<kbd>Z</kbd>) nimmt deine letzte Antwort zurück.',
+        ] },
+        { id: 'storage', title: 'Wo werden meine Projekte gespeichert?', body: [
+          '<strong>In diesem Browser (empfohlen).</strong> Der einfachste Weg: wird automatisch gespeichert, klappt in jedem Browser und offline. Beachte: Ein anderer Browser oder ein anderes Gerät sieht es nicht, und wenn du die Browserdaten löschst („Websitedaten löschen“), ist es auch weg. Exportiere also ab und zu eine Datei.',
+          '<strong>Als Datei auf diesem Gerät.</strong> Du wählst eine <code>.anything</code>-Datei, z. B. in einem Google-Drive-, OneDrive- oder Dropbox-Ordner, damit sie synchronisiert wird. Nur in Chrome und Edge, und der Browser fragt beim Öffnen evtl. nach Erlaubnis.',
+          'Du kannst jederzeit wechseln: <em>Einstellungen → Speicher</em> zeigt, wo jedes Projekt liegt und wie viel Platz es braucht, und verschiebt es zwischen Browser und Datei.',
+        ] },
+        { id: 'devices', title: 'Auf ein anderes Gerät bringen oder teilen', body: [
+          '<ol><li>Auf dem alten Gerät: Öffne das Projekt und drücke <em>Datei exportieren</em> (oder <em>Einstellungen → Speicher → Exportieren / Teilen</em>). Du bekommst eine <code>.anything</code>-Datei mit allen Karten, Wörtern, Texten und deinem Lernstand.</li><li>Bring die Datei auf das neue Gerät: per USB-Stick, E-Mail, Chat oder Cloud-Ordner.</li><li>Auf dem neuen Gerät: Öffne ANY-thing, dann <em>Bibliothek → Datei öffnen …</em> und wähle die Datei.</li></ol>',
+          'Eine automatische Synchronisierung zwischen Geräten gibt es noch nicht: Jedes Gerät hat dann seine eigene Kopie. Lerne auf einem Gerät und exportiere erneut, wenn du wechselst.',
+        ] },
+        { id: 'backups', title: 'Sicherungen', body: [
+          'ANY-thing legt in diesem Browser automatisch Sicherungen an: die 10 neuesten Versionen und eine pro Tag für eine Woche, für jedes Projekt. Wiederherstellen kannst du sie unter <em>Einstellungen → Sicherungen</em> oder in den Projekteinstellungen. Sicherungen brauchen Platz; du kannst sie unter <em>Einstellungen → Speicher</em> löschen.',
+          'Eine Sicherung im Browser hilft nicht, wenn die Browserdaten gelöscht werden – eine exportierte Datei schon.',
+        ] },
+        { id: 'install', title: 'Als App installieren und offline nutzen', body: [
+          'ANY-thing ist eine Web-App: Öffne sie einmal und installiere sie mit <em>App installieren</em> (in Safari: Teilen → <em>Zum Home-Bildschirm</em>). Dann hat sie ihr eigenes Symbol, funktioniert ohne Internet und aktualisiert sich selbst. Anleitungen für jedes Gerät findest du unter <em>Einstellungen → App installieren</em>.',
+        ] },
+        { id: 'ai', title: 'Der optionale KI-Helfer', body: [
+          'In Sprachprojekten fragt <em>Im Zusammenhang erklären</em> einen KI-Dienst nach einem Wort in seinem Satz. Das ist aus, bis du in den Einstellungen deinen eigenen Schlüssel einträgst (z. B. einen kostenlosen von Gemini oder OpenRouter). Gesendet werden nur das Wort und sein Satz, direkt an den Dienst, den du gewählt hast.',
+        ] },
+        { id: 'terms', title: 'Begriffe in der App', body: [
+          '<dl><dt>Projekt</dt><dd>Alles zu einem Thema, gespeichert als eine <code>.anything</code>-Datei.</dd><dt>Notiz</dt><dd>Was du eingibst, z. B. ein Wort mit Übersetzung. Aus einer Notiz können mehrere Karten werden (z. B. Deutsch → Chinesisch und Chinesisch → Deutsch).</dd><dt>Karte</dt><dd>Eine Frage mit Antwort, so wie sie beim Lernen erscheint.</dd><dt>Fällig</dt><dd>Eine Karte, die heute wiederholt werden sollte.</dd><dt>Abstand</dt><dd>Die Zeit, bis eine Karte wiederkommt. Er wächst jedes Mal, wenn du sie weißt.</dd><dt>Exportieren</dt><dd>Eine Kopie eines Projekts als Datei speichern.</dd></dl>',
+        ] },
+      ],
+    },
+    zh: {
+      title: 'ANY-thing 使用指南',
+      intro: 'ANY-thing 帮你长久记住知识：你制作卡片，应用会在你快要忘记之前再次展示每张卡片。所有数据都保存在你的设备上。',
+      contents: '目录', newProject: '创建项目', settings: '打开设置',
+      sections: [
+        { id: 'start', title: '一分钟上手', body: [
+          '<ol><li>在<em>新建项目</em>中<strong>创建项目</strong>。选择<em>一门语言</em>（带阅读和词典）或<em>其他内容</em>（经典的正反面卡片）。</li><li><strong>添加内容。</strong>语言项目：打开<em>阅读</em>，粘贴文本并点击词语。其他项目：<em>添加卡片</em>，填写正面和背面。</li><li><strong>每天学习几分钟。</strong><em>学习</em>会显示待复习的卡片。你告诉应用自己记得多好，ANY-thing 会安排下次复习的时间。</li></ol>',
+          '不确定保存在哪里？选<em>保存在此浏览器</em>就好——之后可以更改。',
+        ] },
+        { id: 'language', title: '语言项目：阅读和词语', body: [
+          '<strong>阅读</strong>是你的阅读室：粘贴任何文本——文章、聊天消息、歌词。每个词都可以点击，显示释义、发音（拼音）、词性和例句，还可以朗读。',
+          '把词语标记为<em>要学</em>、<em>困难</em>或<em>已掌握</em>，并添加自己的备注。标记过的词语会在你所有的文本中高亮显示。',
+          '<strong>词语</strong>列出所有标记过的词。可按状态或文本筛选、复制（纯文本、Markdown，或用于 Anki 和 Excel 的制表符分隔格式），或点击<em>制作卡片</em>来学习某个词。',
+          '内置汉语 ↔ 德语词典，可离线使用。',
+        ] },
+        { id: 'review', title: '学习和四个按钮', body: [
+          '看卡片，试着回想答案，然后点<em>显示答案</em>，诚实地选择：',
+          '<ul><li><strong>重来</strong>——忘了。卡片几分钟后再次出现。</li><li><strong>困难</strong>——记得，但很费劲。</li><li><strong>良好</strong>——记得。最常用的选择。</li><li><strong>简单</strong>——太简单了。卡片会隔更久再出现。</li></ul>',
+          '每个按钮上的时间表示卡片何时再次出现。<em>新卡片</em>是从未见过的，<em>学习中</em>是正在学习的，<em>待复习</em>是可以复习的。每天学习多少张新卡片，可以在项目设置中调整。',
+          '可选：按 <kbd>T</kbd> <strong>输入答案</strong>，而不只是在心里想——ANY-thing 会帮你检查。选错了？<em>撤销</em>（<kbd>Z</kbd>）可以收回上一个回答。',
+        ] },
+        { id: 'storage', title: '我的项目保存在哪里？', body: [
+          '<strong>保存在此浏览器（推荐）。</strong>最简单的方式：自动保存，所有浏览器都可用，也能离线使用。请注意：其他浏览器或设备看不到它；清除浏览器数据（“清除网站数据”）也会把它删除。所以请偶尔导出一个文件。',
+          '<strong>保存为此设备上的文件。</strong>你选择一个 <code>.anything</code> 文件，例如放在 Google Drive、OneDrive 或 Dropbox 文件夹中以便同步。仅支持 Chrome 和 Edge，打开时浏览器可能会请求权限。',
+          '可以随时切换：<em>设置 → 存储</em>会显示每个项目的位置和占用空间，并可在浏览器和文件之间移动。',
+        ] },
+        { id: 'devices', title: '换到其他设备或分享', body: [
+          '<ol><li>在旧设备上：打开项目，点击<em>导出文件</em>（或<em>设置 → 存储 → 导出 / 分享</em>）。你会得到一个 <code>.anything</code> 文件，包含所有卡片、词语、文本和学习进度。</li><li>把文件传到新设备：用 U 盘、电子邮件、聊天软件或云盘文件夹。</li><li>在新设备上：打开 ANY-thing，然后<em>资料库 → 打开文件…</em>，选择该文件。</li></ol>',
+          '目前还没有设备之间的自动同步：每台设备上都是独立的副本。请在一台设备上学习，切换设备时重新导出。',
+        ] },
+        { id: 'backups', title: '备份', body: [
+          'ANY-thing 会在此浏览器中自动备份：每个项目保留最近 10 个版本，以及一周内每天一个。可以在<em>设置 → 备份</em>或项目设置中恢复。备份会占用空间，可以在<em>设置 → 存储</em>中删除。',
+          '如果浏览器数据被清除，浏览器里的备份也会消失——导出的文件则不会。',
+        ] },
+        { id: 'install', title: '安装为应用并离线使用', body: [
+          'ANY-thing 是网页应用：打开一次后，用<em>安装应用</em>即可安装（Safari 中：分享 → <em>添加到主屏幕</em>）。安装后它有自己的图标，无需网络即可使用，并会自动更新。各设备的安装方法见<em>设置 → 安装应用</em>。',
+        ] },
+        { id: 'ai', title: '可选的 AI 助手', body: [
+          '在语言项目中，<em>结合上下文解释</em>会向 AI 服务询问某个词在句子中的意思。在你于设置中填入自己的密钥（例如 Gemini 或 OpenRouter 的免费密钥）之前，此功能是关闭的。只会把该词和它所在的句子直接发送给你选择的服务。',
+        ] },
+        { id: 'terms', title: '应用中的术语', body: [
+          '<dl><dt>项目</dt><dd>一个主题的全部内容，保存为一个 <code>.anything</code> 文件。</dd><dt>笔记</dt><dd>你输入的内容，例如一个词及其翻译。一条笔记可以生成多张卡片（例如 德语 → 汉语 和 汉语 → 德语）。</dd><dt>卡片</dt><dd>学习时显示的一个问题及其答案。</dd><dt>待复习</dt><dd>今天应该复习的卡片。</dd><dt>间隔</dt><dd>卡片再次出现前的时间。每次你记住它，间隔都会变长。</dd><dt>导出</dt><dd>把项目的副本保存为文件。</dd></dl>',
+        ] },
+      ],
+    },
+  });
+
+  // Scroll to #/help/<topic> once the page is drawn.
+  $effect(() => {
+    const id = topic;
+    if (!id) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    void tick().then(() => document.getElementById(`help-${id}`)?.scrollIntoView({ block: 'start' }));
+  });
+</script>
+
+<section class="page">
+  <h1>{m.t.title}</h1>
+  <p class="intro">{m.t.intro}</p>
+
+  <nav class="toc panel" aria-label={m.t.contents}>
+    <h2>{m.t.contents}</h2>
+    <ol>
+      {#each m.t.sections as s (s.id)}<li><a href="#/help/{s.id}">{s.title}</a></li>{/each}
+    </ol>
+  </nav>
+
+  {#each m.t.sections as s (s.id)}
+    <article class="panel" id="help-{s.id}" class:focus={topic === s.id}>
+      <h2>{s.title}</h2>
+      {#each s.body as html, i (i)}<div class="body">{@html html}</div>{/each}
+    </article>
+  {/each}
+
+  <div class="actions">
+    <Button variant="primary" href="#/new">{m.t.newProject}</Button>
+    <Button href="#/settings">{m.t.settings}</Button>
+  </div>
+</section>
+
+<style>
+  .page { max-width: 720px; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); }
+  .intro { font-size: 1.0625rem; color: var(--text-muted); margin: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); box-shadow: var(--shadow-1); scroll-margin-top: var(--space-4); }
+  .panel.focus { border-color: var(--accent-500); }
+  .toc ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 4px; }
+  .toc a { color: var(--accent-600); text-decoration: none; font-weight: 500; }
+  .toc a:hover { text-decoration: underline; }
+  .body { line-height: 1.6; }
+  .body :global(ol), .body :global(ul) { margin: 0; padding-left: 1.25rem; display: grid; gap: var(--space-2); }
+  .body :global(dl) { margin: 0; display: grid; gap: var(--space-2); }
+  .body :global(dt) { font-weight: 650; }
+  .body :global(dd) { margin: 0 0 var(--space-1); color: var(--text-muted); }
+  .body :global(kbd) { font-family: var(--font-mono); font-size: .85em; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); }
+  .body :global(code) { font-family: var(--font-mono); font-size: .875em; }
+  .actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+</style>

@@ -22,7 +22,8 @@ let total = 0;
 const rows = [];
 for await (const file of walk(dir)) {
   // The dictionary is downloaded on demand by language projects, not on first start.
-  if (file.endsWith('.map') || /\.(png|svg|ico|webmanifest)$/.test(file) || /[\\/]dict[\\/]/.test(file) || file.endsWith('licenses.txt')) continue;
+  // The flag font is only fetched on systems without flag emoji (Windows), when a flag is shown.
+  if (file.endsWith('.map') || /\.(png|svg|ico|webmanifest)$/.test(file) || /[\\/]dict[\\/]/.test(file) || file.endsWith('licenses.txt') || /TwemojiCountryFlags/.test(file)) continue;
   const size = gzipSync(await readFile(file), { level: 9 }).length;
   total += size;
   rows.push([relative(dir, file), size]);

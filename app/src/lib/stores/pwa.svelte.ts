@@ -8,6 +8,25 @@
 
 import { toast } from './toast.svelte';
 import { isNative } from '../native';
+import { messages } from '../i18n/i18n.svelte';
+
+const m = messages({
+  en: {
+    updateReady: 'A new version of ANY-thing is ready.',
+    reload: 'Reload',
+    installed: 'ANY-thing is installed. You can start it like any other app.',
+  },
+  de: {
+    updateReady: 'Eine neue Version von ANY-thing ist bereit.',
+    reload: 'Neu laden',
+    installed: 'ANY-thing ist installiert. Du kannst es wie jede andere App starten.',
+  },
+  zh: {
+    updateReady: 'ANY-thing 有新版本可用。',
+    reload: '重新加载',
+    installed: 'ANY-thing 已安装，可以像其他应用一样打开。',
+  },
+});
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -67,7 +86,7 @@ export function applyUpdate(): void {
 function announceUpdate(): void {
   if (pwa.updateReady) return;
   pwa.updateReady = true;
-  toast('A new version of ANY-thing is ready.', { action: { label: 'Reload', run: applyUpdate }, ms: 15000 });
+  toast(m.t.updateReady, { action: { label: m.t.reload, run: applyUpdate }, ms: 15000 });
 }
 
 export function initPwa(): void {
@@ -80,7 +99,7 @@ export function initPwa(): void {
     deferred = null;
     pwa.canPrompt = false;
     pwa.installed = true;
-    toast('ANY-thing is installed. You can start it like any other app.', { kind: 'success' });
+    toast(m.t.installed, { kind: 'success' });
   });
   matchMedia('(display-mode: standalone)').addEventListener('change', () => (pwa.installed = standalone()));
 

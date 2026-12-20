@@ -15,7 +15,8 @@
   import type { Word, WordInput, WordStatus } from '../bridge/types';
   import { aiReady, explain, loadAi, type Explanation } from '../language/ai';
   import { copyText, formatWords } from '../language/copy';
-  import { isWordType, posLabel, summarize, type Lookup } from '../language/dict';
+  import { isWordType, summarize, type Lookup } from '../language/dict';
+  import { posName, posText } from '../language/wordtype';
   import { dictionary, lookup } from '../language/dictionary.svelte';
   import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../language/project';
   import { germanForms, isChinese } from '../language/segment';
@@ -24,6 +25,105 @@
   import { apply, current } from '../stores/project.svelte';
   import { prefs } from '../stores/prefs.svelte';
   import { errorMessage, toast } from '../stores/toast.svelte';
+  import { messages } from '../i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      cardCreated: 'Card created — it appears in your next study session.',
+      copied: 'Copied',
+      savedToList: 'Saved to your word list',
+      details: 'Word details',
+      listen: 'Listen',
+      copy: 'Copy',
+      close: 'Close (Esc)',
+      markWord: 'Mark this word',
+      dictLoading: 'Loading the dictionary…',
+      noDict: (missing: boolean, ai: boolean) =>
+        `No dictionary loaded${missing ? ' on this site' : ''}. You can still mark the word, add a note${ai ? ' or ask the AI' : ''}.`,
+      dictForm: 'Dictionary form:',
+      english: 'English',
+      listenTo: (w: string) => `Listen to ${w}`,
+      notOneWord: 'Not in the dictionary as one word. Its characters:',
+      notFound: 'Not found in the dictionary.',
+      inText: 'In your text',
+      listenSentence: 'Listen to the sentence',
+      yourNote: 'Your note',
+      notePh: 'e.g. a memory hook, where you saw it…',
+      cardMade: 'Card made · edit',
+      makeCard: 'Make card',
+      asking: 'Asking…',
+      explain: 'Explain in context',
+      setupAi: 'Set up the AI helper',
+      aiTitle: 'AI explanation',
+      canBeWrong: '(can be wrong)',
+      quote: (s: string) => `“${s}”`,
+      saveToList: 'Save to word list',
+      posSep: ', ',
+    },
+    de: {
+      cardCreated: 'Karte erstellt – sie kommt beim nächsten Lernen dran.',
+      copied: 'Kopiert',
+      savedToList: 'In deiner Wortliste gespeichert',
+      details: 'Wortdetails',
+      listen: 'Anhören',
+      copy: 'Kopieren',
+      close: 'Schließen (Esc)',
+      markWord: 'Dieses Wort markieren',
+      dictLoading: 'Wörterbuch wird geladen…',
+      noDict: (missing, ai) =>
+        `Kein Wörterbuch geladen${missing ? ' (auf dieser Seite nicht verfügbar)' : ''}. Du kannst das Wort trotzdem markieren, eine Notiz schreiben${ai ? ' oder die KI fragen' : ''}.`,
+      dictForm: 'Grundform:',
+      english: 'Englisch',
+      listenTo: (w) => `${w} anhören`,
+      notOneWord: 'Nicht als ganzes Wort im Wörterbuch. Die einzelnen Zeichen:',
+      notFound: 'Nicht im Wörterbuch gefunden.',
+      inText: 'In deinem Text',
+      listenSentence: 'Satz anhören',
+      yourNote: 'Deine Notiz',
+      notePh: 'z. B. eine Eselsbrücke, wo du es gesehen hast…',
+      cardMade: 'Karte erstellt · bearbeiten',
+      makeCard: 'Karte erstellen',
+      asking: 'Frage…',
+      explain: 'Im Zusammenhang erklären',
+      setupAi: 'KI-Helfer einrichten',
+      aiTitle: 'KI-Erklärung',
+      canBeWrong: '(kann falsch sein)',
+      quote: (s) => `„${s}“`,
+      saveToList: 'In Wortliste speichern',
+      posSep: ', ',
+    },
+    zh: {
+      cardCreated: '卡片已制作——下次学习时会出现。',
+      copied: '已复制',
+      savedToList: '已保存到你的词语列表',
+      details: '词语详情',
+      listen: '收听',
+      copy: '复制',
+      close: '关闭（Esc）',
+      markWord: '标记这个词语',
+      dictLoading: '正在加载词典…',
+      noDict: (missing, ai) => `${missing ? '此网站没有词典' : '未加载词典'}。你仍然可以标记词语、添加备注${ai ? '或询问 AI' : ''}。`,
+      dictForm: '词典形式：',
+      english: '英语',
+      listenTo: (w) => `收听 ${w}`,
+      notOneWord: '词典中没有这个词，逐字释义：',
+      notFound: '词典中未找到。',
+      inText: '在你的文本中',
+      listenSentence: '收听这句话',
+      yourNote: '你的备注',
+      notePh: '例如：记忆窍门、在哪里看到的…',
+      cardMade: '已制作卡片 · 编辑',
+      makeCard: '制作卡片',
+      asking: '正在询问…',
+      explain: '结合上下文解释',
+      setupAi: '设置 AI 助手',
+      aiTitle: 'AI 解释',
+      canBeWrong: '（可能有误）',
+      quote: (s) => `“${s}”`,
+      saveToList: '保存到词语列表',
+      posSep: '、',
+    },
+  });
 
   let {
     word,
@@ -84,7 +184,7 @@
     return (hit.length ? hit : e.senses).slice(0, 2);
   }
 
-  const posList = $derived(!zh ? [] : [...new Set((first?.senses ?? []).flatMap((s) => s.pos).filter(isWordType))].map(posLabel).slice(0, 4));
+  const posList = $derived(!zh ? [] : [...new Set((first?.senses ?? []).flatMap((s) => s.pos).filter(isWordType))].map(posName).slice(0, 4));
 
   // Saves run one after another, and each starts from the result of the one before:
   // a note saved on blur and a status clicked right after must not overwrite each other.
@@ -152,7 +252,7 @@
       await chain;
       const w = base();
       const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }), tags: ['reader'] });
-      await save({ noteId: res.ids[0], status: w.status || 'learn', note }, 'Card created — it appears in your next study session.');
+      await save({ noteId: res.ids[0], status: w.status || 'learn', note }, m.t.cardCreated);
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
     } finally {
@@ -163,7 +263,7 @@
   async function copy() {
     try {
       await copyText(formatWords([{ ...base(), note }], prefs.copyFormat));
-      toast('Copied');
+      toast(m.t.copied);
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
     }
@@ -195,28 +295,28 @@
         examples,
         note: note || '',
       },
-      'Saved to your word list',
+      m.t.savedToList,
     );
   }
 
 </script>
 
-<aside class="panel" aria-label="Word details">
+<aside class="panel" aria-label={m.t.details}>
   <header>
     <div class="headword">
       <h2 class="word" lang={lang}>{word}</h2>
       {#if pron}<span class="pron">{pron}</span>{/if}
     </div>
     <div class="tools">
-      {#if canSpeak}<IconButton label="Listen" onclick={() => speak(word, lang)}><Volume2 size={18} /></IconButton>{/if}
-      <IconButton label="Copy" onclick={copy}><Copy size={18} /></IconButton>
-      <IconButton label="Close (Esc)" onclick={onclose}><X size={18} /></IconButton>
+      {#if canSpeak}<IconButton label={m.t.listen} onclick={() => speak(word, lang)}><Volume2 size={18} /></IconButton>{/if}
+      <IconButton label={m.t.copy} onclick={copy}><Copy size={18} /></IconButton>
+      <IconButton label={m.t.close} onclick={onclose}><X size={18} /></IconButton>
     </div>
   </header>
 
   {#if posList.length}<div class="chips">{#each posList as l (l)}<span class="chip">{l}</span>{/each}</div>{/if}
 
-  <div class="status" role="group" aria-label="Mark this word">
+  <div class="status" role="group" aria-label={m.t.markWord}>
     <button type="button" class="st learn" class:on={status === 'learn'} aria-pressed={status === 'learn'} onclick={() => setStatus('learn')}><Bookmark size={16} /> {STATUS_LABELS.learn}</button>
     <button type="button" class="st hard" class:on={status === 'hard'} aria-pressed={status === 'hard'} onclick={() => setStatus('hard')}><Flame size={16} /> {STATUS_LABELS.hard}</button>
     <button type="button" class="st known" class:on={status === 'known'} aria-pressed={status === 'known'} onclick={() => setStatus('known')}><Check size={16} /> {STATUS_LABELS.known}</button>
@@ -224,11 +324,11 @@
 
   <section class="meanings">
     {#if dictionary.status === 'loading'}
-      <p class="muted">Loading the dictionary…</p>
+      <p class="muted">{m.t.dictLoading}</p>
     {:else if dictionary.status !== 'ready'}
-      <p class="muted">No dictionary loaded{dictionary.status === 'missing' ? ' on this site' : ''}. You can still mark the word, add a note{aiReady(aiSettings) ? ' or ask the AI' : ''}.</p>
+      <p class="muted">{m.t.noDict(dictionary.status === 'missing', aiReady(aiSettings))}</p>
     {:else if result && result.entries.length}
-      {#if !zh && result.found && result.found !== word.toLowerCase()}<p class="muted small">Dictionary form: <strong>{result.found}</strong></p>{/if}
+      {#if !zh && result.found && result.found !== word.toLowerCase()}<p class="muted small">{m.t.dictForm} <strong>{result.found}</strong></p>{/if}
       {#each zh ? result.entries.slice(0, 3) : result.entries.slice(0, 6) as e, ei (ei)}
         <div class="entry">
           {#if !zh || result.entries.length > 1}
@@ -236,14 +336,14 @@
               <span class="ezh" lang="zh-CN">{e.simp}</span>
               {#if e.trad !== e.simp}<span class="muted small" lang="zh-TW">{e.trad}</span>{/if}
               <span class="epin">{e.pinyin}</span>
-              {#if canSpeak && !zh}<IconButton label="Listen to {e.simp}" onclick={() => speak(e.simp, 'zh-CN')}><Volume2 size={14} /></IconButton>{/if}
+              {#if canSpeak && !zh}<IconButton label={m.t.listenTo(e.simp)} onclick={() => speak(e.simp, 'zh-CN')}><Volume2 size={14} /></IconButton>{/if}
             </div>
           {/if}
           {#if e.senses.length}
             <ol>
               {#each senses(e) as s, si (si)}
                 <li>
-                  {s.text}{#if s.pos.some(isWordType)}<span class="muted small sp">· {s.pos.filter(isWordType).map(posLabel).join(', ')}</span>{/if}
+                  {s.text}{#if s.pos.some(isWordType)}<span class="muted small sp">· {s.pos.filter(isWordType).map(posName).join(m.t.posSep)}</span>{/if}
                   {#each s.examples.slice(0, 2) as x, xi (xi)}
                     <div class="ex"><span lang="zh-CN">{x.zh}</span> <span class="muted">— {x.de}</span></div>
                   {/each}
@@ -251,12 +351,12 @@
               {/each}
             </ol>
           {:else if e.en}
-            <p><span class="chip en">English</span> {e.en}</p>
+            <p><span class="chip en">{m.t.english}</span> {e.en}</p>
           {/if}
         </div>
       {/each}
     {:else if result && result.parts.length}
-      <p class="muted small">Not in the dictionary as one word. Its characters:</p>
+      <p class="muted small">{m.t.notOneWord}</p>
       {#each result.parts as part (part.word)}
         <div class="entry part">
           <span class="ezh" lang="zh-CN">{part.word}</span>
@@ -267,49 +367,49 @@
         </div>
       {/each}
     {:else if result}
-      <p class="muted">Not found in the dictionary.</p>
+      <p class="muted">{m.t.notFound}</p>
     {/if}
   </section>
 
   {#if sentence}
     <section class="context">
-      <h3>In your text</h3>
+      <h3>{m.t.inText}</h3>
       <p lang={lang}>
         {sentence}
-        {#if canSpeak}<IconButton label="Listen to the sentence" onclick={() => speak(sentence, lang)}><Volume2 size={14} /></IconButton>{/if}
+        {#if canSpeak}<IconButton label={m.t.listenSentence} onclick={() => speak(sentence, lang)}><Volume2 size={14} /></IconButton>{/if}
       </p>
     </section>
   {/if}
 
   <label class="note">
-    <span>Your note</span>
-    <textarea rows="2" bind:value={note} onblur={saveNote} placeholder="e.g. a memory hook, where you saw it…" maxlength="4000"></textarea>
+    <span>{m.t.yourNote}</span>
+    <textarea rows="2" bind:value={note} onblur={saveNote} placeholder={m.t.notePh} maxlength="4000"></textarea>
   </label>
 
   <div class="actions">
     {#if nt}
       {#if noteId}
-        <Button size="s" href="#/p/{p?.projectId}/edit/{noteId}"><Check size={16} /> Card made · edit</Button>
+        <Button size="s" href="#/p/{p?.projectId}/edit/{noteId}"><Check size={16} /> {m.t.cardMade}</Button>
       {:else}
-        <Button variant="primary" size="s" onclick={makeCard} disabled={busy}><Plus size={16} /> Make card</Button>
+        <Button variant="primary" size="s" onclick={makeCard} disabled={busy}><Plus size={16} /> {m.t.makeCard}</Button>
       {/if}
     {/if}
     {#if aiReady(aiSettings)}
-      <Button size="s" onclick={askAi} disabled={aiBusy}><Sparkles size={16} /> {aiBusy ? 'Asking…' : 'Explain in context'}</Button>
+      <Button size="s" onclick={askAi} disabled={aiBusy}><Sparkles size={16} /> {aiBusy ? m.t.asking : m.t.explain}</Button>
     {:else}
-      <a class="small muted setup" href="#/settings#ai">Set up the AI helper</a>
+      <a class="small muted setup" href="#/settings#ai">{m.t.setupAi}</a>
     {/if}
   </div>
 
   {#if aiError}<p class="error small">{aiError}</p>{/if}
   {#if ai}
     <section class="ai" aria-live="polite">
-      <h3><Sparkles size={14} /> AI explanation <span class="muted small">(can be wrong)</span></h3>
-      {#if ai.meaning}<p><strong>{ai.meaning}</strong>{#if ai.pos} <span class="muted small">· {ai.pos}</span>{/if}</p>{/if}
+      <h3><Sparkles size={14} /> {m.t.aiTitle} <span class="muted small">{m.t.canBeWrong}</span></h3>
+      {#if ai.meaning}<p><strong>{ai.meaning}</strong>{#if ai.pos} <span class="muted small">· {posText(ai.pos)}</span>{/if}</p>{/if}
       {#if ai.explanation}<p class="pre">{ai.explanation}</p>{/if}
-      {#if ai.translation}<p class="muted">„{ai.translation}“</p>{/if}
+      {#if ai.translation}<p class="muted">{m.t.quote(ai.translation)}</p>{/if}
       {#each ai.examples as x, i (i)}<div class="ex" lang={lang}>{x}</div>{/each}
-      {#if ai.meaning || ai.examples.length}<Button size="s" variant="ghost" onclick={useAi}>Save to word list</Button>{/if}
+      {#if ai.meaning || ai.examples.length}<Button size="s" variant="ghost" onclick={useAi}>{m.t.saveToList}</Button>{/if}
     </section>
   {/if}
 </aside>

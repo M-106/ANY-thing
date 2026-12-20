@@ -209,6 +209,9 @@ importers:
       comlink:
         specifier: ^4.4.2
         version: 4.4.2
+      country-flag-emoji-polyfill:
+        specifier: ^0.1.10
+        version: 0.1.10
       idb-keyval:
         specifier: ^6.3.0
         version: 6.3.0
@@ -677,6 +680,9 @@ packages:
 
   comlink@4.4.2:
     resolution: {integrity: sha512-OxGdvBmJuNKSCMO4NTl1L47VRp6xn2wG4F/2hYzB6tiCb709otOxtEYCSvK80PtjODfXXZu8ds+Nw5kVCjqd2g==}
+
+  country-flag-emoji-polyfill@0.1.10:
+    resolution: {integrity: sha512-5O50p2mq/d8+4AfHz3monRQaBA4TIQ0XcKqJUhCYR6SMsLqlO4m8f87og6R1D68Z1sNXGkjLkcEccuzC6T9i5g==}
 
   dedent-js@1.0.1:
     resolution: {integrity: sha512-OUepMozQULMLUmhxS95Vudo0jb0UchLimi3+pQ2plj61Fcy8axbP9hbiD4Sz6DPqn6XG3kfmziVfQ1rSys5AJQ==}
@@ -1313,6 +1319,8 @@ snapshots:
   clsx@2.1.1: {}
 
   comlink@4.4.2: {}
+
+  country-flag-emoji-polyfill@0.1.10: {}
 
   dedent-js@1.0.1: {}
 

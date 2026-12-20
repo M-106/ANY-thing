@@ -4,6 +4,7 @@ import './app.css';
 import App from './App.svelte';
 import { initPwa } from './lib/stores/pwa.svelte';
 import { errorMessage, toast } from './lib/stores/toast.svelte';
+import { tr } from './lib/i18n/i18n.svelte';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('#app missing');
@@ -16,7 +17,7 @@ function report(e: unknown): void {
   if (!msg || msg === lastShown) return;
   lastShown = msg;
   setTimeout(() => (lastShown = ''), 5000);
-  toast(`Something went wrong: ${msg}`, { kind: 'error' });
+  toast(`${tr('Something went wrong:', 'Etwas ist schiefgelaufen:', '出错了：')} ${msg}`, { kind: 'error' });
 }
 window.addEventListener('error', (e) => report(e.error ?? e.message));
 window.addEventListener('unhandledrejection', (e) => report(e.reason));

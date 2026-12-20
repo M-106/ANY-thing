@@ -13,11 +13,74 @@
   import type { ReaderText, Word } from '../lib/bridge/types';
   import { langName } from '../lib/language/ai';
   import { coversPair, dictionary, loadDictionary, tokenize } from '../lib/language/dictionary.svelte';
-  import { projectLangs, STATUS_LABELS, wordKey } from '../lib/language/project';
+  import { projectLangs, wordKey } from '../lib/language/project';
   import { sentenceAt, type Token } from '../lib/language/segment';
   import { canSpeak, isSpeaking, speak, stopSpeaking } from '../lib/language/speech';
   import { apply, current } from '../lib/stores/project.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
+  import { localeTag, messages } from '../lib/i18n/i18n.svelte';
+
+  const m = messages({
+    en: {
+      back: 'Back to texts',
+      save: 'Save',
+      rename: 'Rename',
+      stopAloud: 'Stop reading aloud',
+      readAloud: 'Read aloud',
+      words: 'Words',
+      gone: 'This text no longer exists.',
+      backTexts: 'Back to your texts',
+      toLearn: (n: number) => `${n} to learn`,
+      difficult: (n: number) => `${n} difficult`,
+      dictLoading: 'Loading dictionary',
+      noDict: 'No dictionary on this site',
+      dictFailed: 'Dictionary failed — retry',
+      bodyLabel: 'Text — tap a word, or use the arrow keys',
+      tapHint: 'Tap a word for its meaning',
+      keysHint: ' · ← → move between words',
+      langs: { zh: 'Chinese (Mandarin)', de: 'German', en: 'English' } as Record<string, string>,
+    },
+    de: {
+      back: 'Zurück zu den Texten',
+      save: 'Speichern',
+      rename: 'Umbenennen',
+      stopAloud: 'Vorlesen beenden',
+      readAloud: 'Vorlesen',
+      words: 'Wörter',
+      gone: 'Diesen Text gibt es nicht mehr.',
+      backTexts: 'Zurück zu deinen Texten',
+      toLearn: (n) => `${n} zu lernen`,
+      difficult: (n) => `${n} schwierig`,
+      dictLoading: 'Wörterbuch wird geladen',
+      noDict: 'Kein Wörterbuch auf dieser Seite',
+      dictFailed: 'Wörterbuch fehlgeschlagen – nochmal versuchen',
+      bodyLabel: 'Text – tippe auf ein Wort oder nutze die Pfeiltasten',
+      tapHint: 'Tippe auf ein Wort, um die Bedeutung zu sehen',
+      keysHint: ' · ← → zwischen Wörtern wechseln',
+      langs: { zh: 'Chinesisch', de: 'Deutsch', en: 'Englisch' },
+    },
+    zh: {
+      back: '返回文本列表',
+      save: '保存',
+      rename: '重命名',
+      stopAloud: '停止朗读',
+      readAloud: '朗读',
+      words: '词语',
+      gone: '这篇文本已不存在。',
+      backTexts: '返回你的文本',
+      toLearn: (n) => `${n} 个要学`,
+      difficult: (n) => `${n} 个困难`,
+      dictLoading: '正在加载词典',
+      noDict: '此网站没有词典',
+      dictFailed: '词典加载失败——重试',
+      bodyLabel: '文本——点击词语，或使用方向键',
+      tapHint: '点击词语查看释义',
+      keysHint: ' · ← → 在词语间移动',
+      langs: { zh: '中文', de: '德语', en: '英语' },
+    },
+  });
+  /** Language name in the app language. */
+  const lname = (code: string) => m.t.langs[code.split('-')[0]!.toLowerCase()] ?? langName(code);
 
   let { id, textId }: { id: string; textId: string } = $props();
 
@@ -210,41 +273,41 @@
   <section class="page" class:open={sel} style:--project={p.manifest.color}>
     <div class="main">
       <header class="bar">
-        <IconButton label="Back to texts" href="#/p/{id}/read"><ChevronLeft /></IconButton>
+        <IconButton label={m.t.back} href="#/p/{id}/read"><ChevronLeft /></IconButton>
         {#if editing}
           <form class="title-edit" onsubmit={saveTitle}>
             <!-- svelte-ignore a11y_autofocus -->
             <input type="text" bind:value={editTitle} maxlength="120" autofocus />
-            <Button size="s" type="submit">Save</Button>
+            <Button size="s" type="submit">{m.t.save}</Button>
           </form>
         {:else}
           <h1 lang={lang}>{text?.title ?? ''}</h1>
-          {#if text}<IconButton label="Rename" onclick={() => { editTitle = text!.title; editing = true; }}><Pencil size={16} /></IconButton>{/if}
+          {#if text}<IconButton label={m.t.rename} onclick={() => { editTitle = text!.title; editing = true; }}><Pencil size={16} /></IconButton>{/if}
         {/if}
         <span class="spacer"></span>
         {#if canSpeak && text}
-          <IconButton label={speaking ? 'Stop reading aloud' : 'Read aloud'} onclick={listen}>{#if speaking}<Square size={18} />{:else}<Volume2 size={18} />{/if}</IconButton>
+          <IconButton label={speaking ? m.t.stopAloud : m.t.readAloud} onclick={listen}>{#if speaking}<Square size={18} />{:else}<Volume2 size={18} />{/if}</IconButton>
         {/if}
-        <Button size="s" href="#/p/{id}/words"><Bookmark size={16} /> Words</Button>
+        <Button size="s" href="#/p/{id}/words"><Bookmark size={16} /> {m.t.words}</Button>
       </header>
 
       {#if missing}
-        <p class="panel">This text no longer exists. <a href="#/p/{id}/read">Back to your texts</a></p>
+        <p class="panel">{m.t.gone} <a href="#/p/{id}/read">{m.t.backTexts}</a></p>
       {:else if text}
         <div class="legend muted">
-          <span>{langName(lang)}</span>
-          {#if counts.learn}<span class="lg s-learn">{counts.learn} {STATUS_LABELS.learn.toLowerCase()}</span>{/if}
-          {#if counts.hard}<span class="lg s-hard">{counts.hard} {STATUS_LABELS.hard.toLowerCase()}</span>{/if}
-          {#if dictionary.status === 'loading'}<span>Loading dictionary{dictionary.bytes ? ` ${(dictionary.bytes / 1e6).toFixed(1)} MB` : ''}…</span>{/if}
-          {#if dictionary.status === 'missing'}<span>No dictionary on this site</span>{/if}
-          {#if dictionary.status === 'error'}<button type="button" class="link" onclick={() => void loadDictionary()}>Dictionary failed — retry</button>{/if}
+          <span>{lname(lang)}</span>
+          {#if counts.learn}<span class="lg s-learn">{m.t.toLearn(counts.learn)}</span>{/if}
+          {#if counts.hard}<span class="lg s-hard">{m.t.difficult(counts.hard)}</span>{/if}
+          {#if dictionary.status === 'loading'}<span>{m.t.dictLoading}{dictionary.bytes ? ` ${(dictionary.bytes / 1e6).toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB` : ''}…</span>{/if}
+          {#if dictionary.status === 'missing'}<span>{m.t.noDict}</span>{/if}
+          {#if dictionary.status === 'error'}<button type="button" class="link" onclick={() => void loadDictionary()}>{m.t.dictFailed}</button>{/if}
         </div>
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-        <article class="body panel" lang={lang} bind:this={bodyEl} onclick={pick} aria-label="Text — tap a word, or use the arrow keys">
+        <article class="body panel" lang={lang} bind:this={bodyEl} onclick={pick} aria-label={m.t.bodyLabel}>
           {#each paragraphs as html, i (i)}<p>{@html html}</p>{/each}
         </article>
-        {#if !sel}<p class="muted small center">Tap a word for its meaning<span class="keys"> · ← → move between words</span></p>{/if}
+        {#if !sel}<p class="muted small center">{m.t.tapHint}<span class="keys">{m.t.keysHint}</span></p>{/if}
       {/if}
     </div>
 
