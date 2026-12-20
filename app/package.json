@@ -1,0 +1,30 @@
+{
+  "name": "app",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MPL-2.0",
+  "author": "Tobia Ippolito",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lucide/svelte": "^1.94.0",
+    "comlink": "^4.4.2",
+    "idb-keyval": "^6.3.0"
+  },
+  "devDependencies": {
+    "@sveltejs/ts-content-mapper": "^0.2.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

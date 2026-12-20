@@ -1,0 +1,39 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// Hash router (docs/06-ui-ux.md §3): works on GitHub Pages without server rewrites.
+
+export type Route =
+  | { name: 'library' }
+  | { name: 'new' }
+  | { name: 'project'; id: string }
+  | { name: 'review'; id: string }
+  | { name: 'add'; id: string }
+  | { name: 'edit'; id: string; noteId: string }
+  | { name: 'settings' }
+  | { name: 'design' }
+  | { name: 'notFound' };
+
+export function parse(hash: string): Route {
+  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const [a, b, c, d] = parts;
+  if (!a) return { name: 'library' };
+  if (a === 'new' && !b) return { name: 'new' };
+  if (a === 'settings' && !b) return { name: 'settings' };
+  if (a === 'design' && !b) return { name: 'design' };
+  if (a === 'p' && b) {
+    if (!c) return { name: 'project', id: b };
+    if (c === 'review' && !d) return { name: 'review', id: b };
+    if (c === 'add' && !d) return { name: 'add', id: b };
+    if (c === 'edit' && d) return { name: 'edit', id: b, noteId: d };
+  }
+  return { name: 'notFound' };
+}
+
+export const router = $state<{ route: Route }>({ route: parse(location.hash) });
+
+window.addEventListener('hashchange', () => {
+  router.route = parse(location.hash);
+});
+
+export function go(path: string): void {
+  location.hash = path.startsWith('#') ? path : `#${path}`;
+}

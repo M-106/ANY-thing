@@ -1,0 +1,6 @@
+﻿packages:
+  - app
+allowBuilds:
+  esbuild: true
+  wasm-pack: true
+

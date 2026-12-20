@@ -1,0 +1,18 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+import { describe, expect, it, vi } from 'vitest';
+
+vi.stubGlobal('location', { hash: '' });
+vi.stubGlobal('window', { addEventListener: () => undefined });
+const { parse } = await import('./router.svelte');
+
+describe('parse', () => {
+  it('maps hashes to routes', () => {
+    expect(parse('')).toEqual({ name: 'library' });
+    expect(parse('#/')).toEqual({ name: 'library' });
+    expect(parse('#/p/01ABC')).toEqual({ name: 'project', id: '01ABC' });
+    expect(parse('#/p/01ABC/review')).toEqual({ name: 'review', id: '01ABC' });
+    expect(parse('#/p/01ABC/edit/N1')).toEqual({ name: 'edit', id: '01ABC', noteId: 'N1' });
+    expect(parse('#/settings')).toEqual({ name: 'settings' });
+    expect(parse('#/nope/x')).toEqual({ name: 'notFound' });
+  });
+});

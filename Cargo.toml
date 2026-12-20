@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = ["crates/anything-core", "crates/anything-wasm", "crates/anything-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+authors = ["Tobia Ippolito"]
+repository = "https://github.com/M-106/ANY-thing"
+rust-version = "1.85"
+
+[workspace.dependencies]
+anything-core = { path = "crates/anything-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

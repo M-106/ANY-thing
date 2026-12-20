@@ -1,0 +1,38 @@
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+// The single interface between UI and core (docs/03-architecture.md §3.2).
+// Implementations: WasmBridge (web, this phase) and TauriBridge (optional apps, track A1).
+
+import type {
+  Applied, Command, Manifest, Note, NoteRow, NoteType, Outcome, Overview, ProjectMeta, Queue,
+  Rating, RenderedCard, Settings,
+} from './types';
+
+/** Opaque id of an open project session inside the core. */
+export type Handle = number;
+
+export interface CoreBridge {
+  version(): Promise<string>;
+  readManifest(bytes: Uint8Array): Promise<Manifest>;
+  create(meta: ProjectMeta, deviceId: string, app: string, now: number, seed: number, utcOffset: number): Promise<Handle>;
+  open(bytes: Uint8Array, deviceId: string, app: string, seed: number, utcOffset: number): Promise<Handle>;
+  close(h: Handle): Promise<void>;
+
+  manifest(h: Handle): Promise<Manifest>;
+  noteTypes(h: Handle): Promise<NoteType[]>;
+  settings(h: Handle): Promise<Settings>;
+  note(h: Handle, id: string): Promise<Note>;
+  isReadOnly(h: Handle): Promise<boolean>;
+  canUndo(h: Handle): Promise<boolean>;
+
+  apply(h: Handle, cmd: Command, now: number): Promise<Applied>;
+  answer(h: Handle, card: string, rating: Rating, elapsedMs: number, now: number): Promise<Applied>;
+  undo(h: Handle, now: number): Promise<boolean>;
+
+  queue(h: Handle, now: number): Promise<Queue>;
+  overview(h: Handle, now: number): Promise<Overview>;
+  previewAnswers(h: Handle, card: string, now: number): Promise<Outcome[]>;
+  render(h: Handle, card: string): Promise<RenderedCard>;
+  previewNote(h: Handle, noteType: string, fields: Record<string, string>): Promise<RenderedCard[]>;
+  notes(h: Handle, filter: string, limit: number): Promise<NoteRow[]>;
+  save(h: Handle, now: number): Promise<Uint8Array>;
+}

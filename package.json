@@ -1,0 +1,18 @@
+{
+  "name": "anything-monorepo",
+  "private": true,
+  "license": "MPL-2.0",
+  "author": "Tobia Ippolito",
+  "type": "module",
+  "scripts": {
+    "wasm": "wasm-pack build crates/anything-wasm --target web --release --out-dir ../../app/src/lib/core-wasm --out-name anything_wasm --no-pack",
+    "dev": "pnpm --filter app dev",
+    "build": "pnpm wasm && pnpm --filter app build",
+    "preview": "pnpm --filter app preview",
+    "test": "pnpm --filter app test",
+    "check": "pnpm --filter app check"
+  },
+  "devDependencies": {
+    "wasm-pack": "^0.15.2"
+  }
+}

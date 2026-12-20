@@ -1,0 +1,167 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- App shell: aurora background, glass sidebar (≥ 768 px) or bottom tab bar (phones),
+     and the hash-routed screens (docs/06-ui-ux.md §3). -->
+<script lang="ts">
+  import House from '@lucide/svelte/icons/house';
+  import Plus from '@lucide/svelte/icons/plus';
+  import SettingsIcon from '@lucide/svelte/icons/settings';
+  import Aurora from './lib/design/Aurora.svelte';
+  import Logo from './lib/design/Logo.svelte';
+  import Toasts from './lib/design/Toasts.svelte';
+  import { library, loadLibrary, sortedEntries } from './lib/stores/library.svelte';
+  import { applyPrefs } from './lib/stores/prefs.svelte';
+  import { current, openProject } from './lib/stores/project.svelte';
+  import { router } from './lib/stores/router.svelte';
+  import { errorMessage } from './lib/stores/toast.svelte';
+  import AddNote from './routes/AddNote.svelte';
+  import Design from './routes/Design.svelte';
+  import Library from './routes/Library.svelte';
+  import NewProject from './routes/NewProject.svelte';
+  import NotFound from './routes/NotFound.svelte';
+  import Project from './routes/Project.svelte';
+  import Review from './routes/Review.svelte';
+  import Settings from './routes/Settings.svelte';
+
+  applyPrefs();
+  const ready = loadLibrary();
+
+  const route = $derived(router.route);
+  const projectId = $derived('id' in route ? route.id : null);
+  let openError = $state<string | null>(null);
+
+  // Open the project the route points at.
+  $effect(() => {
+    const id = projectId;
+    if (!id) return;
+    openError = null;
+    void ready
+      .then(() => openProject(id))
+      .catch((e) => (openError = errorMessage(e)));
+  });
+
+  const fullscreen = $derived(route.name === 'review');
+  const entries = $derived(sortedEntries());
+  const auroraColors = $derived(
+    current.p && projectId
+      ? [current.p.manifest.color, 'var(--accent-500)', current.p.manifest.color]
+      : ['var(--accent-500)', ...entries.slice(0, 2).map((e) => e.color)],
+  );
+  const addHref = $derived(projectId ? `#/p/${projectId}/add` : entries[0] ? `#/p/${entries[0].projectId}/add` : '#/new');
+
+  $effect(() => {
+    document.title = current.p && projectId ? `${current.p.manifest.name} · ANY-thing` : 'ANY-thing';
+  });
+</script>
+
+<Aurora colors={auroraColors} />
+
+<div class="shell" class:fullscreen>
+  {#if !fullscreen}
+    <nav class="sidebar glass" aria-label="Main">
+      <a class="brand" href="#/" aria-label="ANY-thing home"><Logo size={34} /></a>
+      <a class="nav" class:active={route.name === 'library'} href="#/"><House size={20} /> <span>Library</span></a>
+      {#if entries.length}
+        <p class="section">Projects</p>
+        <ul class="projects">
+          {#each entries as e (e.projectId)}
+            <li>
+              <a class="nav proj" class:active={projectId === e.projectId} href="#/p/{e.projectId}" style:--tint={e.color}>
+                <span class="pi" aria-hidden="true">{e.icon}</span>
+                <span class="pn">{e.name}</span>
+                {#if e.due + e.newCards > 0}<span class="due">{e.due + e.newCards}</span>{/if}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <a class="nav" class:active={route.name === 'new'} href="#/new"><Plus size={20} /> <span>New project</span></a>
+      <div class="grow"></div>
+      <a class="nav" class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={20} /> <span>Settings</span></a>
+    </nav>
+  {/if}
+
+  <main class:fullscreen>
+    {#await ready then}
+      {#if projectId && openError}
+        <NotFound message={openError} />
+      {:else if route.name === 'library'}
+        <Library />
+      {:else if route.name === 'new'}
+        <NewProject />
+      {:else if route.name === 'project'}
+        <Project id={route.id} />
+      {:else if route.name === 'review'}
+        <Review id={route.id} />
+      {:else if route.name === 'add'}
+        <AddNote id={route.id} />
+      {:else if route.name === 'edit'}
+        {#key route.noteId}<AddNote id={route.id} noteId={route.noteId} />{/key}
+      {:else if route.name === 'settings'}
+        <Settings />
+      {:else if route.name === 'design'}
+        <Design />
+      {:else}
+        <NotFound />
+      {/if}
+    {/await}
+  </main>
+
+  {#if !fullscreen}
+    <nav class="tabbar glass" aria-label="Main">
+      <a class:active={route.name === 'library' || route.name === 'project'} href="#/"><House size={22} /><span>Home</span></a>
+      <a class="add" href={addHref} aria-label="Add cards"><Plus size={26} /></a>
+      <a class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={22} /><span>Settings</span></a>
+    </nav>
+  {/if}
+</div>
+
+<Toasts />
+
+{#if !library.loaded}
+  <div class="boot" aria-busy="true"><Logo size={56} wordmark={false} /></div>
+{/if}
+
+<style>
+  .shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100dvh; }
+  .shell.fullscreen { display: block; }
+  main { min-width: 0; }
+  .sidebar {
+    position: sticky; top: 12px; height: calc(100dvh - 24px); margin: 12px 0 12px 12px;
+    border-radius: var(--radius-l); padding: var(--space-4) var(--space-3);
+    display: flex; flex-direction: column; gap: 2px; overflow-y: auto;
+  }
+  .brand { display: block; padding: var(--space-2) var(--space-3) var(--space-4); text-decoration: none; color: inherit; }
+  .nav {
+    display: flex; align-items: center; gap: var(--space-3); min-height: 42px; padding: 0 var(--space-3);
+    border-radius: var(--radius-s); color: var(--text); text-decoration: none; font-weight: 500; font-size: .9375rem;
+    transition: background var(--dur-fast);
+  }
+  .nav:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+  .nav.active { background: color-mix(in srgb, var(--accent-500) 14%, transparent); color: var(--accent-600); font-weight: 600; }
+  .section { font-size: .6875rem; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); padding: var(--space-4) var(--space-3) var(--space-1); }
+  .projects { list-style: none; padding: 0; margin: 0 0 var(--space-2); }
+  .pi { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 1rem; background: color-mix(in srgb, var(--tint) 20%, transparent); flex: none; }
+  .pn { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .due { font-size: .75rem; font-weight: 650; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: var(--tint); color: #fff; }
+  .grow { flex: 1; }
+  .tabbar { display: none; }
+  .boot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 200; }
+
+  @media (max-width: 767px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    main:not(.fullscreen) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+    :global(:root) { --toast-bottom: 100px; }
+    .tabbar {
+      display: flex; justify-content: space-around; align-items: center;
+      position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 50;
+      height: 68px; border-radius: 24px;
+    }
+    .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 72px; min-height: 48px; justify-content: center; color: var(--text-muted); text-decoration: none; font-size: .6875rem; font-weight: 550; }
+    .tabbar a.active { color: var(--accent-600); }
+    .tabbar .add {
+      width: 56px; height: 56px; min-width: 56px; border-radius: 50%; background: var(--accent-grad); color: #fff;
+      box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent-500) 70%, transparent); margin-top: -18px;
+    }
+  }
+</style>

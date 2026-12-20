@@ -1,0 +1,72 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+/* Design tokens — docs/06-ui-ux.md §2.1 and §2.3. The only place with raw colours. */
+
+:root {
+  --n-0: #ffffff; --n-50: #f8f8f7; --n-100: #f1f1ef; --n-200: #e4e4e1; --n-300: #cfcfcb;
+  --n-500: #6f6f6a; --n-700: #45453f; --n-900: #1c1c19;
+
+  --accent-50: #f0efff; --accent-500: #6e56f8; --accent-600: #5b43e6; --accent-contrast: #ffffff;
+  --accent-grad: linear-gradient(135deg, #7b61ff 0%, #5b43e6 55%, #3b2bb8 100%);
+  --brand-grad-text: linear-gradient(90deg, #7b61ff, #c04cf0);
+  --spark: #ffc94d;
+
+  --again: #e5484d; --hard: #d97706; --good: #2f9e6a; --easy: #0084ea;
+
+  --bg: var(--n-50); --surface: var(--n-0); --surface-2: var(--n-100);
+  --text: var(--n-900); --text-muted: var(--n-500); --border: var(--n-200);
+
+  --radius-s: 8px; --radius-m: 14px; --radius-l: 22px; --radius-xl: 32px;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .05), 0 1px 1px rgb(0 0 0 / .03);
+  --shadow-2: 0 8px 24px -6px rgb(0 0 0 / .12), 0 2px 6px rgb(0 0 0 / .05);
+  --shadow-card: 0 24px 60px -20px rgb(30 20 80 / .25);
+
+  --font-ui: "Inter var", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-card: "Inter var", "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-8: 48px;
+  --ease-spring: cubic-bezier(.2, .9, .25, 1.15); --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --dur-fast: 150ms; --dur: 220ms; --dur-slow: 320ms;
+
+  --glass-bg: rgb(255 255 255 / .55);
+  --glass-bg-strong: rgb(255 255 255 / .78);
+  --glass-border: rgb(255 255 255 / .6);
+  --glass-edge: rgb(0 0 0 / .06);
+  --glass-blur: 24px; --glass-saturate: 1.6;
+  --glass-shadow: 0 8px 32px -8px rgb(30 20 80 / .18);
+
+  --aurora-opacity: .55;
+  --project: var(--accent-500);
+}
+
+[data-theme="dark"] {
+  --n-0: #121214; --n-50: #0b0b0d; --n-100: #1a1a1e; --n-200: #26262c; --n-300: #34343c;
+  --n-500: #9a9aa5; --n-700: #c9c9d1; --n-900: #f3f3f6;
+  --accent-50: #221d44; --accent-500: #8b7bff; --accent-600: #a195ff;
+  --shadow-card: 0 24px 60px -20px rgb(0 0 0 / .6);
+  --shadow-2: 0 8px 24px -6px rgb(0 0 0 / .5), 0 2px 6px rgb(0 0 0 / .3);
+  --glass-bg: rgb(28 28 34 / .55);
+  --glass-bg-strong: rgb(28 28 34 / .8);
+  --glass-border: rgb(255 255 255 / .10);
+  --glass-edge: rgb(0 0 0 / .4);
+  --aurora-opacity: .7;
+  color-scheme: dark;
+}
+
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-border), 0 0 0 1px var(--glass-edge), var(--glass-shadow);
+}
+.glass-strong { background: var(--glass-bg-strong); }
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--glass-bg-strong); }
+}
+/* Settings → Appearance → Transparency effects off. */
+[data-transparency="off"] .glass { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }

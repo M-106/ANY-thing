@@ -1,0 +1,21 @@
+[package]
+name = "anything-core"
+description = "Pure logic of ANY-thing: model, file format, FSRS scheduling, queue, templates, sanitizer (no I/O)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+thiserror.workspace = true
+# Pinned: parameter vectors are version-specific (docs/07-scheduling.md §1, CHANGELOG.md).
+fsrs = "=7.0.0"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+ammonia = "4"
+
+[dev-dependencies]
+proptest = "1"

@@ -1,0 +1,18 @@
+{
+  "name": "ANY-thing",
+  "short_name": "ANY-thing",
+  "description": "Learn and remember anything. Free, private, your data in your own files.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f8f7",
+  "theme_color": "#6e56f8",
+  "icons": [
+    { "src": "brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "brand/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "brand/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/vnd.anything+zip": [".anything"] } }
+  ]
+}

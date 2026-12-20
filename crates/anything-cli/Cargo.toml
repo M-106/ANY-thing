@@ -1,0 +1,18 @@
+[package]
+name = "anything-cli"
+description = "Developer/admin CLI for ANY-thing project files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "anything"
+path = "src/main.rs"
+
+[dependencies]
+anything-core.workspace = true
+serde_json.workspace = true
