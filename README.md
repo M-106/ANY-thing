@@ -52,18 +52,92 @@ Optional: an AI "Explain in context" helper with your own key. Nothing else ever
 
 All commands, conventions and the test setup: [Development](docs/development.md).
 
-## Repository
+## How it works
 
-| Path | Content |
+This section explains the code so that you can find your way around, or build something similar yourself. The details are in [Architecture and decisions](docs/architecture.md).
+
+### The idea in three sentences
+
+The **logic** (what a project is, how it is saved, when a card comes back) is written once in **Rust** and compiled to **WebAssembly**, so it runs inside any browser at near-native speed. The **user interface** is an ordinary **web app** (Svelte + TypeScript) that asks this core what to show and stores the files it gets back. There is **no server**: the website is just static files, and all data stays in the browser or in files the user picks.
+
+```
+ Browser (or the Android WebView)
+ ┌──────────────────────────────────────────────────────────────────────────┐
+ │  UI thread — app/src (Svelte 5 + TypeScript)                             │
+ │    routes/      screens: Library, Project, Review, Add, Read, Settings…  │
+ │    lib/stores/  app state: open project, library, preferences, router    │
+ │    lib/storage/ saving: browser storage, files, crash journal, backups   │
+ │         │ CoreBridge: function calls via Comlink (postMessage)          │
+ │  ┌──────▼─────────────────────────┐   ┌───────────────────────────────┐  │
+ │  │ Core worker (background thread)│   │ Dictionary worker             │  │
+ │  │ anything-wasm  →  anything-core│   │ word lookup + segmentation    │  │
+ │  │ (Rust compiled to WebAssembly) │   │ (zh-de.json, built by script) │  │
+ │  └────────────────────────────────┘   └───────────────────────────────┘  │
+ └──────────────────────────────────────────────────────────────────────────┘
+        static files from GitHub Pages, cached by a service worker → offline
+```
+
+**One rule holds everything together: the core does no I/O.** It never touches the disk, the network or the screen. It gets bytes and commands and returns bytes and plain data. That makes it testable with plain `cargo test`, identical on every platform, and easy to swap.
+
+### What happens when you…
+
+- **…open a project:** `lib/stores/project.svelte.ts` reads the `.anything` bytes through `lib/storage/files.ts` (from the browser's private file system or a file you picked). It hands them to the worker (`lib/bridge/core.worker.ts`), and `ProjectSession::open` in `crates/anything-core/src/session.rs` unpacks the ZIP (`format.rs`) into memory. Unsaved changes left in the crash journal are replayed on top.
+- **…answer a card:** `routes/Review.svelte` calls `core.answer(...)`. The core asks `scheduler.rs` (FSRS) for the new interval, updates the card and appends a review. Back in the UI, the change is written to the **journal** (IndexedDB) first. A save follows after 2 seconds of quiet: the core packs the whole project into new bytes, `files.ts` writes them, `backups.ts` keeps a copy now and then, and the journal is cleared.
+- **…add a word:** `routes/AddNote.svelte` sends an `addNote` **command**. Every change is a command (`Command` in `session.rs`), which is why undo and crash recovery work the same way for all of them. `template.rs` renders the card preview, and `sanitize.rs` makes sure no HTML can run scripts.
+- **…tap a word in a text:** `lib/language/segment.ts` has already split the text into words (the browser's `Intl.Segmenter`, refined with the dictionary). The dictionary worker (`dict.worker.ts`) looks up pinyin and meaning. `components/WordPanel.svelte` shows them and saves your mark through a `saveWord` command.
+- **…go offline:** the service worker (`app/src/pwa/sw-template.js`, filled with the list of built files by `vite.config.ts`) serves the cached app, so it starts without a network.
+
+### Which tool does what, why, and what else would work
+
+| Layer | Where | We use | Why | You could also use |
+|---|---|---|---|---|
+| Core logic | `crates/anything-core` | **Rust** | memory-safe parsing of shared files, first-class WebAssembly, official FSRS crate, same code for native apps | **C++** (compile with Emscripten; Qt if you want native UI), Go (TinyGo), Zig, or simply **TypeScript** (easiest; loses native reuse) |
+| Bridge to the browser | `crates/anything-wasm` | wasm-bindgen + wasm-pack | generates the JS glue and TypeScript types automatically | C++: Emscripten's *embind* |
+| Background thread | `lib/bridge/` | Web Worker + Comlink | heavy work (saving 20 000 cards) never freezes the UI; Comlink turns `postMessage` into normal async calls | plain `postMessage`, or run on the main thread for small apps |
+| Scheduling | `scheduler.rs` | FSRS-6 (`fsrs` crate) | best accuracy, the same algorithm modern Anki uses | `ts-fsrs` in TypeScript, or the older SM-2 (a few lines, less accurate) |
+| File format | `format.rs` | ZIP of JSON / JSONL | open with any unzip tool, syncs as one file, mergeable per record | SQLite (as Anki does), a single JSON file |
+| UI | `app/src` | Svelte 5 + TypeScript | small bundles, little boilerplate, built-in transitions | React, Vue, Solid, Angular — or a native UI (Qt, SwiftUI) per platform |
+| Build | `app/vite.config.ts` | Vite | fast dev server; also adds the CSP, the service worker and `licenses.txt` at build time | webpack, esbuild, Parcel |
+| Storage | `lib/storage/` | OPFS, File System Access API, IndexedDB | real files in the browser without a server; IndexedDB for small fast writes (journal, library) | `localStorage` for tiny data, SQLite-in-WASM, a cloud backend |
+| Offline | `app/src/pwa/` | a hand-written service worker | small and exactly as much as needed | Workbox |
+| Dictionary | `scripts/build-dict.mjs`, `lib/language/` | HanDeDict + CC-CEDICT, converted to one JSON | free, offline, no API key | an online dictionary API |
+| Texts in 3 languages | `lib/i18n/` | a tiny `messages({en, de, zh})` helper | texts stay next to their component, no extra tooling | i18next, Paraglide, FormatJS |
+| Native app | `src-tauri/` | Tauri 2 | wraps the same web app, small installs, Rust on both sides | Capacitor, Electron (desktop), React Native, Qt |
+| Tests | crates, `app/e2e` | `cargo test`, Vitest, Playwright | unit tests where the logic is, real-browser tests for the flows | C++: GoogleTest/Catch2; Jest; Cypress |
+| Hosting | `.github/workflows` | GitHub Pages + Actions | free, deploys on every push after the tests pass | Netlify, Cloudflare Pages, any static web server |
+
+If you prefer **C++**: only the core would change. Write `anything-core` in C++, compile it with Emscripten to WebAssembly, expose the same functions as `anything-wasm` does today, and the whole web app stays as it is. That is exactly what the no-I/O rule and the `CoreBridge` interface are for.
+
+### Where to find what
+
+| Path | What it does |
 |---|---|
-| `crates/anything-core` | Rust core: data model, file format, FSRS scheduling, queue, templates, answer check (no I/O) |
-| `crates/anything-wasm` | WebAssembly bindings for the web app |
-| `crates/anything-cli` | `anything validate` / `anything info` for `.anything` files |
-| `app` | Svelte 5 + TypeScript web app (PWA) |
-| `src-tauri` | Android app shell (Tauri 2), on hold |
-| `scripts` | setup, dictionary build, licence notices, bundle size check |
-| `docs` | the documentation above |
-| `assets/brand` | logo and icons |
+| `crates/anything-core/src/` | `model.rs` data types · `format.rs` read/write `.anything` · `session.rs` the open project: commands, undo, queries · `scheduler.rs` FSRS + learning steps · `queue.rs` today's cards · `template.rs` card rendering · `answer.rs` typed-answer check · `sanitize.rs` safe HTML · `reader.rs` texts and words · `builtin.rs` built-in note types · `hlc.rs`, `ids.rs`, `time.rs` clocks, ids, study days |
+| `crates/anything-wasm/src/lib.rs` | exports `ProjectSession` to JavaScript |
+| `crates/anything-cli/src/main.rs` | `anything validate` / `info` for checking files from the terminal |
+| `app/src/main.ts`, `App.svelte` | start-up, global error toasts, layout (sidebar or phone tab bar) and routing |
+| `app/src/routes/` | one file per screen |
+| `app/src/lib/bridge/` | `CoreBridge.ts` (the interface), `core.worker.ts` (loads the WASM), `types.ts` (shared data types) |
+| `app/src/lib/stores/` | `project.svelte.ts` open, save, journal and undo · `library.svelte.ts` known projects · `prefs.svelte.ts` device settings · `decks.svelte.ts` deck choice · `router.svelte.ts` hash routes · `toast`, `pwa` UI messages and install/update |
+| `app/src/lib/storage/` | `files.ts` browser storage and files · `journal.ts` crash journal · `backups.ts` automatic backups |
+| `app/src/lib/language/` | dictionary and its worker, word segmentation, speech, copy formats, AI helper, word types |
+| `app/src/lib/components/`, `lib/design/` | reusable parts (card view, deck bar, word panel, storage manager…) and the design system (`tokens.css`, buttons, toggles) |
+| `app/src/lib/i18n/` | the translation helper and names of built-in note types and fields |
+| `app/e2e/` | Playwright tests of the main flows |
+| `scripts/` | setup, dictionary build, licence notices, bundle size check |
+| `src-tauri/` | Android shell (Tauri 2), on hold |
+| `docs/`, `assets/brand/` | documentation, logo and icons |
+
+About 15 000 lines in total: roughly 6 000 in Rust (a quarter of `session.rs` is tests) and 9 000 in TypeScript/Svelte.
+
+### Building something similar: a sensible order
+
+1. **Data model and file format** first, with a round-trip test: *open(save(p)) == p*.
+2. **Scheduler and queue** with tests. They are pure functions, so this is the easiest part to get right.
+3. **Commands, undo and save** in a session object. Everything later builds on that.
+4. **Bridge into the browser** (WebAssembly + worker) and **one screen** that reviews cards.
+5. **Storage and crash safety**: journal before the UI moves on, whole-file writes, backups.
+6. **The rest of the UI**, then offline support, then extras like the reader.
 
 ## Licence
 
