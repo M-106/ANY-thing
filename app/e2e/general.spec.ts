@@ -44,13 +44,15 @@ test('general project: add cards, review, keep progress after reload', async ({ 
 });
 
 test('the app opens offline after the first visit', async ({ browser }) => {
+  test.setTimeout(120_000);
   // A server of its own that the test can switch off: Playwright's network emulation
   // bypasses service workers, so only a real outage shows whether the cache works.
   const port = 4175;
   const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], { stdio: 'ignore', cwd: process.cwd() });
   try {
     const url = `http://127.0.0.1:${port}/`;
-    await expect.poll(() => fetch(url).then((r) => r.ok, () => false), { timeout: 20_000 }).toBe(true);
+    // Starting a server takes longer while the other tests run in parallel.
+    await expect.poll(() => fetch(url).then((r) => r.ok, () => false), { timeout: 60_000 }).toBe(true);
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(url);
@@ -94,5 +96,34 @@ test('a broken link shows "not found" instead of crashing', async ({ page }) => 
   const errors = trackErrors(page);
   await page.goto('./#/p/%E0');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a card can be skipped without a rating and shown again with ←', async ({ page }) => {
+  const errors = trackErrors(page);
+  await createProject(page, 'Skippen', 'general');
+  const id = projectId(page);
+  for (const [front, back] of [['Eins', 'one'], ['Zwei', 'two']]) {
+    const fields = page.locator('form textarea');
+    await fields.nth(0).fill(front);
+    await fields.nth(1).fill(back);
+    await page.getByRole('button', { name: /^Add/ }).click();
+    await page.getByRole('button', { name: 'Add another card' }).click();
+    await expect(fields.nth(0)).toHaveValue('');
+  }
+  await page.goto(`./#/p/${id}/review`);
+  const front = page.locator('article.card');
+  await expect(front).toContainText(/Eins|Zwei/);
+  const first = (await front.textContent())!.includes('Eins') ? 'Eins' : 'Zwei';
+  const second = first === 'Eins' ? 'Zwei' : 'Eins';
+
+  await page.getByRole('button', { name: 'Skip for now (→)' }).click();
+  await expect(front).toContainText(second);
+  await page.keyboard.press('ArrowLeft');
+  await expect(front).toContainText(first);
+
+  // Skipping saved nothing.
+  await page.goto(`./#/p/${id}`);
+  await expect(page.getByText('0 reviews')).toBeVisible();
   expect(errors).toEqual([]);
 });

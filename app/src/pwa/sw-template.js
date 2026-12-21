@@ -49,7 +49,11 @@ self.addEventListener('fetch', (event) => {
         if (hit) return hit;
         const res = await fetch(req);
         if (res.ok) {
-          for (const old of await cache.keys()) await cache.delete(old);
+          // Drop older versions of this part only (other parts stay cached).
+          for (const old of await cache.keys()) {
+            const o = new URL(old.url);
+            if (o.pathname === url.pathname || !/zh-de-\d\.json$/.test(o.pathname)) await cache.delete(old);
+          }
           await cache.put(req, res.clone());
         }
         return res;

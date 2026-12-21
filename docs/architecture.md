@@ -12,7 +12,7 @@ How ANY-thing is built, and why. Storage details are in [storage.md](storage.md)
 │        │  CoreBridge (Comlink)                                              │
 │  ┌─────▼──────────────────────────┐   ┌───────────────────────────────────┐ │
 │  │ Core worker                    │   │ Dictionary worker                 │ │
-│  │ anything-wasm → anything-core  │   │ zh-de.json, lookups, segmentation │ │
+│  │ anything-wasm → anything-core  │   │ 2 parts, lookups, segmentation    │ │
 │  └────────────────────────────────┘   └───────────────────────────────────┘ │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -48,7 +48,7 @@ app/
   src/lib/bridge/   CoreBridge, core worker, shared types
   src/lib/storage/  files (OPFS / File System Access / app), journal, backups
   src/lib/stores/   library, open project, preferences, decks, router, toasts, PWA
-  src/lib/language/ dictionary (worker), segmentation, speech, copy, AI helper, word types
+  src/lib/language/ dictionary (worker, two parts), segmentation, German verb forms, speech, copy, AI helper, word types
   src/lib/design/   tokens.css and base components
   src/lib/i18n/     messages() and locale helpers
   src/pwa/          service worker template

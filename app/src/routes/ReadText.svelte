@@ -12,7 +12,7 @@
   import { core } from '../lib/bridge';
   import type { ReaderText, Word } from '../lib/bridge/types';
   import { langName } from '../lib/language/ai';
-  import { coversPair, dictionary, loadDictionary, tokenize } from '../lib/language/dictionary.svelte';
+  import { coversPair, dictionary, dictPercent, loadDictionary, tokenize } from '../lib/language/dictionary.svelte';
   import { projectLangs, wordKey } from '../lib/language/project';
   import { sentenceAt, type Token } from '../lib/language/segment';
   import { canSpeak, isSpeaking, speak, stopSpeaking } from '../lib/language/speech';
@@ -298,7 +298,7 @@
           <span>{lname(lang)}</span>
           {#if counts.learn}<span class="lg s-learn">{m.t.toLearn(counts.learn)}</span>{/if}
           {#if counts.hard}<span class="lg s-hard">{m.t.difficult(counts.hard)}</span>{/if}
-          {#if dictionary.status === 'loading'}<span>{m.t.dictLoading}{dictionary.bytes ? ` ${(dictionary.bytes / 1e6).toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB` : ''}…</span>{/if}
+          {#if dictionary.status === 'loading'}<span>{m.t.dictLoading}{dictPercent() ? ` ${dictPercent()} %` : ''}…</span>{/if}
           {#if dictionary.status === 'missing'}<span>{m.t.noDict}</span>{/if}
           {#if dictionary.status === 'error'}<button type="button" class="link" onclick={() => void loadDictionary()}>{m.t.dictFailed}</button>{/if}
         </div>

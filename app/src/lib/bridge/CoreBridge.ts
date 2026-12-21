@@ -34,7 +34,8 @@ export interface CoreBridge {
   reuseIds(h: Handle, ids: string[]): Promise<void>;
 
   /** `decks`: deck ids to study ("" = notes in no deck); empty or missing = all. */
-  queue(h: Handle, now: number, decks?: string[]): Promise<Queue>;
+  /** Today's queue; `skipped` cards (shown, not answered) are passed over until nothing else is left. */
+  queue(h: Handle, now: number, decks?: string[], skipped?: string[]): Promise<Queue>;
   decks(h: Handle): Promise<Deck[]>;
   overview(h: Handle, now: number): Promise<Overview>;
   previewAnswers(h: Handle, card: string, now: number): Promise<Outcome[]>;

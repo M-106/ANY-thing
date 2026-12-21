@@ -2,6 +2,8 @@
 <!-- Review session (F-REV-01, docs/design.md): one card, reveal, four answers.
      Optional "type the answer" (F-REV-05): an input on the front, checked by the core on reveal. -->
 <script lang="ts">
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Keyboard from '@lucide/svelte/icons/keyboard';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Volume2 from '@lucide/svelte/icons/volume-2';
@@ -45,6 +47,12 @@
       correctAnswer: 'Correct answer',
       check: 'Check',
       showAnswer: 'Show answer',
+      prev: 'Previous card (←)',
+      skip: 'Skip for now (→)',
+      howNext: 'How well did you know it? Your choice decides when the card comes back, and the next card follows. Not sure yet? → skips it for now.',
+      howReveal: 'Think of the answer, then show it. → skips this card for now.',
+      skipped: 'Skipped — it comes back later in this session.',
+      undone: 'Rating taken back.',
       nextIn: (label: string, ivl: string) => `${label}, next in ${ivl}`,
       breakTitle: 'Short break',
       breakText: (n: number, min: number) =>
@@ -81,6 +89,12 @@
       correctAnswer: 'Richtige Antwort',
       check: 'Prüfen',
       showAnswer: 'Antwort zeigen',
+      prev: 'Vorherige Karte (←)',
+      skip: 'Vorerst überspringen (→)',
+      howNext: 'Wie gut wusstest du es? Deine Wahl bestimmt, wann die Karte wiederkommt – danach folgt die nächste. Noch unsicher? Mit → überspringst du sie vorerst.',
+      howReveal: 'Überleg dir die Antwort, dann deck sie auf. Mit → überspringst du die Karte vorerst.',
+      skipped: 'Übersprungen – sie kommt in dieser Runde später wieder.',
+      undone: 'Bewertung zurückgenommen.',
       nextIn: (label, ivl) => `${label}, wieder in ${ivl}`,
       breakTitle: 'Kurze Pause',
       breakText: (n, min) =>
@@ -117,6 +131,12 @@
       correctAnswer: '正确答案',
       check: '检查',
       showAnswer: '显示答案',
+      prev: '上一张卡片（←）',
+      skip: '暂时跳过（→）',
+      howNext: '你记得怎么样？你的选择决定这张卡片何时再出现，然后进入下一张。还不确定？按 → 暂时跳过。',
+      howReveal: '先想一想答案，再显示答案。按 → 可暂时跳过这张卡片。',
+      skipped: '已跳过——本轮稍后会再出现。',
+      undone: '已撤回评分。',
       nextIn: (label, ivl) => `${label}，下次：${ivl}`,
       breakTitle: '稍作休息',
       breakText: (n, min) => `${n} 张学习中的卡片大约 ${min} 分钟后可以复习。此页面会自动加载。`,
@@ -151,6 +171,10 @@
   const typeMode = $derived(!!card?.typeAnswer && (card.typeAnswer.explicit || typingOn));
   let shownAt = 0;
   let started = false;
+  // Skipping (→) shows the next card without a rating; skipped cards come back once the
+  // rest was shown. ← goes back: to a skipped card, or takes back the last rating.
+  let skipped = $state<string[]>([]);
+  let history = $state<{ cardId: string; answered: boolean }[]>([]);
 
   // Session statistics (F-REV-07 summary).
   let reviewed = $state(0);
@@ -174,7 +198,9 @@
   async function loadNext() {
     if (!p) return;
     // Only the decks chosen on the project page (none chosen = all).
-    queue = await core.queue(p.handle, Date.now(), studyDecks(p.projectId, p.decks));
+    queue = await core.queue(p.handle, Date.now(), studyDecks(p.projectId, p.decks), $state.snapshot(skipped));
+    // Everything left was skipped: a new round starts with them.
+    if (queue.next && skipped.includes(queue.next)) skipped = [];
     if (!started) {
       started = true;
       total = queue.counts.new + queue.counts.learning + queue.counts.review;
@@ -187,13 +213,54 @@
       card = null;
       return;
     }
-    const [rendered, previews] = await Promise.all([
-      core.render(p.handle, queue.next),
-      core.previewAnswers(p.handle, queue.next, Date.now()),
-    ]);
+    await show(queue.next);
+  }
+
+  async function show(cardId: string) {
+    if (!p) return;
+    const [rendered, previews] = await Promise.all([core.render(p.handle, cardId), core.previewAnswers(p.handle, cardId, Date.now())]);
+    revealed = false;
+    typed = '';
+    check = null;
     card = rendered;
     outcomes = previews;
     shownAt = performance.now();
+  }
+
+  async function skip() {
+    if (!card || busy) return;
+    busy = true;
+    try {
+      const id = card.cardId;
+      if (!skipped.includes(id)) skipped = [...skipped, id];
+      history = [...history, { cardId: id, answered: false }];
+      await loadNext();
+      if (card?.cardId === id) toast(m.t.skipped);
+    } catch (e) {
+      toast(errorMessage(e), { kind: 'error' });
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function back() {
+    const last = history.at(-1);
+    if (!last || busy) return;
+    if (last.answered) {
+      if (!p?.canUndo) return;
+      if (await undoLast()) toast(m.t.undone);
+      return;
+    }
+    busy = true;
+    try {
+      history = history.slice(0, -1);
+      skipped = skipped.filter((c) => c !== last.cardId);
+      await show(last.cardId);
+    } catch (e) {
+      toast(errorMessage(e), { kind: 'error' });
+    } finally {
+      busy = false;
+    }
   }
 
   $effect(() => {
@@ -248,7 +315,10 @@
     if (!card || !revealed || busy) return;
     busy = true;
     try {
-      await answer(card.cardId, r, performance.now() - shownAt);
+      const id = card.cardId;
+      await answer(id, r, performance.now() - shownAt);
+      skipped = skipped.filter((c) => c !== id);
+      history = [...history.slice(-50), { cardId: id, answered: true }];
       reviewed++;
       if (r > 1) correct++;
       await loadNext();
@@ -259,15 +329,18 @@
     }
   }
 
-  async function undoLast() {
-    if (busy || !p?.canUndo) return;
+  async function undoLast(): Promise<boolean> {
+    if (busy || !p?.canUndo) return false;
     busy = true;
     try {
       if (await undo()) {
         reviewed = Math.max(0, reviewed - 1);
+        if (history.at(-1)?.answered) history = history.slice(0, -1);
         await loadNext();
         revealed = true;
+        return true;
       }
+      return false;
     } finally {
       busy = false;
     }
@@ -290,6 +363,8 @@
     if (e.key.toLowerCase() === 'u') { void undoLast(); return; }
     if (e.key.toLowerCase() === 't') { e.preventDefault(); toggleTyping(); return; }
     if (!card) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); void skip(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); void back(); return; }
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (!revealed) {
@@ -380,6 +455,11 @@
       </div>
 
       <footer class="controls">
+        <div class="nav">
+          <IconButton label={m.t.prev} onclick={back} disabled={busy || !history.length || (history.at(-1)?.answered && !p.canUndo)}><ChevronLeft size={22} /></IconButton>
+          <p class="how muted">{revealed ? m.t.howNext : m.t.howReveal}</p>
+          <IconButton label={m.t.skip} onclick={skip} disabled={busy}><ChevronRight size={22} /></IconButton>
+        </div>
         {#if !revealed}
           <Button variant="primary" size="l" block onclick={reveal}>
             {typeMode ? m.t.check : m.t.showAnswer} <span class="k"><Kbd>{typeMode ? 'Enter' : 'Space'}</Kbd></span>
@@ -463,6 +543,8 @@
   .diff .missing { color: var(--hard); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .rate.suggested { box-shadow: 0 0 0 2px var(--c); background: color-mix(in srgb, var(--c) 22%, var(--surface)); }
   .controls { padding: var(--space-3) 0 var(--space-5); }
+  .nav { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+  .how { flex: 1; margin: 0; font-size: 0.8125rem; line-height: 1.35; text-align: center; }
   .ratings { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
   .rate {
     --c: var(--good);

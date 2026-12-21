@@ -79,6 +79,21 @@ pub fn build_scoped(
     first_review: &HashMap<String, i64>,
     scope: Option<&FastSet<&str>>,
 ) -> Queue {
+    build_skipping(project, now, utc_offset_min, first_review, scope, &[])
+}
+
+/// [`build_scoped`] that passes over cards skipped in this session (shown, not answered):
+/// they stay in the counts and come back once every other card was shown. Skipping
+/// changes nothing in the project.
+#[must_use]
+pub fn build_skipping(
+    project: &Project,
+    now: i64,
+    utc_offset_min: i32,
+    first_review: &HashMap<String, i64>,
+    scope: Option<&FastSet<&str>>,
+    skipped: &[String],
+) -> Queue {
     let settings = project.settings();
     let day_start = study_day_start(now, utc_offset_min, settings.day_starts_at_hour);
     let day_end = day_start + DAY;
@@ -198,7 +213,6 @@ pub fn build_scoped(
     let new_left = (settings.new_per_day as usize).saturating_sub(new_done);
     news.truncate(new_left);
 
-    let due_learning = learning.iter().find(|c| c.due <= now);
     let pick_new = match (reviews.is_empty(), news.is_empty()) {
         (_, true) => false,
         (true, false) => true,
@@ -211,22 +225,48 @@ pub fn build_scoped(
             }
         },
     };
-    let next = due_learning
-        .map(|c| c.id.clone())
-        .or_else(|| {
-            if pick_new {
-                news.first().copied()
-            } else {
+    let choose = |skip: &FastSet<&str>| -> Option<String> {
+        let free = |c: &crate::model::Card| !skip.contains(c.id.as_str());
+        let first_new = || news.iter().copied().find(|c| free(c));
+        let first_review = || {
+            if skip.is_empty() {
                 first_review_card
+            } else {
+                reviews
+                    .iter()
+                    .filter(|r| free(r.2))
+                    .min_by(|a, b| by_priority(a, b))
+                    .map(|r| r.2)
             }
+        };
+        learning
+            .iter()
+            .copied()
+            .find(|c| c.due <= now && free(c))
+            .or_else(|| {
+                if pick_new {
+                    first_new().or_else(first_review)
+                } else {
+                    first_review().or_else(first_new)
+                }
+            })
+            .or_else(|| {
+                learning
+                    .iter()
+                    .copied()
+                    .find(|c| c.due <= now + LEARN_AHEAD_MS && free(c))
+            })
             .map(|c| c.id.clone())
-        })
-        .or_else(|| {
-            learning
-                .iter()
-                .find(|c| c.due <= now + LEARN_AHEAD_MS)
-                .map(|c| c.id.clone())
-        });
+    };
+    let skip: FastSet<&str> = skipped.iter().map(String::as_str).collect();
+    // Everything left was skipped: start over with the skipped cards.
+    let next = choose(&skip).or_else(|| {
+        if skip.is_empty() {
+            None
+        } else {
+            choose(&FastSet::default())
+        }
+    });
 
     Queue {
         counts: QueueCounts {

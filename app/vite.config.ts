@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 /** Services the optional AI helper may reach (keep in sync with AI_PROVIDERS and its hint). */
@@ -135,14 +135,25 @@ function licenses(): Plugin {
   };
 }
 
-/** Changes when the dictionary file changes: its URL carries it, so caches refresh. */
-function dictVersion(): string {
-  try {
-    const file = path.resolve(import.meta.dirname, 'public/dict/zh-de.json');
-    return createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 10);
-  } catch {
-    return '';
+/** The dictionary parts (common words first) with their size, for progress. */
+function dictParts(): { file: string; bytes: number }[] {
+  const parts: { file: string; bytes: number }[] = [];
+  for (const file of ['zh-de-1.json', 'zh-de-2.json']) {
+    try {
+      parts.push({ file, bytes: statSync(path.resolve(import.meta.dirname, 'public/dict', file)).size });
+    } catch {
+      /* not built */
+    }
   }
+  return parts;
+}
+
+/** Changes when the dictionary changes: its URLs carry it, so caches refresh. */
+function dictVersion(): string {
+  const h = createHash('sha256');
+  const parts = dictParts();
+  for (const p of parts) h.update(readFileSync(path.resolve(import.meta.dirname, 'public/dict', p.file)));
+  return parts.length ? h.digest('hex').slice(0, 10) : '';
 }
 
 export default defineConfig({
@@ -150,7 +161,7 @@ export default defineConfig({
   // custom domains and the future anything-server.
   base: './',
   plugins: [svelte(), csp(), collectPackages(), licenses(), serviceWorker()],
-  define: { __DICT_VERSION__: JSON.stringify(dictVersion()) },
+  define: { __DICT_VERSION__: JSON.stringify(dictVersion()), __DICT_PARTS__: JSON.stringify(dictParts()) },
   worker: { format: 'es', plugins: () => [collectPackages()] },
   build: { target: 'es2022', sourcemap: true },
   server: { port: 5173 },

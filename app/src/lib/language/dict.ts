@@ -87,25 +87,42 @@ export function germanKeys(text: string): string[] {
 export class Dictionary {
   readonly built: string;
   readonly sources: DictData['sources'];
-  readonly size: number;
+  size: number;
   private readonly raw: RawEntry[];
   private readonly index = new Map<string, number[]>();
   private german: Map<string, { i: number; s: number }[]> | null = null;
   private maxLen = 1;
 
   constructor(data: DictData) {
-    this.raw = data.e;
+    this.raw = [];
     this.built = data.built;
     this.sources = data.sources;
-    this.size = data.e.length;
-    for (let i = 0; i < this.raw.length; i++) {
+    this.size = 0;
+    this.addEntries(data.e);
+  }
+
+  /** Add more entries (the dictionary comes in parts: common words first). */
+  addEntries(entries: RawEntry[]): void {
+    const from = this.raw.length;
+    const touched = new Set<string>();
+    for (const e of entries) this.raw.push(e);
+    for (let i = from; i < this.raw.length; i++) {
       const [simp, trad] = this.raw[i]!;
       this.add(this.index, simp, i);
-      if (trad && trad !== simp) this.add(this.index, trad, i);
+      touched.add(simp);
+      if (trad && trad !== simp) {
+        this.add(this.index, trad, i);
+        touched.add(trad);
+      }
       this.maxLen = Math.max(this.maxLen, simp.length);
     }
     // Most common reading first (的: de before dì).
-    for (const ids of this.index.values()) if (ids.length > 1) ids.sort((a, b) => weight(this.raw[b]!) - weight(this.raw[a]!));
+    for (const k of touched) {
+      const ids = this.index.get(k)!;
+      if (ids.length > 1) ids.sort((a, b) => weight(this.raw[b]!) - weight(this.raw[a]!));
+    }
+    this.size = this.raw.length;
+    this.german = null; // rebuilt on the next German lookup
   }
 
   private add(map: Map<string, number[]>, key: string, i: number): void {

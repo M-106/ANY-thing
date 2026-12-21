@@ -11,7 +11,7 @@
   import { core } from '../lib/bridge';
   import { isLanguageProject, type TextRow } from '../lib/bridge/types';
   import { langName } from '../lib/language/ai';
-  import { coversPair, DICT_DOWNLOAD_MB, dictionary, loadDictionary } from '../lib/language/dictionary.svelte';
+  import { coversPair, DICT_DOWNLOAD_MB, dictionary, dictPercent, loadDictionary } from '../lib/language/dictionary.svelte';
   import { projectLangs } from '../lib/language/project';
   import { detectLang } from '../lib/language/segment';
   import { apply, current, undo } from '../lib/stores/project.svelte';
@@ -210,7 +210,7 @@
       {/if}
       <Button variant="primary" size="l" type="submit" block disabled={busy || !body.trim()}><BookOpen size={18} /> {m.t.readIt}</Button>
       {#if dictionary.status === 'loading'}
-        <p class="muted small center">{m.t.dictLoading}{dictionary.bytes ? ` · ${(dictionary.bytes / 1e6).toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB` : m.t.dictOnce(DICT_DOWNLOAD_MB)}…</p>
+        <p class="muted small center">{m.t.dictLoading}{dictPercent() ? ` · ${dictPercent()} %` : m.t.dictOnce(DICT_DOWNLOAD_MB)}…</p>
       {:else if dictionary.status === 'error'}
         <p class="small center">{m.t.dictError} <button type="button" class="link" onclick={() => void loadDictionary()}>{m.t.retry}</button></p>
       {/if}

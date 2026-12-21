@@ -43,7 +43,8 @@ export function languageNoteType(types: NoteType[]): NoteType | undefined {
  * Fields for a language note from a word. The word goes into the field of its language
  * (normally Translation, the side being learned) and the meaning into the other one.
  */
-export function cardFields(nt: NoteType, w: Pick<WordInput, 'word' | 'lang' | 'pron' | 'pos' | 'meaning' | 'examples' | 'note'>): Record<string, string> {
+/** `forms`: e.g. German verb forms ("ging · ist gegangen"), added to the explanation. */
+export function cardFields(nt: NoteType, w: Pick<WordInput, 'word' | 'lang' | 'pron' | 'pos' | 'meaning' | 'examples' | 'note'>, forms = ''): Record<string, string> {
   const term = nt.fields.find((f) => f.id === 'f_term');
   const wordInTerm = !!term?.lang && sameLang(term.lang, w.lang);
   const fields: Record<string, string> = {
@@ -52,7 +53,7 @@ export function cardFields(nt: NoteType, w: Pick<WordInput, 'word' | 'lang' | 'p
   };
   // Pinyin annotates the Translation field (ruby), so it only fits when the word is there.
   if (w.pron && !wordInTerm) fields.f_pron = esc(w.pron);
-  const expl = [posText(w.pos), w.note, wordInTerm && w.pron ? w.pron : ''].filter(Boolean).join(' · ');
+  const expl = [posText(w.pos), forms, w.note, wordInTerm && w.pron ? w.pron : ''].filter(Boolean).join(' · ');
   if (expl) fields.f_expl = esc(expl);
   if (w.examples.length) fields.f_ex = w.examples.slice(0, 3).map(esc).join('<br>');
   return fields;

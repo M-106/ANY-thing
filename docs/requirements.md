@@ -56,7 +56,7 @@ Principles: your data in your files · free because nothing runs on a server · 
 | F-REV-07 | Session summary: cards, time, retention, streak | M | ◐ |
 | F-REV-08 | Custom study and cram (no effect on scheduling) | S | ○ |
 | F-REV-09 | Leech tag after 8 lapses, optional suspend | S | ✅ |
-| F-REV-10 | Study several projects at once | S | ○ |
+| F-REV-10 | Skip a card for now (→, comes back later in the session, nothing saved) and go back (←) | S | ✅ |
 
 ## Statistics
 
@@ -103,7 +103,7 @@ Details in [storage.md](storage.md).
 | Id | Requirement | Prio | Status |
 |---|---|---|---|
 | F-LANG-01 | Reader: paste Chinese or German text (≤ 200 000 characters, language detected); every word tappable; 500+ characters ready in < 500 ms | M | ✅ |
-| F-LANG-02 | Word details: pinyin, word type, German meaning, examples, the sentence, read aloud; offline dictionary | M | ✅ |
+| F-LANG-02 | Word details: pinyin, word type, German meaning, examples, the sentence, read aloud; German verb forms (base form, simple past, participle); offline dictionary loaded in two parts (common words first) | M | ✅ |
 | F-LANG-03 | Copy one, selected or all words as text, Markdown or TSV | M | ✅ |
 | F-LANG-04 | Mark words (*to learn* / *difficult* / *known*) with a note, highlighted everywhere; *Make card* | M | ✅ |
 | F-LANG-05 | Word list with filters; optional AI "Explain in context" with the user's own key | M / C | ✅ |

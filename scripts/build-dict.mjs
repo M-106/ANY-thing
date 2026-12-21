@@ -8,7 +8,8 @@
 //   node scripts/build-dict.mjs --refresh  download fresh sources
 //
 // Sources go to dict-src/ and the result to app/public/dict/ (both git-ignored).
-// Output: zh-de.json = { v, built, sources, e: [[simp, trad, pinyin, senses, en, uses], ...] }
+// Output: zh-de-1.json (common words: loaded first, ~1.5 MB gzip) and zh-de-2.json (all other
+// entries, loaded in the background), each { v, built, sources, part, e: [[simp, trad, pinyin, senses, en, uses], ...] }
 //   trad   "" when equal to simp
 //   pinyin with tone marks, syllables separated by spaces
 //   senses [[text, pos, [[zh, de], ...]], ...] (German; pos = comma-separated codes)
@@ -16,7 +17,7 @@
 //   uses   how often the word occurs in all example sentences (a rough frequency)
 
 import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, writeFile, stat } from 'node:fs/promises';
+import { mkdir, rm, writeFile, stat } from 'node:fs/promises';
 import { createGunzip } from 'node:zlib';
 import { createInterface } from 'node:readline';
 import { dirname, join } from 'node:path';
@@ -192,8 +193,15 @@ async function main() {
   entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const built = new Date().toISOString();
   const sources = Object.values(SOURCES).map(({ name, license, home }) => ({ name, license, home }));
-  const out = join(outDir, 'zh-de.json');
-  await writeFile(out, JSON.stringify({ v: 1, built, sources, e: entries }));
+  // Part 1: words that occur in example sentences, and short words with German meanings —
+  // enough for most lookups, about a quarter of the size. Part 2: everything else.
+  const common = (e) => e[5] > 0 || e[0].length === 1 || (e[0].length <= 2 && e[3].length > 0);
+  const parts = [entries.filter(common), entries.filter((e) => !common(e))];
+  const out = join(outDir, 'zh-de-1.json');
+  for (const [i, e] of parts.entries()) {
+    await writeFile(join(outDir, `zh-de-${i + 1}.json`), JSON.stringify({ v: 1, built, sources, part: i + 1, e }));
+  }
+  await rm(join(outDir, 'zh-de.json'), { force: true });
   await writeFile(
     join(outDir, 'LICENSE.txt'),
     [
@@ -208,7 +216,7 @@ async function main() {
     ].join('\n'),
   );
   const { size } = await stat(out);
-  console.log(`Dictionary: ${hdd} German + ${ced} English entries, ${(size / 1e6).toFixed(1)} MB → ${out}`);
+  console.log(`Dictionary: ${hdd} German + ${ced} English entries; part 1: ${parts[0].length} entries, ${(size / 1e6).toFixed(1)} MB → ${out}; part 2: ${parts[1].length} entries`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

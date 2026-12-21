@@ -125,7 +125,7 @@ export function render(packages, { dictionary = false } = {}) {
     lines.push(
       '',
       '################################################################################',
-      'Dictionary data (dict/zh-de.json)',
+      'Dictionary data (dict/zh-de-1.json, dict/zh-de-2.json)',
       '################################################################################',
       '',
       'Derived from HanDeDict (https://handedict.zydeo.net/), licensed under',
@@ -165,7 +165,7 @@ export function render(packages, { dictionary = false } = {}) {
 // CLI: write the Rust part, for checking what the build will include.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const outFile = process.argv[2] ?? path.join(ROOT, 'target', 'licenses-rust.txt');
-  const { text, count, missing } = render(rustPackages(), { dictionary: existsSync(path.join(ROOT, 'app/public/dict/zh-de.json')) });
+  const { text, count, missing } = render(rustPackages(), { dictionary: existsSync(path.join(ROOT, 'app/public/dict/zh-de-1.json')) });
   writeFileSync(outFile, text);
   console.log(`${count} crates, ${Math.round(text.length / 1024)} kB → ${outFile}`);
   if (missing.length) console.log(`No licence file: ${missing.join(', ')}`);

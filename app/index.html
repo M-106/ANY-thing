@@ -1,10 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="ANY-thing — learn and remember anything with flashcards and spaced repetition. Free, private, your data in your own files." />
     <meta name="theme-color" content="#6e56f8" />
+    <!-- The app has its own languages (EN/DE/ZH). Browser page translation would rename
+         "ANY-thing" and rewrite the texts in the reader, so it is turned off. -->
+    <meta name="google" content="notranslate" />
     <link rel="icon" href="./brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./brand/apple-touch-icon-180.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -15,6 +18,10 @@
         var t = JSON.parse(localStorage.getItem('anything.prefs') || '{}').theme || 'system';
         if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
+        // The page language before the app starts, so browsers do not offer to translate it.
+        var l = JSON.parse(localStorage.getItem('anything.prefs') || '{}').language || 'system';
+        if (l === 'system') l = (navigator.language || 'en').toLowerCase();
+        document.documentElement.lang = l.indexOf('de') === 0 ? 'de' : l.indexOf('zh') === 0 ? 'zh-CN' : 'en';
       } catch (e) {}
     </script>
   </head>

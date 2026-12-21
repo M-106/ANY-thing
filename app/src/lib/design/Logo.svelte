@@ -5,7 +5,8 @@
 
 <span class="logo">
   <img src="./brand/anything-icon.svg" width={size} height={size} alt="" />
-  {#if wordmark}<span class="word"><span class="any">ANY</span>-thing</span>{/if}
+  <!-- The name is never translated. -->
+  {#if wordmark}<span class="word notranslate" translate="no"><span class="any">ANY</span>-thing</span>{/if}
 </span>
 
 <style>

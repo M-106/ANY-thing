@@ -1635,15 +1635,23 @@ impl ProjectSession {
     /// Today's queue for some decks only (deck ids; "" = notes in no deck; empty = all).
     #[must_use]
     pub fn queue_in(&self, now: i64, decks: &[String]) -> Queue {
+        self.queue_skipping(now, decks, &[])
+    }
+
+    /// [`Self::queue_in`] passing over cards skipped in this session (they come back
+    /// when nothing else is left). Skipping is not saved.
+    #[must_use]
+    pub fn queue_skipping(&self, now: i64, decks: &[String], skipped: &[String]) -> Queue {
         let scope = self.scope(decks);
         let mut cache = self.first_review.borrow_mut();
         let first = cache.get_or_insert_with(|| queue::first_reviews(&self.project));
-        queue::build_scoped(
+        queue::build_skipping(
             &self.project,
             now,
             self.utc_offset_min,
             first,
             scope.as_ref(),
+            skipped,
         )
     }
 
@@ -2126,6 +2134,25 @@ mod tests {
             NOW,
         );
         assert!(matches!(err, Err(SessionError::Invalid(_))));
+    }
+
+    #[test]
+    fn skipped_cards_wait_until_the_rest_was_shown() {
+        let mut s = session();
+        add_word(&mut s, "Hund", "狗", "gǒu");
+        add_word(&mut s, "Katze", "猫", "māo");
+        let first = s.queue(NOW).next.unwrap();
+        let q = s.queue_skipping(NOW, &[], std::slice::from_ref(&first));
+        let second = q.next.clone().unwrap();
+        assert_ne!(second, first, "a skipped card is passed over");
+        assert_eq!(q.counts.new, 2, "skipping does not change the counts");
+        let q = s.queue_skipping(NOW, &[], &[first.clone(), second]);
+        assert_eq!(
+            q.next.as_deref(),
+            Some(first.as_str()),
+            "all skipped: start over"
+        );
+        assert!(s.project().reviews.is_empty(), "nothing was recorded");
     }
 
     #[test]

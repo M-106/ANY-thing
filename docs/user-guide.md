@@ -27,15 +27,19 @@ How to work with ANY-thing. The same help is inside the app under **Help** (in E
 | Good | 3 or Space | I knew it | the normal interval |
 | Easy | 4 | Too easy | much later |
 
-Each button shows the next interval. Be honest: the schedule only works if the ratings match what you really remembered. Undo the last answer with **U** (or Ctrl+Z); **R** reads the card aloud.
+Each button shows the next interval, and rating a card brings the next one. Be honest: the schedule only works if the ratings match what you really remembered. Undo the last answer with **U** (or Ctrl+Z); **R** reads the card aloud.
+
+**Not ready to rate?** The arrow **→** (button or key) skips a card for now: it comes back later in the same session and nothing is saved. **←** goes back to the card before — to a skipped card, or it takes back the last rating.
 
 **Type the answer:** press **T** during a review to type instead of only thinking the answer. ANY-thing compares it letter by letter, ignores case and punctuation, accepts any of several answers separated by commas, and for Chinese accepts pinyin with tone marks, tone numbers (`ni3 hao3`) or no tones.
 
 ## Language projects
 
 - **Read:** paste any Chinese or German text. Every word becomes tappable and shows pinyin, word type, German meaning, examples, the sentence from your text, and a speaker button.
-- **Mark** words as *to learn*, *difficult* or *known* and add a note. Marked words stay highlighted in every text.
-- **Make card** turns a word into a note with both directions.
+- **Mark** words as *to learn*, *difficult* or *known* and, if you like, add a note (optional). Marked words stay highlighted in every text.
+- **Make card** turns a word into a flashcard (both directions) in the chosen deck, with meaning, pronunciation and the sentence from your text. So reading is another way to add words: they come up when you study, like words added by hand.
+- **German verbs** show base form, simple past and past participle (*gehen · ging · ist gegangen*), also for forms like *ging* or *aufgestanden*; cards made from them include these forms. Irregular verbs work without the dictionary.
+- **The dictionary** (Chinese ↔ German) loads by itself when you open a language project: first the common words (about 1.5 MB), the rest in the background. After that it works offline. The project page shows its progress; there is nothing to download by hand.
 - **Words** lists everything you marked, filtered by status, text or search. Copy one word, a selection or all of them as plain text, Markdown, or tab-separated (pastes into Anki or Excel).
 - **Explain in context** (optional): add your own AI key under *Settings → Language tools → AI helper* (any OpenAI-compatible service, e.g. Gemini or OpenRouter). Only the word and its sentence are sent, directly from your device to that service.
 

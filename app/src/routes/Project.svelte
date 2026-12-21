@@ -27,6 +27,8 @@
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { messages } from '../lib/i18n/i18n.svelte';
+  import { coversPair, dictionary, dictPercent, loadDictionary } from '../lib/language/dictionary.svelte';
+  import { projectLangs } from '../lib/language/project';
 
   const m = messages({
     en: {
@@ -53,10 +55,10 @@
       projectDeleted: 'Project deleted',
       removedFromLibrary: 'Removed from library',
       read: 'Read',
-      readHint: 'Paste a text — an article, a chat, song lyrics — and tap any word to see its meaning, pronunciation and examples.',
+      readHint: 'Paste a text — an article, a chat, song lyrics — and tap any word to see its meaning, pronunciation and examples. “Make card” adds it to your flashcards.',
       texts: (n: number) => (n === 1 ? '1 text' : `${n} texts`),
       words: 'Words',
-      wordsHint: 'Every word you marked while reading. Copy them or turn them into cards.',
+      wordsHint: 'Every word you marked or made a card from while reading. Copy them or turn more into cards.',
       wordCount: (n: number, learn: number) => `${n === 1 ? '1 word' : `${n} words`} · ${learn} to learn`,
       startTitle: 'How to start',
       cardsTitle: 'Learn with cards',
@@ -73,7 +75,8 @@
       readTitle: 'Learn from texts',
       langSteps: [
         'Read a text: paste something in the language you are learning.',
-        'Tap words you don’t know, mark them “To learn” and make cards — they go into the chosen deck.',
+        'Tap a word you don’t know: its meaning, pronunciation and examples appear by themselves from the built-in dictionary.',
+        'Tap “Make card”: the word becomes a flashcard in the chosen deck and comes up when you study. So reading is another way to add words — with the sentence it came from.',
       ],
       readText: 'Read a text',
       addCards: 'Add words',
@@ -94,7 +97,13 @@
       filterPlaceholder: 'Search…',
       guide: 'How to start', showGuide: 'Show “How to start”', hideGuide: 'Hide “How to start”',
       modeCards: 'Flashcards', modeCardsHint: 'Decks, studying and your words — the main mode.',
-      modeRead: 'Reading', modeReadHint: 'Read texts, save words from them and look at them again.',
+      modeRead: 'Reading', modeReadHint: 'Read texts and look up any word — words you make cards from join your flashcards.',
+      dictLoadingP: (n: number) => `Dictionary is loading… ${n} %`,
+      dictLoadingS: 'Dictionary is loading…',
+      dictReady: 'Dictionary ready — works offline too.',
+      dictFailed: 'The dictionary could not be loaded.',
+      dictRetry: 'Try again',
+      dictMissing: 'No dictionary on this site.',
       edit: 'Edit',
       delete: 'Delete',
       noMatch: (f: string) => `Nothing matches "${f}".`,
@@ -128,10 +137,10 @@
       projectDeleted: 'Projekt gelöscht',
       removedFromLibrary: 'Aus der Bibliothek entfernt',
       read: 'Lesen',
-      readHint: 'Füge einen Text ein – einen Artikel, einen Chat, einen Songtext – und tippe auf ein Wort, um Bedeutung, Aussprache und Beispiele zu sehen.',
+      readHint: 'Füge einen Text ein – einen Artikel, einen Chat, einen Songtext – und tippe auf ein Wort, um Bedeutung, Aussprache und Beispiele zu sehen. „Karte erstellen“ fügt es deinen Karteikarten hinzu.',
       texts: (n) => (n === 1 ? '1 Text' : `${n} Texte`),
       words: 'Wörter',
-      wordsHint: 'Alle Wörter, die du beim Lesen markiert hast. Kopiere sie oder mach Karten daraus.',
+      wordsHint: 'Alle Wörter, die du beim Lesen markiert oder zu Karten gemacht hast. Kopiere sie oder mach weitere Karten daraus.',
       wordCount: (n, learn) => `${n === 1 ? '1 Wort' : `${n} Wörter`} · ${learn} zu lernen`,
       startTitle: 'So fängst du an',
       cardsTitle: 'Mit Karten lernen',
@@ -148,7 +157,8 @@
       readTitle: 'Mit Texten lernen',
       langSteps: [
         'Lies einen Text: Füge etwas in der Sprache ein, die du lernst.',
-        'Tippe auf Wörter, die du nicht kennst, markiere sie mit „Zu lernen“ und erstelle Karten – sie landen im gewählten Stapel.',
+        'Tippe auf ein Wort, das du nicht kennst: Bedeutung, Aussprache und Beispiele erscheinen von selbst aus dem eingebauten Wörterbuch.',
+        'Tippe auf „Karte erstellen“: Das Wort wird eine Karteikarte im gewählten Stapel und kommt beim Lernen dran. Lesen ist also auch eine Art, Wörter hinzuzufügen – mit dem Satz, aus dem sie stammen.',
       ],
       readText: 'Text lesen',
       addCards: 'Wörter hinzufügen',
@@ -169,7 +179,13 @@
       filterPlaceholder: 'Suchen …',
       guide: 'So fängst du an', showGuide: '„So fängst du an“ anzeigen', hideGuide: '„So fängst du an“ ausblenden',
       modeCards: 'Karteikarten', modeCardsHint: 'Stapel, Lernen und deine Wörter – der Hauptmodus.',
-      modeRead: 'Lesen', modeReadHint: 'Texte lesen, Wörter daraus speichern und später wieder ansehen.',
+      modeRead: 'Lesen', modeReadHint: 'Texte lesen und jedes Wort nachschlagen – Wörter, aus denen du Karten machst, kommen zu deinen Karteikarten.',
+      dictLoadingP: (n) => `Wörterbuch wird geladen… ${n} %`,
+      dictLoadingS: 'Wörterbuch wird geladen…',
+      dictReady: 'Wörterbuch bereit – funktioniert auch offline.',
+      dictFailed: 'Das Wörterbuch konnte nicht geladen werden.',
+      dictRetry: 'Nochmal versuchen',
+      dictMissing: 'Auf dieser Seite gibt es kein Wörterbuch.',
       edit: 'Bearbeiten',
       delete: 'Löschen',
       noMatch: (f) => `Nichts passt zu „${f}“.`,
@@ -203,10 +219,10 @@
       projectDeleted: '项目已删除',
       removedFromLibrary: '已从资料库移除',
       read: '阅读',
-      readHint: '粘贴一段文本（文章、聊天记录、歌词都可以），点击任意词语即可查看释义、发音和例句。',
+      readHint: '粘贴一段文本（文章、聊天记录、歌词都可以），点击任意词语即可查看释义、发音和例句。“制作卡片”会把它加入你的卡片。',
       texts: (n) => `${n} 篇文本`,
       words: '词语',
-      wordsHint: '你在阅读时标记的所有词语，可以复制或制作成卡片。',
+      wordsHint: '你在阅读时标记或制作成卡片的所有词语，可以复制或继续制作卡片。',
       wordCount: (n, learn) => `${n} 个词语 · ${learn} 个要学`,
       startTitle: '如何开始',
       cardsTitle: '用卡片学习',
@@ -223,7 +239,8 @@
       readTitle: '通过文本学习',
       langSteps: [
         '阅读文本：粘贴一段你正在学习的语言的文字。',
-        '点击不认识的词语，标记为“要学”，然后制作卡片——卡片会放进所选的卡组。',
+        '点击不认识的词语：内置词典会自动显示释义、发音和例句。',
+        '点击“制作卡片”：这个词会成为所选卡组中的一张卡片，学习时就会出现。所以阅读也是添加词语的一种方式——还带着它所在的句子。',
       ],
       readText: '阅读文本',
       addCards: '添加词语',
@@ -244,7 +261,13 @@
       filterPlaceholder: '搜索…',
       guide: '如何开始', showGuide: '显示“如何开始”', hideGuide: '隐藏“如何开始”',
       modeCards: '抽认卡', modeCardsHint: '卡组、学习和你的词语——主要模式。',
-      modeRead: '阅读', modeReadHint: '阅读文本，保存其中的词语，之后再查看。',
+      modeRead: '阅读', modeReadHint: '阅读文本并查询任意词语——制作成卡片的词语会加入你的卡片。',
+      dictLoadingP: (n) => `正在加载词典… ${n}%`,
+      dictLoadingS: '正在加载词典…',
+      dictReady: '词典已就绪——离线也能用。',
+      dictFailed: '词典加载失败。',
+      dictRetry: '重试',
+      dictMissing: '此网站没有词典。',
       edit: '编辑',
       delete: '删除',
       noMatch: (f) => `没有符合“${f}”的内容。`,
@@ -276,6 +299,16 @@
   // Decks chosen for studying on this device (empty = all).
   const selected = $derived(p ? studyDecks(id, p.decks) : []);
   const language = $derived(p ? isLanguageProject(p.manifest) : false);
+  // Language projects load the dictionary right away, so words can be looked up as soon
+  // as a text is open (the first part is small; later visits use the offline copy).
+  const dictUseful = $derived.by(() => {
+    if (!p || !language) return false;
+    const l = projectLangs(p.manifest);
+    return coversPair(l.target, l.user);
+  });
+  $effect(() => {
+    if (dictUseful) void loadDictionary();
+  });
 
   $effect(() => {
     if (!p) return;
@@ -574,11 +607,20 @@
           </span>
         </a>
       </div>
+      {#if dictUseful}
+        <p class="dict muted small" aria-live="polite">
+          {#if dictionary.status === 'loading'}{dictPercent() ? m.t.dictLoadingP(dictPercent()) : m.t.dictLoadingS}
+          {:else if dictionary.status === 'ready'}{m.t.dictReady}
+          {:else if dictionary.status === 'missing'}{m.t.dictMissing}
+          {:else if dictionary.status === 'error'}{m.t.dictFailed} <button type="button" class="link" onclick={() => void loadDictionary()}>{m.t.dictRetry}</button>{/if}
+        </p>
+      {/if}
     {/if}
   </section>
 {/if}
 
 <style>
+  .dict { margin: var(--space-2) 0 0; }
   .lang { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
   @media (max-width: 480px) { .lang { grid-template-columns: 1fr; } }
   .act { display: flex; align-items: center; gap: var(--space-3); color: inherit; text-decoration: none; padding: var(--space-4); transition: transform .12s, box-shadow .12s; }

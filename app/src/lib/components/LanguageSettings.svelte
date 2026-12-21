@@ -5,7 +5,7 @@
   import Segmented from '../design/Segmented.svelte';
   import { AI_PROVIDERS, aiReady, explain, loadAi, saveAi, type AiSettings } from '../language/ai';
   import { COPY_FORMATS, type CopyFormat } from '../language/copy';
-  import { DICT_DOWNLOAD_MB, dictionary, loadDictionary } from '../language/dictionary.svelte';
+  import { DICT_DOWNLOAD_MB, dictionary, dictPercent, loadDictionary } from '../language/dictionary.svelte';
   import { prefs, savePrefs } from '../stores/prefs.svelte';
   import { errorMessage, toast } from '../stores/toast.svelte';
   import { localeTag, messages } from '../i18n/i18n.svelte';
@@ -172,7 +172,7 @@
     {#if dictionary.status === 'ready' && dictionary.info}
       <span class="muted small">{m.t.entries(dictionary.info.entries.toLocaleString(localeTag()))}</span>
     {:else if dictionary.status === 'loading'}
-      <span class="muted small">{m.t.loading}{dictionary.bytes ? ` ${(dictionary.bytes / 1e6).toLocaleString(localeTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB` : ''}…</span>
+      <span class="muted small">{m.t.loading}{dictPercent() ? ` ${dictPercent()} %` : ''}…</span>
     {:else if dictionary.status === 'missing'}
       <span class="muted small">{m.t.notAvailable}</span>
     {:else}

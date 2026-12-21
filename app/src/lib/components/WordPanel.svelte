@@ -16,9 +16,10 @@
   import type { Word, WordInput, WordStatus } from '../bridge/types';
   import { aiReady, explain, loadAi, type Explanation } from '../language/ai';
   import { copyText, formatWords } from '../language/copy';
-  import { isWordType, summarize, type Lookup } from '../language/dict';
+  import { germanKeys, isWordType, summarize, type Lookup } from '../language/dict';
+  import { verbLine, verbOf } from '../language/german';
   import { posName, posText } from '../language/wordtype';
-  import { dictionary, lookup } from '../language/dictionary.svelte';
+  import { dictionary, dictPercent, loadDictionary, lookup } from '../language/dictionary.svelte';
   import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../language/project';
   import { germanForms, isChinese } from '../language/segment';
   import type { Entry } from '../language/dict';
@@ -39,6 +40,14 @@
       close: 'Close (Esc)',
       markWord: 'Mark this word',
       dictLoading: 'Loading the dictionary…',
+      dictPercent: (n: number) => `Loading the dictionary… ${n} %`,
+      dictWait: 'The meaning appears here as soon as the dictionary is loaded.',
+      verb: 'Verb',
+      vInf: 'Base form',
+      vPast: 'Simple past',
+      vPart: 'Past participle',
+      noteOptional: 'Your own note (optional)',
+      waitDict: 'Waiting for the dictionary…',
       noDict: (missing: boolean, ai: boolean) =>
         `No dictionary loaded${missing ? ' on this site' : ''}. You can still mark the word, add a note${ai ? ' or ask the AI' : ''}.`,
       dictForm: 'Dictionary form:',
@@ -71,6 +80,14 @@
       close: 'Schließen (Esc)',
       markWord: 'Dieses Wort markieren',
       dictLoading: 'Wörterbuch wird geladen…',
+      dictPercent: (n) => `Wörterbuch wird geladen… ${n} %`,
+      dictWait: 'Die Bedeutung erscheint hier, sobald das Wörterbuch geladen ist.',
+      verb: 'Verb',
+      vInf: 'Grundform',
+      vPast: 'Präteritum',
+      vPart: 'Partizip II',
+      noteOptional: 'Eigene Notiz (optional)',
+      waitDict: 'Warte auf das Wörterbuch…',
       noDict: (missing, ai) =>
         `Kein Wörterbuch geladen${missing ? ' (auf dieser Seite nicht verfügbar)' : ''}. Du kannst das Wort trotzdem markieren, eine Notiz schreiben${ai ? ' oder die KI fragen' : ''}.`,
       dictForm: 'Grundform:',
@@ -112,6 +129,14 @@
       inText: '在你的文本中',
       listenSentence: '收听这句话',
       yourNote: '你的备注',
+      dictPercent: (n) => `正在加载词典… ${n}%`,
+      dictWait: '词典加载完成后，释义会自动显示在这里。',
+      verb: '动词',
+      vInf: '原形',
+      vPast: '过去式',
+      vPart: '第二分词',
+      noteOptional: '自己的备注（可选）',
+      waitDict: '正在等待词典…',
       notePh: '例如：记忆窍门、在哪里看到的…',
       cardMade: '已制作卡片 · 编辑',
       makeCard: '制作卡片',
@@ -161,6 +186,7 @@
     const w = word;
     const l = lang;
     void dictionary.status;
+    void dictionary.full;
     result = null;
     ai = null;
     aiError = '';
@@ -184,6 +210,14 @@
     const hit = e.senses.filter((s) => forms.some((f) => s.text.toLowerCase().includes(f)));
     return (hit.length ? hit : e.senses).slice(0, 2);
   }
+
+  // German verbs: base form, simple past and participle. Irregular verbs are known without
+  // the dictionary; regular ones once the dictionary confirms the infinitive is a verb.
+  const verb = $derived(
+    zh
+      ? null
+      : verbOf(word, (inf) => !!result?.entries.some((e) => e.senses.some((s) => s.pos.includes('V') && germanKeys(s.text).includes(inf)))),
+  );
 
   const posList = $derived(!zh ? [] : [...new Set((first?.senses ?? []).flatMap((s) => s.pos).filter(isWordType))].map(posName).slice(0, 4));
 
@@ -251,8 +285,14 @@
     busy = true;
     try {
       await chain;
+      // The card should carry the meaning: wait for the dictionary if it is still loading.
+      if (dictionary.status === 'loading') {
+        await loadDictionary();
+        const r = await lookup(word, lang);
+        if (r) result = r;
+      }
       const w = base();
-      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }), tags: ['reader'], deck: deckForNewNotes(p.projectId, p.decks) || null });
+      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }, verb ? verbLine(verb) : ''), tags: ['reader'], deck: deckForNewNotes(p.projectId, p.decks) || null });
       await save({ noteId: res.ids[0], status: w.status || 'learn', note }, m.t.cardCreated);
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
@@ -317,6 +357,14 @@
 
   {#if posList.length}<div class="chips">{#each posList as l (l)}<span class="chip">{l}</span>{/each}</div>{/if}
 
+  {#if verb}
+    <dl class="verb" aria-label={m.t.verb}>
+      <div><dt>{m.t.vInf}</dt><dd lang="de">{verb.infinitive}</dd></div>
+      <div><dt>{m.t.vPast}</dt><dd lang="de">{verb.past}</dd></div>
+      <div><dt>{m.t.vPart}</dt><dd lang="de">{verb.aux === 'sein' ? 'ist' : 'hat'} {verb.participle}</dd></div>
+    </dl>
+  {/if}
+
   <div class="status" role="group" aria-label={m.t.markWord}>
     <button type="button" class="st learn" class:on={status === 'learn'} aria-pressed={status === 'learn'} onclick={() => setStatus('learn')}><Bookmark size={16} /> {STATUS_LABELS.learn}</button>
     <button type="button" class="st hard" class:on={status === 'hard'} aria-pressed={status === 'hard'} onclick={() => setStatus('hard')}><Flame size={16} /> {STATUS_LABELS.hard}</button>
@@ -325,11 +373,11 @@
 
   <section class="meanings">
     {#if dictionary.status === 'loading'}
-      <p class="muted">{m.t.dictLoading}</p>
+      <p class="muted">{dictPercent() ? m.t.dictPercent(dictPercent()) : m.t.dictLoading}<br /><span class="small">{m.t.dictWait}</span></p>
     {:else if dictionary.status !== 'ready'}
       <p class="muted">{m.t.noDict(dictionary.status === 'missing', aiReady(aiSettings))}</p>
     {:else if result && result.entries.length}
-      {#if !zh && result.found && result.found !== word.toLowerCase()}<p class="muted small">{m.t.dictForm} <strong>{result.found}</strong></p>{/if}
+      {#if !zh && !verb && result.found && result.found !== word.toLowerCase()}<p class="muted small">{m.t.dictForm} <strong>{result.found}</strong></p>{/if}
       {#each zh ? result.entries.slice(0, 3) : result.entries.slice(0, 6) as e, ei (ei)}
         <div class="entry">
           {#if !zh || result.entries.length > 1}
@@ -382,17 +430,17 @@
     </section>
   {/if}
 
-  <label class="note">
-    <span>{m.t.yourNote}</span>
-    <textarea rows="2" bind:value={note} onblur={saveNote} placeholder={m.t.notePh} maxlength="4000"></textarea>
-  </label>
+  <details class="note" open={!!note}>
+    <summary>{m.t.noteOptional}</summary>
+    <textarea rows="2" bind:value={note} onblur={saveNote} placeholder={m.t.notePh} maxlength="4000" aria-label={m.t.yourNote}></textarea>
+  </details>
 
   <div class="actions">
     {#if nt}
       {#if noteId}
         <Button size="s" href="#/p/{p?.projectId}/edit/{noteId}"><Check size={16} /> {m.t.cardMade}</Button>
       {:else}
-        <Button variant="primary" size="s" onclick={makeCard} disabled={busy}><Plus size={16} /> {m.t.makeCard}</Button>
+        <Button variant="primary" size="s" onclick={makeCard} disabled={busy}><Plus size={16} /> {busy && dictionary.status === 'loading' ? m.t.waitDict : m.t.makeCard}</Button>
       {/if}
     {/if}
     {#if aiReady(aiSettings)}
@@ -444,7 +492,12 @@
   .ex { font-size: .875rem; margin-top: 2px; }
   h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin-bottom: 4px; display: flex; align-items: center; gap: 4px; }
   .context p { font-family: var(--font-card); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-  .note { display: flex; flex-direction: column; gap: 4px; font-size: .8125rem; font-weight: 550; }
+  .note { display: flex; flex-direction: column; gap: 4px; font-size: .8125rem; }
+  .note summary { cursor: pointer; color: var(--text-muted); font-weight: 550; padding: 2px 0; }
+  .note textarea { width: 100%; margin-top: 4px; }
+  .verb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--surface-2); }
+  .verb dt { font-size: .6875rem; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+  .verb dd { margin: 0; font-weight: 600; }
   textarea { resize: vertical; font: inherit; font-weight: 400; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
   .setup { text-decoration: underline; }

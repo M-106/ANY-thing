@@ -63,7 +63,7 @@ Then put `storePassword`, `keyPassword`, `keyAlias=upload` and `storeFile` into 
 
 - **ANY-thing:** MPL-2.0 (see [architecture.md](architecture.md#decisions), decision D8). Compatible with all stores.
 - **Bundled software:** about 110 Rust crates and the npm packages in the bundle are MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0 or MPL-2.0 — no GPL. Their notices are required: every build writes `licenses.txt` (*Settings → About → Open-source licences*) from what the build actually contains (`scripts/notices.mjs` for Rust, a Vite plugin for npm).
-- **Dictionary:** HanDeDict (CC BY-SA 3.0) and CC-CEDICT (CC BY-SA 4.0). Not in the repository; `pnpm dict` downloads and converts them, and the derived `zh-de.json` is published under the same licence with attribution in the app, the README and `app/public/dict/LICENSE.txt`.
+- **Dictionary:** HanDeDict (CC BY-SA 3.0) and CC-CEDICT (CC BY-SA 4.0). Not in the repository; `pnpm dict` downloads and converts them, and the derived `zh-de-1.json` (common words, loaded first) and `zh-de-2.json` (the rest, loaded in the background) are published under the same licence with attribution in the app, the README and `app/public/dict/LICENSE.txt`.
 - **Flag font:** Twemoji flags (CC BY 4.0) via `country-flag-emoji-polyfill` (MIT).
 
 ## Costs

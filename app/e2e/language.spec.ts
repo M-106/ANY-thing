@@ -30,6 +30,8 @@ test('language project: read, mark a word, keep it after reload, copy it', async
   // Every occurrence is highlighted.
   await expect(page.locator('article .w.s-learn')).toHaveCount(2);
 
+  // The note is optional and folded away until opened.
+  await panel.getByText('Your own note (optional)').click();
   await panel.locator('textarea').fill('lernen, studieren');
   await panel.locator('textarea').blur();
 
@@ -37,8 +39,9 @@ test('language project: read, mark a word, keep it after reload, copy it', async
   await expect(page.locator('article .w.s-learn')).toHaveCount(2);
 
   await page.goto(`./#/p/${id}/words`);
-  await expect(page.getByRole('button', { name: '学习', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '学习', exact: true }).click();
+  // The entry shows the meaning too once the dictionary is loaded ("学习 xué xí lernen …").
+  await expect(page.getByRole('button', { name: /^学习(\s|$)/ })).toBeVisible();
+  await page.getByRole('button', { name: /^学习(\s|$)/ }).click();
   await expect
     .poll(() => page.locator('textarea').evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value).join('|')))
     .toContain('lernen, studieren');

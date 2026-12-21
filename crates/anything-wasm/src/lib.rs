@@ -199,12 +199,18 @@ impl Session {
         to_js(self.inner.decks())
     }
 
-    /// Today's queue for the given decks (deck ids, "" = notes in no deck; empty = all).
+    /// Today's queue for the given decks (deck ids, "" = notes in no deck; empty = all),
+    /// passing over the cards skipped in this session.
     ///
     /// # Errors
     /// Never in practice.
-    pub fn queue(&self, now: f64, decks: Vec<String>) -> Result<JsValue, JsError> {
-        to_js(&self.inner.queue_in(ms(now), &decks))
+    pub fn queue(
+        &self,
+        now: f64,
+        decks: Vec<String>,
+        skipped: Vec<String>,
+    ) -> Result<JsValue, JsError> {
+        to_js(&self.inner.queue_skipping(ms(now), &decks, &skipped))
     }
 
     /// # Errors

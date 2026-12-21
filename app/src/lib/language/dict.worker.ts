@@ -11,38 +11,51 @@ let loading: Promise<void> | null = null;
 
 export interface DictInfo { entries: number; built: string; sources: DictData['sources'] }
 
+async function fetchJson(url: string, onProgress?: (bytes: number) => void): Promise<DictData> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(res.status === 404 ? 'missing' : `HTTP ${res.status}`);
+  if (!res.body || !onProgress) return (await res.json()) as DictData;
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  let last = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    n += value.length;
+    if (n - last > 256 * 1024) {
+      last = n;
+      onProgress(n);
+    }
+  }
+  onProgress(n);
+  const all = new Uint8Array(n);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.length;
+  }
+  return JSON.parse(new TextDecoder().decode(all)) as DictData;
+}
+
 const api = {
-  /** Load from `url` (cached by the browser / service worker). `onProgress(bytes)` while downloading. */
-  async load(url: string, onProgress?: (bytes: number) => void): Promise<DictInfo> {
+  /**
+   * Load the parts in order (cached by the service worker). Resolves as soon as the first
+   * part — the common words — is ready; `onFull` is called when all parts are in.
+   */
+  async load(urls: string[], onProgress?: (part: number, bytes: number) => void, onFull?: (ok: boolean) => void): Promise<DictInfo> {
     if (!dict) {
       loading ??= (async () => {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(res.status === 404 ? 'missing' : `HTTP ${res.status}`);
-        let text: string;
-        if (res.body && onProgress) {
-          const reader = res.body.getReader();
-          const chunks: Uint8Array[] = [];
-          let n = 0;
-          let last = 0;
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            chunks.push(value);
-            n += value.length;
-            if (n - last > 512 * 1024) {
-              last = n;
-              onProgress(n);
-            }
-          }
-          const all = new Uint8Array(n);
-          let at = 0;
-          for (const c of chunks) {
-            all.set(c, at);
-            at += c.length;
-          }
-          text = new TextDecoder().decode(all);
-        } else text = await res.text();
-        dict = new Dictionary(JSON.parse(text) as DictData);
+        const first = await fetchJson(urls[0]!, (n) => onProgress?.(0, n));
+        const d = new Dictionary(first);
+        dict = d;
+        // The rest in the background; lookups already work with the common words.
+        // Added to the same dictionary (no second copy in memory).
+        void (async () => {
+          for (let i = 1; i < urls.length; i++) d.addEntries((await fetchJson(urls[i]!, (n) => onProgress?.(i, n))).e);
+          onFull?.(true);
+        })().catch(() => onFull?.(false));
       })().catch((e) => {
         loading = null;
         throw e;
