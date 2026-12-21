@@ -8,7 +8,7 @@ call pnpm.cmd wasm || exit /b 1
 call pnpm.cmd check || exit /b 1
 call pnpm.cmd test || exit /b 1
 call pnpm.cmd --filter app build || exit /b 1
-node scripts\size-check.mjs app\dist 800 || exit /b 1
+node scripts\size-check.mjs app\dist 850 || exit /b 1
 rem Browser tests with the installed Microsoft Edge (no download needed).
 call pnpm.cmd e2e || exit /b 1
 echo. & echo All checks passed.

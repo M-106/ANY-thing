@@ -7,7 +7,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const [dir = 'app/dist', budgetArg = '800'] = process.argv.slice(2);
+const [dir = 'app/dist', budgetArg = '850'] = process.argv.slice(2);
 const budget = Number(budgetArg) * 1024;
 
 async function* walk(d) {

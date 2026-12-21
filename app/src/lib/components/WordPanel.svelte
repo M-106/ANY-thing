@@ -12,6 +12,7 @@
   import Bot from '@lucide/svelte/icons/bot';
   import { askInChat } from '../stores/chat.svelte';
   import Volume2 from '@lucide/svelte/icons/volume-2';
+  import Square from '@lucide/svelte/icons/square';
   import X from '@lucide/svelte/icons/x';
   import Button from '../design/Button.svelte';
   import IconButton from '../design/IconButton.svelte';
@@ -28,7 +29,10 @@
   import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../language/project';
   import { germanForms, isChinese } from '../language/segment';
   import type { Entry } from '../language/dict';
-  import { canSpeak, speak } from '../language/speech';
+  import { canSpeak, speech, stopSpeaking, toggleSpeak } from '../language/speech.svelte';
+  import { onDestroy } from 'svelte';
+  // Reading aloud belongs to this word: stop it when the panel closes.
+  onDestroy(() => { if (/^(w|e|s):/.test(speech.key)) stopSpeaking(); });
   import { apply, current } from '../stores/project.svelte';
   import { prefs } from '../stores/prefs.svelte';
   import { errorMessage, toast } from '../stores/toast.svelte';
@@ -450,7 +454,7 @@
       {#if pron}<span class="pron">{pron}</span>{/if}
     </div>
     <div class="tools">
-      {#if canSpeak}<IconButton label={m.t.listen} onclick={() => speak(word, lang)}><Volume2 size={18} /></IconButton>{/if}
+      {#if canSpeak}<IconButton label={m.t.listen} onclick={() => toggleSpeak(`w:${word}`, word, lang)}>{#if speech.key === `w:${word}`}<Square size={16} />{:else}<Volume2 size={18} />{/if}</IconButton>{/if}
       <IconButton label={m.t.copy} onclick={copy}><Copy size={18} /></IconButton>
       <IconButton label={m.t.close} onclick={onclose}><X size={18} /></IconButton>
     </div>
@@ -520,7 +524,7 @@
             <div class="ehead">
               <span class="ezh" lang="zh-CN">{e.simp}</span>
               <span class="epin">{e.pinyin}</span>
-              {#if canSpeak && !zh}<IconButton label={m.t.listenTo(e.simp)} onclick={() => speak(e.simp, 'zh-CN')}><Volume2 size={14} /></IconButton>{/if}
+              {#if canSpeak && !zh}<IconButton label={m.t.listenTo(e.simp)} onclick={() => toggleSpeak(`e:${e.simp}`, e.simp, 'zh-CN')}>{#if speech.key === `e:${e.simp}`}<Square size={12} />{:else}<Volume2 size={14} />{/if}</IconButton>{/if}
             </div>
           {/if}
           {#if e.senses.length}
@@ -560,7 +564,7 @@
       <h3>{m.t.inText}</h3>
       <p lang={lang}>
         {sentence}
-        {#if canSpeak}<IconButton label={m.t.listenSentence} onclick={() => speak(sentence, lang)}><Volume2 size={14} /></IconButton>{/if}
+        {#if canSpeak}<IconButton label={m.t.listenSentence} onclick={() => toggleSpeak(`s:${sentence}`, sentence, lang)}>{#if speech.key === `s:${sentence}`}<Square size={12} />{:else}<Volume2 size={14} />{/if}</IconButton>{/if}
       </p>
     </section>
   {/if}

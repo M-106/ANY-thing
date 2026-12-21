@@ -9,6 +9,7 @@
   import { prefs, savePrefs } from '../stores/prefs.svelte';
   import { errorMessage, toast } from '../stores/toast.svelte';
   import { localeTag, messages } from '../i18n/i18n.svelte';
+  import { bestVoice, canSpeak, setSpeechSpeed, speechSpeed, toggleSpeak, type SpeechSpeed } from '../language/speech.svelte';
 
   const m = messages({
     en: {
@@ -55,6 +56,10 @@
       saved: 'AI helper saved on this device',
       off: 'AI helper turned off',
       works: (s: string) => `It works: ${s}`,
+      speech: 'Reading aloud', slow: 'Slow', normal: 'Normal', fast: 'Fast', listen: 'Try it',
+      sample: 'Hello! This is how ANY-thing reads aloud.',
+      voice: (v: string) => `Voice: ${v}`, noVoice: 'Your device has no voice for this language.',
+      voiceHint: 'ANY-thing picks the best voice on your device. Natural-sounding voices come with Edge, Chrome (online) and in the speech settings of your phone or computer.',
     },
     de: {
       title: 'Sprachwerkzeuge',
@@ -100,6 +105,10 @@
       saved: 'KI-Helfer auf diesem Gerät gespeichert',
       off: 'KI-Helfer ausgeschaltet',
       works: (s) => `Es klappt: ${s}`,
+      speech: 'Vorlesen', slow: 'Langsam', normal: 'Normal', fast: 'Schnell', listen: 'Anhören',
+      sample: 'Hallo! So liest ANY-thing vor.',
+      voice: (v) => `Stimme: ${v}`, noVoice: 'Dein Gerät hat keine Stimme für diese Sprache.',
+      voiceHint: 'ANY-thing nimmt die beste Stimme deines Geräts. Natürlich klingende Stimmen gibt es in Edge, in Chrome (online) und in den Spracheinstellungen von Handy oder Computer.',
     },
     zh: {
       title: '语言工具',
@@ -145,8 +154,20 @@
       saved: 'AI 助手已保存在此设备上',
       off: 'AI 助手已关闭',
       works: (s) => `可以使用：${s}`,
+      speech: '朗读', slow: '慢', normal: '正常', fast: '快', listen: '试听',
+      sample: '你好！ANY-thing 就是这样朗读的。',
+      voice: (v) => `声音：${v}`, noVoice: '你的设备没有这种语言的声音。',
+      voiceHint: 'ANY-thing 会使用你设备上最好的声音。Edge、Chrome（联网）以及手机或电脑的语音设置中有更自然的声音。',
     },
   });
+  let speed = $state<SpeechSpeed>(speechSpeed());
+  let voiceName = $state('');
+  function tryVoice() {
+    const lang = m.t.sample.startsWith('Hallo') ? 'de' : m.t.sample.startsWith('你好') ? 'zh-CN' : 'en';
+    const v = bestVoice(lang);
+    voiceName = v ? v.name : m.t.noVoice;
+    toggleSpeak('settings', m.t.sample, lang);
+  }
   const providerLabel = (v: string, label: string) => (v === 'custom' ? m.t.other : label);
 
   let ai = $state<AiSettings>(loadAi());
@@ -203,6 +224,15 @@
       <Button size="s" onclick={() => void loadDictionary({ retry: true })}>{m.t.loadNow(DICT_DOWNLOAD_MB)}</Button>
     {/if}
   </div>
+  {#if canSpeak}
+    <div class="row">
+      <span class="label">{m.t.speech}</span>
+      <Segmented options={[{ value: 'slow', label: m.t.slow }, { value: 'normal', label: m.t.normal }, { value: 'fast', label: m.t.fast }]} value={speed} onchange={(v: string) => { speed = v as SpeechSpeed; setSpeechSpeed(speed); }} label={m.t.speech} />
+      <Button size="s" onclick={tryVoice}>{m.t.listen}</Button>
+    </div>
+    <p class="muted small">{#if voiceName}{m.t.voice(voiceName)} · {/if}{m.t.voiceHint}</p>
+  {/if}
+
   <p class="muted small">
     {m.t.dictFrom} <a href="https://handedict.zydeo.net/" target="_blank" rel="noopener">HanDeDict</a> (CC BY-SA 3.0)
     {m.t.dictAnd} <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" target="_blank" rel="noopener">CC-CEDICT</a> {m.t.dictEnglish}

@@ -17,7 +17,10 @@
   import type { AnswerCheck, Outcome, Queue, Rating, RenderedCard, TtsDirective } from '../lib/bridge/types';
   import { answer, current, saveNow, undo } from '../lib/stores/project.svelte';
   import { prefs, savePrefs } from '../lib/stores/prefs.svelte';
-  import { canSpeak, speak } from '../lib/language/speech';
+  import { canSpeak, speak, speech, stopSpeaking } from '../lib/language/speech.svelte';
+  import Square from '@lucide/svelte/icons/square';
+  import { onDestroy } from 'svelte';
+  onDestroy(stopSpeaking);
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { formatInterval } from '../lib/util/format';
@@ -222,6 +225,7 @@
     revealed = false;
     typed = '';
     check = null;
+    if (speech.key === 'card') stopSpeaking(); // the next card: the old one stops talking
     card = rendered;
     outcomes = previews;
     shownAt = performance.now();
@@ -352,7 +356,8 @@
   }
 
   function playTts(list: TtsDirective[]) {
-    list.forEach((d, i) => speak(d.text, d.lang, 1, i > 0));
+    if (speech.key === 'card') return stopSpeaking();
+    list.forEach((d, i) => speak(d.text, d.lang, { queue: i > 0, key: 'card' }));
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -409,7 +414,7 @@
         <article class="card" onclick={reveal} class:revealed>
           {#if tts.length && canSpeak}
             <span class="speak">
-              <IconButton label={m.t.playAudio} onclick={(e) => { e.stopPropagation(); playTts(tts); }}><Volume2 size={20} /></IconButton>
+              <IconButton label={m.t.playAudio} onclick={(e) => { e.stopPropagation(); playTts(tts); }}>{#if speech.key === 'card'}<Square size={18} />{:else}<Volume2 size={20} />{/if}</IconButton>
             </span>
           {/if}
           <CardView html={card.front} />

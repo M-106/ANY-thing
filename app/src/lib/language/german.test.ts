@@ -129,3 +129,24 @@ describe('English ↔ Chinese dictionary', () => {
     expect(d.lookup('狗', 'zh-CN').entries[0]?.senses[0]?.text).toBe('dog');
   });
 });
+
+describe('German → Chinese ranking', () => {
+  const d = new Dictionary({
+    v: 1,
+    built: '',
+    sources: [],
+    e: [
+      ['每每', '', 'měi měi', [['oft, immer wieder (Adv)', 'Adv', []]], '', 40],
+      ['经常', '', 'jīng cháng', [['häufig, regelmäßig, oft (Adv)', 'Adv', []]], '', 3],
+      ['一只猫', '', 'yī zhī māo', [['Katze', 'S', []]], '', 9],
+      ['猫', '', 'māo', [['Katze, Mieze', 'S', []]], '', 2],
+      ['太贵', '', 'tài guì', [['zu teuer', 'Adj', []]], '', 5],
+      ['贵', '', 'guì', [['teuer, kostbar', 'Adj', []]], '', 1],
+    ],
+  });
+  it('puts the best word for common words first', () => {
+    expect(d.lookup('oft', 'de').entries[0]?.simp).toBe('经常');
+    expect(d.lookup('Katze', 'de').entries[0]?.simp).toBe('猫');
+    expect(d.lookup('teuer', 'de').entries[0]?.simp).toBe('贵');
+  });
+});

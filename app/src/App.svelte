@@ -22,6 +22,8 @@
   import { current, OpenError, openProject, recoverOrphans } from './lib/stores/project.svelte';
   import { requestPersistence } from './lib/storage/files';
   import { router } from './lib/stores/router.svelte';
+  import { untrack } from 'svelte';
+  import { stopSpeaking } from './lib/language/speech.svelte';
   import { errorMessage } from './lib/stores/toast.svelte';
   import AddNote from './routes/AddNote.svelte';
   import Design from './routes/Design.svelte';
@@ -52,6 +54,11 @@
   });
 
   const route = $derived(router.route);
+  // Another screen: whatever was being read aloud stops.
+  $effect(() => {
+    void route.name;
+    untrack(stopSpeaking);
+  });
   const projectId = $derived('id' in route ? route.id : null);
   let openError = $state<string | null>(null);
   let damaged = $state(false);

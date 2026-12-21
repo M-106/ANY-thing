@@ -16,7 +16,8 @@
   import type { TextRow, Word, WordStatus } from '../lib/bridge/types';
   import { COPY_FORMATS, copyText, formatWords } from '../lib/language/copy';
   import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../lib/language/project';
-  import { canSpeak, speak } from '../lib/language/speech';
+  import { canSpeak, speech, toggleSpeak } from '../lib/language/speech.svelte';
+  import Square from '@lucide/svelte/icons/square';
   import { prefs, savePrefs } from '../lib/stores/prefs.svelte';
   import { apply, current, undo } from '../lib/stores/project.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
@@ -331,7 +332,7 @@
                   {#if w.pos}<span>{posText(w.pos)}</span>{/if}
                   {#if w.source && textTitle.get(w.source)}<a href="#/p/{id}/read/{w.source}">{m.t.from(textTitle.get(w.source) ?? '')}</a>{/if}
                   <span>{new Date(w.created).toLocaleDateString(localeTag())}</span>
-                  {#if canSpeak}<IconButton label={m.t.listen} onclick={() => speak(w.word, w.lang)}><Volume2 size={16} /></IconButton>{/if}
+                  {#if canSpeak}<IconButton label={m.t.listen} onclick={() => toggleSpeak(`l:${w.word}`, w.word, w.lang)}>{#if speech.key === `l:${w.word}`}<Square size={14} />{:else}<Volume2 size={16} />{/if}</IconButton>{/if}
                 </div>
                 <div class="status" role="group" aria-label={m.t.statusLabel}>
                   {#each ['learn', 'hard', 'known'] as const as s (s)}

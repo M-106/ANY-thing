@@ -2,6 +2,7 @@
 // Chinese ↔ German dictionary (F-LANG-02), built by scripts/build-dict.mjs from HanDeDict
 // and CC-CEDICT. Pure logic: the dictionary worker loads the data and calls this.
 
+import { PREFERRED_ZH } from './preferred-de';
 import { englishForms } from './english';
 import { infinitiveOf } from './german';
 import { germanForms, hasHan, isChinese, tokenize, type Token } from './segment';
@@ -224,8 +225,29 @@ export class Dictionary {
         best.set(i, Math.max(best.get(i) ?? -Infinity, score));
       }
     });
+    // Common words: the best Chinese words first (lists of HanDeDict often start with rare ones).
+    const prefKey = en ? undefined : [word.trim(), w, ...sure].find((k) => PREFERRED_ZH.has(k));
+    const prefs = prefKey ? PREFERRED_ZH.get(prefKey)! : [];
+    prefs.forEach((zh, r) => {
+      const i = this.index.get(zh)?.[0];
+      if (i !== undefined) best.set(i, 1000 - r * 10);
+    });
+    for (const [i, score] of best) {
+      if (score >= 1000) continue;
+      const head = this.raw[i]![0];
+      // "一只猫", "一个面包" (a cat, a bread) and "太贵" (too expensive) are phrases, not the word.
+      if (/^一[只个本张条件位杯块把辆双]./u.test(head) || /^[太很更最]./u.test(head)) best.set(i, score - 40);
+    }
     const ids = [...best].sort((a, b) => b[1] - a[1]).map(([i]) => i);
-    return { found: forms[0] ?? '', entries: ids.slice(0, limit).map((i) => toEntry(this.raw[i]!)) };
+    // The same Chinese word once (HanDeDict sometimes has two entries for it).
+    const seen = new Set<string>();
+    const unique = ids.filter((i) => {
+      const head = this.raw[i]![0];
+      if (seen.has(head)) return false;
+      seen.add(head);
+      return true;
+    });
+    return { found: forms[0] ?? (prefs.length ? w : ''), entries: unique.slice(0, limit).map((i) => toEntry(this.raw[i]!)) };
   }
 
   /** Built on first use: only German texts need it. */

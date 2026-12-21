@@ -30,6 +30,8 @@ How to work with ANY-thing. The same help is inside the app under **Help** (in E
 
 Each button shows the next interval, and rating a card brings the next one. Be honest: the schedule only works if the ratings match what you really remembered. Undo the last answer with **U** (or Ctrl+Z); **R** reads the card aloud.
 
+**Reading aloud** uses the best voice your device has (natural-sounding voices come with Edge, Chrome online and the speech settings of phones and computers). Long texts are read sentence by sentence; pressing the speaker again — it shows a square while it plays — stops at once, and so does leaving the screen. Speed: *Settings → Language tools → Reading aloud* (slow, normal, fast).
+
 **Not ready to rate?** The arrow **→** (button or key) skips a card for now: it comes back later in the same session and nothing is saved. **←** goes back to the card before — to a skipped card, or it takes back the last rating.
 
 **Type the answer:** press **T** during a review to type instead of only thinking the answer. ANY-thing compares it letter by letter, ignores case and punctuation, accepts any of several answers separated by commas, and for Chinese accepts pinyin with tone marks, tone numbers (`ni3 hao3`) or no tones.

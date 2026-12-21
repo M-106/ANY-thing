@@ -43,5 +43,5 @@ After 1.0: image occlusion, password encryption, LAN sync, a community deck inde
 | Safari clears browser storage of unused sites | Recommend installing the app; ask for persistent storage; backups and export reminders; cloud locations in phase 4 |
 | OAuth verification delays cloud support | `drive.file` is a non-sensitive scope; prepare privacy page and branding early |
 | FSRS optimiser doesn't build for WebAssembly | Default parameters are good; optimise in the CLI or native apps |
-| Download budget (793 of 800 KB in 0.5) | Load rarely used screens lazily or raise the budget consciously |
+| Download budget (≈ 805 of 850 KB in 0.6; raised from 800) | Before raising it again: a smaller HTML sanitizer in the core, or count only what the first screen loads |
 | Scope creep | Strict M/S/C priorities; C waits until after 1.0 |

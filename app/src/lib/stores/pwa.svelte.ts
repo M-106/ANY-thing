@@ -4,7 +4,7 @@
 // - Registers the service worker (production builds only), so the app works offline.
 // - Keeps the browser's install prompt so the UI can offer an "Install app" button.
 // - When a new version has been downloaded, offers "Reload" instead of switching
-//   underneath the user in the middle of a review.
+//   underneath the user in the middle of a review; at the next start it is used at once.
 
 import { toast } from './toast.svelte';
 import { saveNow } from './project.svelte';
@@ -113,7 +113,12 @@ export function initPwa(): void {
     try {
       registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
       const hadController = !!navigator.serviceWorker.controller;
-      if (registration.waiting && hadController) announceUpdate();
+      // A version downloaded last time: switch to it now, at the start, before anything
+      // is open (otherwise people can stay on an old version for a long time).
+      if (registration.waiting && hadController) {
+        void applyUpdate();
+        return;
+      }
       registration.addEventListener('updatefound', () => {
         const sw = registration?.installing;
         sw?.addEventListener('statechange', () => {

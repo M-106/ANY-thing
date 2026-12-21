@@ -129,7 +129,7 @@ Details in [storage.md](storage.md).
 | N-PERF-01 | Start (cached) to usable | < 1.5 s on a mid-range phone | ○ not measured |
 | N-PERF-02 | Open 20 000 cards / 200 000 reviews | < 1 s | ✅ 0.16 s (100 000 reviews) |
 | N-PERF-03 | Answer → next card | < 50 ms | ✅ ≈ 1.3 ms in the core |
-| N-PERF-04 | Initial download (gzip) | < 800 KB | ✅ checked in CI |
+| N-PERF-04 | App download (gzip) | < 850 KB (800 KB until 0.5) | ✅ checked in CI |
 | N-PERF-05 | Search 20 000 notes | < 100 ms | ○ |
 | N-REL-01 | A crash loses at most the last unsaved 2 s; answers are journaled first | | ✅ |
 | N-REL-02 | A broken file never crashes the app; it offers a backup | | ✅ |

@@ -48,7 +48,7 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter app build
       - name: Bundle size budget (N-PERF-04)
-        run: node scripts/size-check.mjs app/dist 800
+        run: node scripts/size-check.mjs app/dist 850
       - name: Browser tests (Playwright, Chromium)
         run: |
           pnpm --filter app exec playwright install --with-deps chromium

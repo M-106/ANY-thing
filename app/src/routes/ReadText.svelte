@@ -15,7 +15,9 @@
   import { coversPair, dictionary, dictPercent, loadDictionary, tokenize } from '../lib/language/dictionary.svelte';
   import { projectLangs, wordKey } from '../lib/language/project';
   import { sentenceAt, type Token } from '../lib/language/segment';
-  import { canSpeak, isSpeaking, speak, stopSpeaking } from '../lib/language/speech';
+  import { canSpeak, speech, stopSpeaking, toggleSpeak } from '../lib/language/speech.svelte';
+  import { onDestroy } from 'svelte';
+  onDestroy(stopSpeaking);
   import { apply, current } from '../lib/stores/project.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { localeTag, messages } from '../lib/i18n/i18n.svelte';
@@ -92,7 +94,7 @@
   let words = $state<Word[]>([]);
   let selected = $state<number | null>(null);
   let bodyEl = $state<HTMLElement | null>(null);
-  let speaking = $state(false);
+  const speaking = $derived(speech.key === 'text');
   let editing = $state(false);
   let editTitle = $state('');
 
@@ -235,23 +237,7 @@
   }
 
   function listen() {
-    if (!text) return;
-    if (speaking) {
-      stopSpeaking();
-      speaking = false;
-      return;
-    }
-    speak(text.body.slice(0, 4000), lang, 0.85);
-    speaking = true;
-    const stop = () => (speaking = false);
-    let ticks = 0;
-    const poll = setInterval(() => {
-      // Android's engine needs a moment before it reports that it is speaking.
-      if (++ticks > 2 && !isSpeaking()) {
-        stop();
-        clearInterval(poll);
-      }
-    }, 500);
+    if (text) toggleSpeak('text', text.body.slice(0, 20000), lang, { rate: 0.95 });
   }
 
   async function saveTitle(e: SubmitEvent) {
