@@ -15,6 +15,9 @@ const CACHE = `anything-${VERSION}`;
 // The dictionary (language projects, ~6 MB) is cached on first use and kept across app
 // updates; its URL carries a content hash (?v=…), so a new dictionary replaces the old one.
 const DICT_CACHE = 'dict-zh-de';
+// Picture tool engine and language models (ocr/): cached on first use. The worker URL
+// carries ?v=…; a new version empties this cache, so the engine is fetched fresh too.
+const OCR_CACHE = 'ocr';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
@@ -54,6 +57,23 @@ self.addEventListener('fetch', (event) => {
             const o = new URL(old.url);
             if (o.pathname === url.pathname || !/(zh-(de|en)-\d|de-nouns)\.json$/.test(o.pathname)) await cache.delete(old);
           }
+          await cache.put(req, res.clone());
+        }
+        return res;
+      })(),
+    );
+    return;
+  }
+
+  if (url.pathname.includes('/ocr/')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(OCR_CACHE);
+        const hit = await cache.match(req, { ignoreVary: true });
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) {
+          if (url.search) for (const old of await cache.keys()) await cache.delete(old);
           await cache.put(req, res.clone());
         }
         return res;

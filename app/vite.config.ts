@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -92,7 +92,7 @@ function serviceWorker(): Plugin {
       await walk(outDir);
       // The dictionary (dict/) is large and only needed by language projects: it is cached
       // on first use instead (see sw-template.js).
-      const precache = files.filter((f) => !f.endsWith('.map') && f !== 'sw.js' && !f.startsWith('dict/') && f !== 'licenses.txt' && !f.includes('TwemojiCountryFlags')).sort();
+      const precache = files.filter((f) => !f.endsWith('.map') && f !== 'sw.js' && !f.startsWith('dict/') && !f.startsWith('ocr/') && f !== 'licenses.txt' && !f.includes('TwemojiCountryFlags')).sort();
       const template = await fs.readFile(path.resolve(import.meta.dirname, 'src/pwa/sw-template.js'), 'utf8');
       // The worker's own code counts too: a fix in sw-template.js alone must give a new version.
       const hash = createHash('sha256').update(template);
@@ -148,7 +148,8 @@ function licenses(): Plugin {
         this.warn(`Rust crates missing from licenses.txt (cargo metadata failed): ${e}`);
       }
       const dictionary = dictVersion() !== '';
-      const { text, missing } = notices.render(packages, { dictionary });
+      const ocr = existsSync(path.resolve(import.meta.dirname, 'public/ocr/worker.min.js'));
+      const { text, missing } = notices.render(packages, { dictionary, ocr });
       if (missing.length) this.warn(`No licence file shipped by: ${missing.join(', ')}`);
       this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: text });
     },
@@ -173,6 +174,15 @@ function dictParts(): Record<string, { file: string; bytes: number }[]> {
   return out;
 }
 
+/** Version of the picture tool files (empty when they are not there, see scripts/build-ocr.mjs). */
+function ocrVersion(): string {
+  const dir = path.resolve(import.meta.dirname, 'public/ocr');
+  if (!existsSync(path.join(dir, 'worker.min.js'))) return '';
+  const h = createHash('sha256');
+  for (const f of ['worker.min.js', 'tesseract-core-simd-lstm.wasm.js']) h.update(readFileSync(path.join(dir, f)));
+  return h.digest('hex').slice(0, 10);
+}
+
 /** Changes when the dictionary changes: its URLs carry it, so caches refresh. */
 function dictVersion(): string {
   const h = createHash('sha256');
@@ -191,7 +201,7 @@ export default defineConfig({
   // custom domains and the future anything-server.
   base: './',
   plugins: [svelte(), csp(), collectPackages(), licenses(), serviceWorker()],
-  define: { __AI_URL__: JSON.stringify(AI_URL), __DICT_VERSION__: JSON.stringify(dictVersion()), __DICT_PARTS__: JSON.stringify(dictParts()) },
+  define: { __AI_URL__: JSON.stringify(AI_URL), __DICT_VERSION__: JSON.stringify(dictVersion()), __DICT_PARTS__: JSON.stringify(dictParts()), __OCR_VERSION__: JSON.stringify(ocrVersion()) },
   worker: { format: 'es', plugins: () => [collectPackages()] },
   build: { target: 'es2022', sourcemap: true },
   server: { port: 5173 },

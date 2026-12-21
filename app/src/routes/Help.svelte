@@ -40,6 +40,12 @@
           'A project can be split into <strong>decks</strong>, e.g. “Lesson 1”, “Lesson 2”. On the project page, <em>Decks → Create a deck</em> makes one.',
           'Tap one or more decks to study only those; <em>All</em> studies everything together. Your choice is remembered on this device, and new cards go into the chosen deck (you can change it when adding a card).',
           'To sort existing cards, use <em>Move to a deck</em> below the heading <em>Vocabulary</em> (or <em>Flashcards</em>). When adding a word or card you can also create a new deck right there. The gear button next to “Decks” renames or deletes decks — when deleting, you choose whether the cards are kept (in “No deck”) or deleted too.',
+          'Texts in <em>Read</em> can go into decks too: choose the deck when you paste a text, or change it on the text page. The list of texts shows one deck or all. Deleting a deck never deletes texts.',
+        ] },
+        { id: 'pictures', title: 'From pictures: screenshots become cards', body: [
+          'On the project page, <em>From pictures → Read pictures</em>. Choose screenshots or photos, drop them in, or paste a screenshot with Ctrl+V.',
+          '<em>Read the text</em> reads them on this device (the first time, about 4 MB are downloaded once; the pictures never leave the device). For blurry photos, <em>Read with the AI</em> sends them to the AI from the settings.',
+          'Tick the lines you want. Lines that belong together: tap the link symbol between them; <em>Enter</em> inside a line splits it. Then <em>Make cards</em> (each line becomes a card, filled in by itself) or <em>Read as a text</em>.',
         ] },
         { id: 'storage', title: 'Where are my projects saved?', body: [
           '<strong>In this browser (recommended).</strong> The simplest way: saved automatically, works in every browser and offline. Keep in mind: another browser or device does not see it, and deleting the browser data (“clear site data”) deletes it too. So export a file now and then.',
@@ -96,6 +102,12 @@
           'Ein Projekt lässt sich in <strong>Stapel</strong> aufteilen, z. B. „Lektion 1“, „Lektion 2“. In der Projektansicht legst du mit <em>Stapel → Stapel anlegen</em> einen an.',
           'Tippe einen oder mehrere Stapel an, um nur diese zu lernen; <em>Alle</em> lernt alles zusammen. Deine Auswahl merkt sich das Gerät, und neue Karten landen im gewählten Stapel (beim Hinzufügen kannst du ihn ändern).',
           'Vorhandene Karten sortierst du mit <em>In Stapel verschieben</em> unter der Überschrift <em>Vokabeln</em> (bzw. <em>Karteikarten</em>). Beim Hinzufügen eines Worts oder einer Karte kannst du auch direkt einen neuen Stapel anlegen. Über das Zahnrad neben „Stapel“ benennst du Stapel um oder löschst sie – beim Löschen wählst du, ob die Karten bleiben (unter „Ohne Stapel“) oder mitgelöscht werden.',
+          'Auch Texte beim <em>Lesen</em> können in Stapel: Wähle den Stapel beim Einfügen eines Textes oder ändere ihn auf der Textseite. Die Textliste zeigt einen Stapel oder alle. Beim Löschen eines Stapels bleiben die Texte immer erhalten.',
+        ] },
+        { id: 'pictures', title: 'Aus Bildern: Screenshots werden zu Karten', body: [
+          'In der Projektansicht <em>Aus Bildern → Bilder lesen</em>. Wähle Screenshots oder Fotos, ziehe sie hinein oder füge einen Screenshot mit Strg+V ein.',
+          '<em>Text erkennen</em> liest sie auf diesem Gerät (beim ersten Mal werden einmalig etwa 4 MB geladen; die Bilder verlassen das Gerät nicht). Für unscharfe Fotos schickt <em>Mit KI lesen</em> sie an die KI aus den Einstellungen.',
+          'Hake die Zeilen an, die du willst. Zeilen, die zusammengehören: Tippe auf das Verbinden-Symbol dazwischen; <em>Enter</em> in einer Zeile teilt sie. Dann <em>Karten erstellen</em> (jede Zeile wird eine Karte, die sich selbst ausfüllt) oder <em>Als Text lesen</em>.',
         ] },
         { id: 'storage', title: 'Wo werden meine Projekte gespeichert?', body: [
           '<strong>In diesem Browser (empfohlen).</strong> Der einfachste Weg: wird automatisch gespeichert, klappt in jedem Browser und offline. Beachte: Ein anderer Browser oder ein anderes Gerät sieht es nicht, und wenn du die Browserdaten löschst („Websitedaten löschen“), ist es auch weg. Exportiere also ab und zu eine Datei.',
@@ -152,6 +164,12 @@
           '一个项目可以分成多个<strong>卡组</strong>，例如“第 1 课”“第 2 课”。在项目页面点<em>卡组 → 新建卡组</em>即可创建。',
           '点击一个或多个卡组，就只学习这些卡组；<em>全部</em>会一起学习所有内容。你的选择会保存在此设备上，新卡片会放进所选的卡组（添加卡片时可以更改）。',
           '已有的卡片可以用<em>词汇</em>（或<em>抽认卡</em>）标题下方的<em>移到卡组</em>来整理。添加词语或卡片时也可以直接新建卡组。“卡组”旁的齿轮按钮可以重命名或删除卡组——删除时可以选择保留卡片（移到“未分组”）还是一起删除。',
+          '<em>阅读</em>中的文本也可以放进卡组：粘贴文本时选择卡组，或在文本页面更改。文本列表可以显示某个卡组或全部。删除卡组时，文本始终会保留。',
+        ] },
+        { id: 'pictures', title: '从图片：截图变成卡片', body: [
+          '在项目页面点<em>从图片 → 识别图片</em>。选择截图或照片、拖进来，或用 Ctrl+V 粘贴截图。',
+          '<em>识别文字</em>在本设备上识别（第一次会下载约 4 MB，仅需一次；图片不会离开设备）。对于模糊的照片，<em>用 AI 识别</em>会把图片发送给设置中的 AI。',
+          '勾选你需要的行。属于同一条的行：点击它们之间的连接符号；在行内按<em>回车</em>可以拆分。然后选<em>制作卡片</em>（每行变成一张自动补全的卡片）或<em>作为文本阅读</em>。',
         ] },
         { id: 'storage', title: '我的项目保存在哪里？', body: [
           '<strong>保存在此浏览器（推荐）。</strong>最简单的方式：自动保存，所有浏览器都可用，也能离线使用。请注意：其他浏览器或设备看不到它；清除浏览器数据（“清除网站数据”）也会把它删除。所以请偶尔导出一个文件。',

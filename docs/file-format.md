@@ -21,7 +21,7 @@ notes.jsonl           one note per line
 cards.jsonl           one card per line (with cached scheduling state)
 reviews.jsonl         one review per line, append-only, sorted by (t, id)
 tombstones.jsonl      ids of deleted records (for merging)
-x-reader/texts.jsonl  language projects: reader texts
+x-reader/texts.jsonl  language projects: reader texts (optional "deck": deck id)
 x-reader/words.jsonl  language projects: marked words
 media/index.json      (planned) media metadata
 media/<sha256>.<ext>  (planned) media files, Stored

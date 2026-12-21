@@ -79,7 +79,7 @@ The chat, "Explain in context" and word details for languages without an offline
 3. Put the address into `app/anything-ai.json` (`{ "url": "https://anything-ai.<your-name>.workers.dev" }`), commit and push. The next Pages build uses it: the AI is the default for everyone, and the Content Security Policy allows exactly that address.
 4. With your own domain, add it to `ALLOWED_ORIGINS` in `wrangler.toml` and run `npx wrangler deploy` again.
 
-Usage is visible in the Cloudflare dashboard under *Workers AI*. Cloudflare retires models from time to time: if the app only says "did not answer", run `npx wrangler tail` in `server/ai` while asking something — a retired model shows up as error 5028. To change the model, edit `MODEL` and deploy again; the free models and their cost are listed on Cloudflare's [pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+Usage is visible in the Cloudflare dashboard under *Workers AI*. Cloudflare retires models from time to time: if the app only says "did not answer", run `npx wrangler tail` in `server/ai` while asking something — a retired model shows up as error 5028. Pictures from the picture tool ("Read with the AI") go to `VISION_MODEL` (one picture per question, at most 1.5 MB). To change a model, edit `MODEL` or `VISION_MODEL` and deploy again; the free models and their cost are listed on Cloudflare's [pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
 Chrome and Edge also have a built-in translator (Translator API, on the device, free): the word panel uses it first for a quick translation where the browser offers it.
 
@@ -87,6 +87,7 @@ Chrome and Edge also have a built-in translator (Translator API, on the device, 
 
 - **ANY-thing:** MPL-2.0 (see [architecture.md](architecture.md#decisions), decision D8). Compatible with all stores.
 - **Bundled software:** about 110 Rust crates and the npm packages in the bundle are MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0 or MPL-2.0 — no GPL. Their notices are required: every build writes `licenses.txt` (*Settings → About → Open-source licences*) from what the build actually contains (`scripts/notices.mjs` for Rust, a Vite plugin for npm).
+- **Picture tool:** tesseract.js, tesseract.js-core and the tessdata_fast models (Apache-2.0). `pnpm ocr` puts them into `app/public/ocr/` (not in the repository); the licence text is in `licenses.txt` and `ocr/LICENSE.txt`.
 - **Dictionary:** HanDeDict (CC BY-SA 3.0), CC-CEDICT (CC BY-SA 4.0) and german-nouns from the German Wiktionary (CC BY-SA 4.0, articles and plurals). Not in the repository; `pnpm dict` downloads and converts them, and the derived `zh-de-1.json` (common words, loaded first) and `zh-de-2.json` (the rest, loaded in the background) are published under the same licence with attribution in the app, the README and `app/public/dict/LICENSE.txt`.
 - **Flag font:** Twemoji flags (CC BY 4.0) via `country-flag-emoji-polyfill` (MIT).
 

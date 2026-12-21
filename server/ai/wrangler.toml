@@ -13,6 +13,9 @@ binding = "AI"
 # The model (see the Workers AI model catalog; models are retired from time to time).
 # Mistral Small 3.1 knows Chinese, German, English and many more languages well.
 MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
+# Pictures from the picture tool ("Read with the AI"). Mistral Small 3.1 also reads
+# pictures; set another vision model here if it stops doing so.
+VISION_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
 # Websites that may use this server (comma-separated). Add your own domain here.
 ALLOWED_ORIGINS = "https://m-106.github.io,http://localhost:5173,http://localhost:4173,tauri://localhost,http://tauri.localhost"
 

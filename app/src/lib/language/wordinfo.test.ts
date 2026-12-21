@@ -40,6 +40,14 @@ describe('ANY-thing AI server', () => {
     expect(ok.input?.max_tokens).toBe(1024);
     expect(ok.stream).toBe(true);
     expect(ok.input?.messages).toEqual([{ role: 'user', content: 'Hallo' }]);
+    // One picture per question, as a data URL, only from the user.
+    const pic = { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } };
+    const seen = checkBody({ messages: [{ role: 'user', content: [{ type: 'text', text: 'Read' }, pic] }] });
+    expect(seen.image).toBe(true);
+    expect(seen.input?.messages[0]?.content).toEqual([{ type: 'text', text: 'Read' }, pic]);
+    expect(checkBody({ messages: [{ role: 'user', content: [pic, pic] }] }).error).toBeTruthy();
+    expect(checkBody({ messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'https://evil.example/x.png' } }] }] }).error).toBeTruthy();
+    expect(checkBody({ messages: [{ role: 'assistant', content: [pic] }] }).error).toBeTruthy();
     expect(checkBody({ messages: [{ role: 'user', content: 'Hallo' }] }, '@cf/qwen/qwen3-x').input?.messages[0]).toEqual({ role: 'system', content: '/no_think' });
   });
 

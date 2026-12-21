@@ -44,6 +44,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm wasm
+      # Picture tool files (the e2e test reads a picture on the device).
+      - run: node scripts/build-ocr.mjs
       - run: pnpm check
       - run: pnpm test
       - run: pnpm --filter app build

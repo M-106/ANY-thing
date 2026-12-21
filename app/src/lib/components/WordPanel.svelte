@@ -205,6 +205,7 @@
     userLang,
     sentence = '',
     source = null,
+    deck = null,
     saved,
     onclose,
   }: {
@@ -213,6 +214,8 @@
     userLang: string;
     sentence?: string;
     source?: string | null;
+    /** Deck of the text the word comes from: "Make card" puts the card there. */
+    deck?: string | null;
     /** The word-list entry, if this word is saved. */
     saved: Word | undefined;
     onclose: () => void;
@@ -397,7 +400,7 @@
       }
       if (needInfo) await infoRun;
       const w = base();
-      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }, verb ? verbLine(verb) : nounLine), tags: ['reader'], deck: deckForNewNotes(p.projectId, p.decks) || null });
+      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }, verb ? verbLine(verb) : nounLine), tags: ['reader'], deck: (deck && p.decks.some((d) => d.id === deck) ? deck : deckForNewNotes(p.projectId, p.decks)) || null });
       await save({ noteId: res.ids[0], status: w.status || 'learn', note }, m.t.cardCreated);
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
@@ -646,7 +649,7 @@
   .tenses summary { cursor: pointer; color: var(--text-muted); font-weight: 550; padding: 2px 0; }
   .tense-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: var(--space-2) 0; }
   .tense-tabs button { font: inherit; font-size: .75rem; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: inherit; cursor: pointer; }
-  .tense-tabs button.on { background: var(--accent-grad); border-color: transparent; color: var(--accent-contrast); }
+  .tense-tabs button.on { background: var(--accent-grad) border-box; border-color: transparent; color: var(--accent-contrast); }
   .tenses table { border-collapse: collapse; width: 100%; }
   .tenses th { text-align: left; font-weight: 400; color: var(--text-muted); padding: 2px var(--space-3) 2px 0; width: 7em; }
   .tenses td { padding: 2px 0; font-weight: 600; }

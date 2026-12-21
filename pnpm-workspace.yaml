@@ -3,4 +3,5 @@ packages:
 allowBuilds:
   esbuild: true
   wasm-pack: true
-
+  # Only shows an advertising message after install.
+  tesseract.js: false

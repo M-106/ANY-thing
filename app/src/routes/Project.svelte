@@ -10,10 +10,13 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Flame from '@lucide/svelte/icons/flame';
   import BookOpen from '@lucide/svelte/icons/book-open';
+  import ImagePlus from '@lucide/svelte/icons/image-plus';
   import Bookmark from '@lucide/svelte/icons/bookmark';
   import Layers from '@lucide/svelte/icons/layers';
   import ListPlus from '@lucide/svelte/icons/list-plus';
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
+  import Bot from '@lucide/svelte/icons/bot';
+  import { aiReady, loadAi } from '../lib/language/ai';
   import Button from '../lib/design/Button.svelte';
   import IconButton from '../lib/design/IconButton.svelte';
   import LocationBadge from '../lib/components/LocationBadge.svelte';
@@ -35,6 +38,7 @@
     en: {
       back: 'Back to library',
       exportFile: 'Export file',
+      askAi: 'Ask AI',
       projectSettings: 'Project settings',
       name: 'Name',
       icon: 'Icon',
@@ -99,6 +103,9 @@
       guide: 'How to start', showGuide: 'Show “How to start”', hideGuide: 'Hide “How to start”',
       modeCards: 'Flashcards', modeCardsHint: 'Decks, studying and your words — the main mode.',
       modeRead: 'Reading', modeReadHint: 'Read texts and look up any word — words you make cards from join your flashcards.',
+      modeScan: 'From pictures', modeScanHint: 'Screenshots and photos become flashcards or texts to read.',
+      scanAct: 'Read pictures', scanHint: 'Pick or paste screenshots, tick the lines you want — they become cards (filled in by themselves) or a text.',
+      scanTitle: 'From pictures', scanStep: 'Have a vocabulary list or a chat as a screenshot? “Read pictures” finds the text; you tick the lines and get cards or a text to read.',
       dictLoadingP: (n: number) => `Dictionary is loading… ${n} %`,
       dictLoadingS: 'Dictionary is loading…',
       dictReady: 'Dictionary ready — works offline too.',
@@ -117,6 +124,7 @@
     de: {
       back: 'Zurück zur Bibliothek',
       exportFile: 'Datei exportieren',
+      askAi: 'KI fragen',
       projectSettings: 'Projekteinstellungen',
       name: 'Name',
       icon: 'Symbol',
@@ -181,6 +189,9 @@
       guide: 'So fängst du an', showGuide: '„So fängst du an“ anzeigen', hideGuide: '„So fängst du an“ ausblenden',
       modeCards: 'Karteikarten', modeCardsHint: 'Stapel, Lernen und deine Wörter – der Hauptmodus.',
       modeRead: 'Lesen', modeReadHint: 'Texte lesen und jedes Wort nachschlagen – Wörter, aus denen du Karten machst, kommen zu deinen Karteikarten.',
+      modeScan: 'Aus Bildern', modeScanHint: 'Screenshots und Fotos werden zu Karteikarten oder zu Texten zum Lesen.',
+      scanAct: 'Bilder lesen', scanHint: 'Screenshots wählen oder einfügen, gewünschte Zeilen anhaken – daraus werden Karten (füllen sich selbst aus) oder ein Text.',
+      scanTitle: 'Aus Bildern', scanStep: 'Hast du eine Vokabelliste oder einen Chat als Screenshot? „Bilder lesen“ findet den Text, du hakst die Zeilen an und bekommst Karten oder einen Text zum Lesen.',
       dictLoadingP: (n) => `Wörterbuch wird geladen… ${n} %`,
       dictLoadingS: 'Wörterbuch wird geladen…',
       dictReady: 'Wörterbuch bereit – funktioniert auch offline.',
@@ -199,6 +210,7 @@
     zh: {
       back: '返回资料库',
       exportFile: '导出文件',
+      askAi: '问 AI',
       projectSettings: '项目设置',
       name: '名称',
       icon: '图标',
@@ -263,6 +275,9 @@
       guide: '如何开始', showGuide: '显示“如何开始”', hideGuide: '隐藏“如何开始”',
       modeCards: '抽认卡', modeCardsHint: '卡组、学习和你的词语——主要模式。',
       modeRead: '阅读', modeReadHint: '阅读文本并查询任意词语——制作成卡片的词语会加入你的卡片。',
+      modeScan: '从图片', modeScanHint: '截图和照片可以变成抽认卡或阅读文本。',
+      scanAct: '识别图片', scanHint: '选择或粘贴截图，勾选需要的行——它们会变成卡片（自动补全）或一篇文本。',
+      scanTitle: '从图片', scanStep: '有词汇表或聊天记录的截图？“识别图片”会找出文字，你勾选需要的行，就能得到卡片或阅读文本。',
       dictLoadingP: (n) => `正在加载词典… ${n}%`,
       dictLoadingS: '正在加载词典…',
       dictReady: '词典已就绪——离线也能用。',
@@ -283,6 +298,7 @@
   let { id }: { id: string } = $props();
 
   const p = $derived(current.p?.projectId === id ? current.p : null);
+  const aiOn = aiReady(loadAi());
   let overview = $state<Overview | null>(null);
   let notes = $state<NoteRow[]>([]);
   let filter = $state('');
@@ -434,6 +450,7 @@
       <div class="top">
         <IconButton label={m.t.back} href="#/"><ChevronLeft /></IconButton>
         <div class="spacer"></div>
+        {#if aiOn}<IconButton label={m.t.askAi} href="#/chat"><Bot size={20} /></IconButton>{/if}
         <IconButton label={showStart ? m.t.hideGuide : m.t.showGuide} aria-pressed={showStart} onclick={() => (guideOverride = !showStart)}><Lightbulb size={20} /></IconButton>
         <IconButton label={m.t.exportFile} onclick={exportFile}><FileDown size={20} /></IconButton>
         <IconButton label={m.t.projectSettings} onclick={openSettings} aria-expanded={showSettings}><Settings size={20} /></IconButton>
@@ -497,6 +514,13 @@
               {/each}
             </ol>
             <Button href="#/p/{id}/read"><BookOpen size={18} /> {m.t.readText}</Button>
+          </section>
+        {/if}
+        {#if !p.readOnly}
+          <section class="part">
+            <h3><ImagePlus size={18} /> {m.t.scanTitle}</h3>
+            <p class="muted">{m.t.scanStep}</p>
+            <Button href="#/p/{id}/scan"><ImagePlus size={18} /> {m.t.scanAct}</Button>
           </section>
         {/if}
       </div>
@@ -622,6 +646,20 @@
           {:else if dictionary.status === 'error'}{m.t.dictFailed} <button type="button" class="link" onclick={() => void loadDictionary({ retry: true })}>{m.t.dictRetry}</button>{/if}
         </p>
       {/if}
+    {/if}
+
+    {#if !p.readOnly}
+      <div class="mode-head read">
+        <span class="mode-ic" aria-hidden="true"><ImagePlus size={20} /></span>
+        <div><h2>{m.t.modeScan}</h2><p class="muted">{m.t.modeScanHint}</p></div>
+      </div>
+      <a class="act panel" href="#/p/{id}/scan">
+        <span class="ai"><ImagePlus size={22} /></span>
+        <span class="at">
+          <strong>{m.t.scanAct}</strong>
+          <span class="muted">{m.t.scanHint}</span>
+        </span>
+      </a>
     {/if}
   </section>
 {/if}

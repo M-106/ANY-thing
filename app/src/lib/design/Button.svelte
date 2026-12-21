@@ -35,8 +35,10 @@
   .s { min-height: 36px; padding: 0 var(--space-3); font-size: .875rem; border-radius: var(--radius-s); }
   .l { min-height: 54px; padding: 0 var(--space-6); font-size: 1.0625rem; border-radius: var(--radius-l); }
   .block { width: 100%; }
+  /* The gradient starts under the (transparent) border: with the default padding-box
+     origin it repeats there and shows a dark line on the left and top edge. */
   .primary {
-    background: var(--accent-grad); color: var(--accent-contrast);
+    background: var(--accent-grad) border-box; color: var(--accent-contrast);
     box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent-500) 70%, transparent), inset 0 1px 0 rgb(255 255 255 / .25);
   }
   .primary:hover:not(:disabled) { box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--accent-500) 80%, transparent), inset 0 1px 0 rgb(255 255 255 / .25); }

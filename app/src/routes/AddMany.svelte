@@ -21,10 +21,11 @@
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { textToHtml } from '../lib/util/format';
-  import { hasHanText, parseList } from '../lib/util/bulk';
+  import { hasHanText, parseList, splitPinyin } from '../lib/util/bulk';
   import { aiReady, loadAi } from '../lib/language/ai';
   import { aiWordInfos, type WordInfo } from '../lib/language/wordinfo';
   import { dictDetails } from '../lib/language/autofill';
+  import { takeHandOff } from '../lib/stores/handoff';
 
   const m = messages({
     en: {
@@ -124,7 +125,8 @@
   });
   const fields = $derived(nt ? nt.fields.filter((f) => f.id !== 'f_audio') : []);
 
-  let text = $state('');
+  // Lines from the picture tool, if it sent us here.
+  let text = $state(takeHandOff('lines')?.value ?? '');
   let deck = $state('');
   let busy = $state(false);
   let creatingDeck = $state(false);
@@ -184,11 +186,17 @@
       const rest = fields.filter((x) => x.id !== 'f_term' && x.id !== 'f_trans');
       cols.slice(2).forEach((c, i) => rest[i] && c && (f[rest[i]!.id] = esc(c)));
       // Pinyin from the dictionary when the list has none.
-      const zh = hasHanText(b) ? b : '';
-      if (zh && dictReady && !f.f_pron && fields.some((x) => x.id === 'f_pron')) {
+      const zh = hasHanText(b) ? b : hasHanText(a) ? a : '';
+      if (zh && dictReady && fields.some((x) => x.id === 'f_pron')) {
         const r = await lookup(zh, langs.target);
         const exact = r?.entries.find((e) => e.simp === zh);
-        if (exact) f.f_pron = esc(exact.pinyin);
+        if (exact) {
+          // "狗 gou Hund" (pictures often lose the tone marks): the pinyin is not part of the meaning.
+          const other = zh === b ? 'f_term' : 'f_trans';
+          const cut = splitPinyin(zh === b ? a : b, exact.pinyin);
+          if (cut) f[other] = esc(cut[1]);
+          if (!f.f_pron || cut) f.f_pron = esc(exact.pinyin);
+        }
       }
       return { cols, fields: f, state: dup ? 'dup' : 'ok' };
     }

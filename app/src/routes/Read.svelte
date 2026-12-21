@@ -15,6 +15,9 @@
   import { projectLangs } from '../lib/language/project';
   import { detectLang } from '../lib/language/segment';
   import { apply, current, undo } from '../lib/stores/project.svelte';
+  import { deckForNewNotes } from '../lib/stores/decks.svelte';
+  import { takeHandOff } from '../lib/stores/handoff';
+  import ImagePlus from '@lucide/svelte/icons/image-plus';
   import { go } from '../lib/stores/router.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { localeTag, messages } from '../lib/i18n/i18n.svelte';
@@ -45,6 +48,12 @@
       clipDenied: 'The browser did not allow reading the clipboard. Paste with Ctrl+V (or long-press → Paste).',
       deleted: (t: string) => `Deleted "${t}"`,
       undo: 'Undo',
+      deckLabel: 'Deck',
+      noDeck: 'No deck',
+      showDeck: 'Show texts of',
+      allDecks: 'All decks',
+      noneInDeck: 'No texts in this deck yet.',
+      fromPictures: 'From pictures',
       langs: { zh: 'Chinese (Mandarin)', de: 'German', en: 'English' } as Record<string, string>,
     },
     de: {
@@ -72,6 +81,12 @@
       clipDenied: 'Der Browser hat das Lesen der Zwischenablage nicht erlaubt. Füge mit Ctrl+V ein (oder lange drücken → Einfügen).',
       deleted: (t) => `„${t}“ gelöscht`,
       undo: 'Rückgängig',
+      deckLabel: 'Stapel',
+      noDeck: 'Ohne Stapel',
+      showDeck: 'Texte zeigen aus',
+      allDecks: 'Alle Stapel',
+      noneInDeck: 'In diesem Stapel gibt es noch keine Texte.',
+      fromPictures: 'Aus Bildern',
       langs: { zh: 'Chinesisch', de: 'Deutsch', en: 'Englisch' },
     },
     zh: {
@@ -98,6 +113,12 @@
       clipDenied: '浏览器不允许读取剪贴板。请用 Ctrl+V 粘贴（或长按 → 粘贴）。',
       deleted: (t) => `已删除“${t}”`,
       undo: '撤销',
+      deckLabel: '卡组',
+      noDeck: '未分组',
+      showDeck: '显示文本：',
+      allDecks: '所有卡组',
+      noneInDeck: '这个卡组里还没有文本。',
+      fromPictures: '从图片',
       langs: { zh: '中文', de: '德语', en: '英语' },
     },
   });
@@ -110,10 +131,24 @@
   const langs = $derived(p ? projectLangs(p.manifest) : { target: 'zh-CN', user: 'de' });
   let texts = $state<TextRow[]>([]);
   let loaded = $state(false);
-  let body = $state('');
+  // Text from the picture tool, if it sent us here.
+  let body = $state(takeHandOff('text')?.value ?? '');
+  let deck = $state('');
+  let deckInit = '';
+  /** Which texts the list shows: 'all', a deck id, or '' for texts in no deck. */
+  let show = $state('all');
   let title = $state('');
   let langChoice = $state<string | null>(null);
   let busy = $state(false);
+
+  $effect(() => {
+    if (!p || deckInit === p.projectId) return;
+    deckInit = p.projectId;
+    deck = deckForNewNotes(p.projectId, p.decks);
+  });
+  const knownDeck = (d: string | null) => !!d && !!p?.decks.some((x) => x.id === d);
+  const shown = $derived(show === 'all' ? texts : texts.filter((t) => (knownDeck(t.deck) ? t.deck : '') === show));
+  const deckName = (d: string | null) => (d && p?.decks.find((x) => x.id === d)?.name) || '';
 
   const detected = $derived(body.trim() ? detectLang(body, [langs.target, langs.user]) : langs.target);
   const lang = $derived(langChoice ?? detected);
@@ -149,7 +184,7 @@
     if (!body.trim() || busy) return;
     busy = true;
     try {
-      const res = await apply({ type: 'addText', title, lang, body });
+      const res = await apply({ type: 'addText', title, lang, body, deck: knownDeck(deck) ? deck : null });
       body = '';
       title = '';
       langChoice = null;
@@ -181,6 +216,7 @@
       <IconButton label={m.t.back} href="#/p/{id}"><ChevronLeft /></IconButton>
       <h1>{m.t.title}</h1>
       <span class="spacer"></span>
+      <Button size="s" variant="ghost" href="#/p/{id}/scan"><ImagePlus size={16} /> {m.t.fromPictures}</Button>
       <Button size="s" href="#/p/{id}/words"><Bookmark size={16} /> {m.t.words}</Button>
     </header>
 
@@ -204,6 +240,12 @@
           <option value={langs.target}>{lname(langs.target)}</option>
           <option value={langs.user}>{lname(langs.user)}</option>
         </select>
+        {#if p.decks.length}
+          <select bind:value={deck} aria-label={m.t.deckLabel}>
+            <option value="">{m.t.noDeck}</option>
+            {#each p.decks as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+          </select>
+        {/if}
       </div>
       {#if body.trim()}
         <p class="muted small">{m.t.chars(body.trim().length.toLocaleString(localeTag()))} · {langChoice ? '' : m.t.detected}{lname(lang)}</p>
@@ -218,14 +260,24 @@
 
     {#if texts.length}
       <div class="panel">
-        <h2>{m.t.yourTexts}</h2>
+        <div class="list-head">
+          <h2>{m.t.yourTexts}</h2>
+          {#if p.decks.length}
+            <select bind:value={show} aria-label={m.t.showDeck}>
+              <option value="all">{m.t.allDecks}</option>
+              {#each p.decks as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+              <option value="">{m.t.noDeck}</option>
+            </select>
+          {/if}
+        </div>
+        {#if !shown.length}<p class="muted small">{m.t.noneInDeck}</p>{/if}
         <ul>
-          {#each texts as t (t.id)}
+          {#each shown as t (t.id)}
             <li>
               <a class="text" href="#/p/{id}/read/{t.id}">
                 <span class="t1" lang={t.lang}>{t.title}</span>
                 <span class="t2 muted" lang={t.lang}>{t.preview}</span>
-                <span class="meta muted">{lname(t.lang)} · {m.t.meta(t.chars, t.words)} · {new Date(t.created).toLocaleDateString(localeTag())}</span>
+                <span class="meta muted">{#if show === 'all' && knownDeck(t.deck)}<span class="deck">{deckName(t.deck)}</span> · {/if}{lname(t.lang)} · {m.t.meta(t.chars, t.words)} · {new Date(t.created).toLocaleDateString(localeTag())}</span>
               </a>
               <IconButton label={m.t.deleteText} onclick={() => remove(t)}><Trash2 size={16} /></IconButton>
             </li>
@@ -249,7 +301,9 @@
   .row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
   .title { flex: 1; min-width: 140px; }
   select { width: auto; }
-  h2 { margin-bottom: var(--space-3); }
+  h2 { margin: 0; }
+  .list-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; justify-content: space-between; margin-bottom: var(--space-3); }
+  .meta .deck { color: var(--text); font-weight: 600; }
   ul { list-style: none; margin: 0; padding: 0; }
   li { display: flex; align-items: center; gap: var(--space-2); border-bottom: 1px solid var(--border); }
   li:last-child { border-bottom: 0; }

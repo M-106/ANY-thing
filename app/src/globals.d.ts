@@ -7,3 +7,5 @@ declare const __DICT_VERSION__: string;
 declare const __DICT_PARTS__: Record<string, { file: string; bytes: number }[]>;
 /** Address of the free ANY-thing AI server (anything-ai.json); empty when not set up. */
 declare const __AI_URL__: string;
+/** Version of the picture tool files in ocr/ (empty: not part of this build). */
+declare const __OCR_VERSION__: string;

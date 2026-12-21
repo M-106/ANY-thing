@@ -18,7 +18,7 @@
   import { canSpeak, speech, stopSpeaking, toggleSpeak } from '../lib/language/speech.svelte';
   import { onDestroy } from 'svelte';
   onDestroy(stopSpeaking);
-  import { apply, current } from '../lib/stores/project.svelte';
+  import { apply, current, undo } from '../lib/stores/project.svelte';
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { localeTag, messages } from '../lib/i18n/i18n.svelte';
 
@@ -40,6 +40,10 @@
       bodyLabel: 'Text — tap a word, or use the arrow keys',
       tapHint: 'Tap a word for its meaning',
       keysHint: ' · ← → move between words',
+      deckLabel: 'Deck of this text',
+      noDeck: 'No deck',
+      moved: (d: string) => `Moved to “${d}”`,
+      undo: 'Undo',
       langs: { zh: 'Chinese (Mandarin)', de: 'German', en: 'English' } as Record<string, string>,
     },
     de: {
@@ -58,6 +62,10 @@
       dictFailed: 'Wörterbuch fehlgeschlagen – nochmal versuchen',
       bodyLabel: 'Text – tippe auf ein Wort oder nutze die Pfeiltasten',
       tapHint: 'Tippe auf ein Wort, um die Bedeutung zu sehen',
+      deckLabel: 'Stapel dieses Textes',
+      noDeck: 'Ohne Stapel',
+      moved: (d) => `In „${d}“ verschoben`,
+      undo: 'Rückgängig',
       keysHint: ' · ← → zwischen Wörtern wechseln',
       langs: { zh: 'Chinesisch', de: 'Deutsch', en: 'Englisch' },
     },
@@ -77,6 +85,10 @@
       dictFailed: '词典加载失败——重试',
       bodyLabel: '文本——点击词语，或使用方向键',
       tapHint: '点击词语查看释义',
+      deckLabel: '此文本所在的卡组',
+      noDeck: '未分组',
+      moved: (d) => `已移到“${d}”`,
+      undo: '撤销',
       keysHint: ' · ← → 在词语间移动',
       langs: { zh: '中文', de: '德语', en: '英语' },
     },
@@ -97,6 +109,8 @@
   const speaking = $derived(speech.key === 'text');
   let editing = $state(false);
   let editTitle = $state('');
+  /** Deck of the text, kept up to date (moving and undo change it). */
+  let textDeck = $state<string | null>(null);
 
   const lang = $derived(text?.lang || langs.target);
   const userLang = $derived(lang === langs.user ? langs.target : langs.user);
@@ -106,12 +120,15 @@
     void p.rev;
     const h = p.handle;
     void core.words(h).then((w) => (words = w));
-    if (!text) {
-      core.text(h, textId).then(
-        (t) => (text = t),
-        () => (missing = true),
-      );
-    }
+    core.text(h, textId).then(
+      (t) => {
+        if (!text) text = t;
+        textDeck = t.deck ?? null;
+      },
+      () => {
+        if (!text) missing = true;
+      },
+    );
   });
 
   $effect(() => {
@@ -240,6 +257,17 @@
     if (text) toggleSpeak('text', text.body.slice(0, 20000), lang, { rate: 0.95 });
   }
 
+  async function moveTo(deck: string) {
+    if (!text || !p || (textDeck ?? '') === deck) return;
+    try {
+      await apply({ type: 'moveTexts', ids: [text.id], deck: deck || null });
+      const name = deck ? (p.decks.find((d) => d.id === deck)?.name ?? '') : m.t.noDeck;
+      toast(m.t.moved(name), { kind: 'success', action: { label: m.t.undo, run: () => void undo() } });
+    } catch (err) {
+      toast(errorMessage(err), { kind: 'error' });
+    }
+  }
+
   async function saveTitle(e: SubmitEvent) {
     e.preventDefault();
     if (!text) return;
@@ -282,6 +310,12 @@
       {:else if text}
         <div class="legend muted">
           <span>{lname(lang)}</span>
+          {#if p.decks.length && !p.readOnly}
+            <select class="deck" aria-label={m.t.deckLabel} value={textDeck ?? ''} onchange={(e) => void moveTo((e.currentTarget as HTMLSelectElement).value)}>
+              <option value="">{m.t.noDeck}</option>
+              {#each p.decks as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+            </select>
+          {/if}
           {#if counts.learn}<span class="lg s-learn">{m.t.toLearn(counts.learn)}</span>{/if}
           {#if counts.hard}<span class="lg s-hard">{m.t.difficult(counts.hard)}</span>{/if}
           {#if dictionary.status === 'loading'}<span>{m.t.dictLoading}{dictPercent() ? ` ${dictPercent()} %` : ''}…</span>{/if}
@@ -308,6 +342,7 @@
               {userLang}
               {sentence}
               source={text.id}
+              deck={textDeck}
               saved={byKey.get(wordKey(sel.t, lang))}
               onclose={() => (selected = null)}
             />
@@ -327,6 +362,7 @@
   .title-edit { display: flex; gap: var(--space-2); flex: 1; }
   .spacer { flex: 1; }
   .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); padding: var(--space-5); box-shadow: var(--shadow-1); }
+  .legend select.deck { width: auto; min-height: 30px; padding: 2px 28px 2px 8px; font-size: .8125rem; }
   .legend { display: flex; gap: var(--space-3); flex-wrap: wrap; font-size: .8125rem; align-items: center; }
   .lg { padding: 1px 8px; border-radius: 6px; }
   .body { font-family: var(--font-card); font-size: 1.3125rem; line-height: 2; }

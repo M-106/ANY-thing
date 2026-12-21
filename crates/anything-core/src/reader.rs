@@ -38,6 +38,9 @@ pub struct ReaderText {
     pub body: String,
     #[serde(default)]
     pub created: i64,
+    /// Deck the text belongs to (F-NOTE-13); `None` = in no deck.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck: Option<String>,
     #[serde(default)]
     pub m: String,
     #[serde(flatten)]
@@ -167,6 +170,8 @@ pub struct TextRow {
     pub preview: String,
     /// Saved words that came from this text.
     pub words: u32,
+    /// Deck of the text, if any.
+    pub deck: Option<String>,
 }
 
 /// Cut a string to at most `max` characters (never in the middle of a character).

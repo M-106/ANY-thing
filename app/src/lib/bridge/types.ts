@@ -168,7 +168,7 @@ export type Command =
   | { type: 'updateMeta'; name?: string; description?: string; icon?: string; color?: string }
   | { type: 'updateSettings'; desiredRetention?: number; newPerDay?: number; reviewsPerDay?: number }
   | { type: 'setSuspended'; card: string; suspended: boolean }
-  | { type: 'addText'; title?: string; lang: string; body: string }
+  | { type: 'addText'; title?: string; lang: string; body: string; deck?: string | null }
   | { type: 'updateText'; id: string; title?: string; body?: string }
   | { type: 'deleteText'; id: string }
   | ({ type: 'saveWord' } & WordInput)
@@ -176,7 +176,8 @@ export type Command =
   | { type: 'addDeck'; name: string }
   | { type: 'renameDeck'; id: string; name: string }
   | { type: 'deleteDeck'; id: string; deleteNotes?: boolean }
-  | { type: 'moveNotes'; ids: string[]; deck: string | null };
+  | { type: 'moveNotes'; ids: string[]; deck: string | null }
+  | { type: 'moveTexts'; ids: string[]; deck: string | null };
 
 // ---------------------------------------------------------------- language extension
 
@@ -199,9 +200,10 @@ export interface TextRow {
   chars: number;
   preview: string;
   words: number;
+  deck: string | null;
 }
 
-export interface ReaderText { id: string; title: string; lang: string; body: string; created: number }
+export interface ReaderText { id: string; title: string; lang: string; body: string; created: number; deck?: string }
 
 export interface WordInput {
   word: string;

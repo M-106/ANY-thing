@@ -22,7 +22,13 @@ export function splitLine(line: string): string[] {
   // "Hund 狗" or "狗 gǒu Hund": a run of Chinese characters next to other text.
   const m = /^([^\p{Script=Han}]+?)\s+(\p{Script=Han}[\p{Script=Han}\s，、。！？]*)$/u.exec(l)
     ?? /^(\p{Script=Han}[\p{Script=Han}，、。！？]*)\s+([^\p{Script=Han}].*)$/u.exec(l);
-  if (m) return [m[1]!.trim(), m[2]!.trim()];
+  if (m) {
+    const [a, b] = [m[1]!.trim(), m[2]!.trim()];
+    // "狗 gǒu Hund": pinyin right after the characters is the third column (pronunciation).
+    const py = HAN.test(a) ? /^((?:\S*[\u0101\u00e1\u01ce\u00e0\u0113\u00e9\u011b\u00e8\u012b\u00ed\u01d0\u00ec\u014d\u00f3\u01d2\u00f2\u016b\u00fa\u01d4\u00f9\u01d6\u01d8\u01da\u01dc]\S*\s*)+)\s+(.+)$/iu.exec(b) : null;
+    if (py) return [a, py[2]!.trim(), py[1]!.trim()];
+    return [a, b];
+  }
   return [l];
 }
 
@@ -37,3 +43,24 @@ export function parseList(text: string): string[][] {
 }
 
 export const hasHanText = (s: string): boolean => HAN.test(s);
+
+/** Pinyin without tone marks, spaces or apostrophes, for comparing ("péng you" → "pengyou"). */
+export const plainPinyin = (s: string): string =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[1-5]/g, '').replace(/ü|u:/g, 'v').replace(/[\s'’·-]/g, '').toLowerCase();
+
+/**
+ * Splits pinyin off the start of `text` when it spells `pinyin` (with or without tone
+ * marks, as text recognition often drops them): "gou Hund" + "gǒu" → ["gou", "Hund"].
+ */
+export function splitPinyin(text: string, pinyin: string): [string, string] | null {
+  const want = plainPinyin(pinyin);
+  if (!want) return null;
+  const words = text.trim().split(/\s+/);
+  let got = '';
+  for (let i = 0; i < words.length - 1; i++) {
+    got += plainPinyin(words[i]!);
+    if (got === want) return [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')];
+    if (!want.startsWith(got)) return null;
+  }
+  return null;
+}

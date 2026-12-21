@@ -41,7 +41,7 @@ Principles: your data in your files · free because nothing runs on a server · 
 | F-NOTE-10 | Media: images, audio, recording, paste; de-duplicated by hash | M | ○ |
 | F-NOTE-11 | Image occlusion | C | ○ |
 | F-NOTE-12 | Math (KaTeX) | S | ○ |
-| F-NOTE-13 | Decks inside a project: study one, several or all; move, rename, delete (keep or delete cards) | M | ✅ |
+| F-NOTE-13 | Decks inside a project: study one, several or all; move, rename, delete (keep or delete cards) (reader texts can be in decks too) | M | ✅ |
 | F-NOTE-15 | Add word in a language project: the word or sentence typed in one language fills in the others (translation, pinyin, word type, examples) — a word from the offline dictionary, a sentence or other languages from the AI, else the browser translator; only empty or not yet changed fields are written | M | ✅ |
 | F-NOTE-14 | Add many at once: paste a list (dash, =, tab, "word 汉字"), words without meaning completed from the dictionary, doubles skipped, one undo step | M | ✅ |
 
@@ -111,6 +111,7 @@ Details in [storage.md](storage.md).
 | F-LANG-05 | Word list with filters; optional AI "Explain in context" with the user's own key | M / C | ✅ |
 | F-LANG-06 | English ↔ Chinese dictionary (CC-CEDICT), chosen by the project's language pair; English word forms (dogs, went, studying) | M | ✅ |
 | F-LANG-07 | Languages without an offline dictionary: meaning, pronunciation, word type and an example from the AI when a word is tapped (browser Translator API first where available), cached on the device; *Many at once* fills missing meanings from the AI | M | ✅ |
+| F-LANG-08 | From pictures: screenshots and photos (pick, drop, paste) read on the device (Tesseract, files downloaded on first use, offline after) or with the AI; lines ticked, joined and split by the user, then flashcards via *Many at once* (toneless pinyin recognised) or a text to read | M | ✅ |
 | F-AI-02 | Free ANY-thing AI as default: Cloudflare Worker with Workers AI (`server/ai/`), no account or key for users, allowed websites only, size and rate limits, hard daily cap of the free plan; can be switched off | M | ✅ |
 | F-AI-01 | AI chat about the app and the words being learned; own key (Gemini, OpenRouter, any OpenAI-compatible API) or a local model (Ollama, LM Studio); streamed answers, safe Markdown; in-browser model not built in (1–2 GB download) | C | ✅ |
 

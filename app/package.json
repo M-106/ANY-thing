@@ -20,7 +20,8 @@
     "@tauri-apps/plugin-fs": "^2.8.0",
     "comlink": "^4.4.2",
     "country-flag-emoji-polyfill": "^0.1.10",
-    "idb-keyval": "^6.3.0"
+    "idb-keyval": "^6.3.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

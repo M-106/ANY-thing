@@ -289,7 +289,7 @@ function weightOf(cmd: Command): number {
   if (cmd.type === 'deleteDeck') return cmd.deleteNotes ? 25 : 3;
   if (cmd.type.startsWith('delete')) return 5;
   if (cmd.type === 'addNote' || cmd.type === 'addText') return 3;
-  if (cmd.type === 'moveNotes') return Math.min(25, cmd.ids.length);
+  if (cmd.type === 'moveNotes' || cmd.type === 'moveTexts') return Math.min(25, cmd.ids.length);
   if (cmd.type === 'addNotes') return Math.min(30, 3 * cmd.notes.length);
   return 2;
 }

@@ -26,7 +26,7 @@ test('general project: add cards, review, keep progress after reload', async ({ 
   await page.goto(`./#/p/${id}`);
   await expect(page.getByText('2 cards')).toBeVisible();
   // A general project has no reader.
-  await expect(page.getByRole('link', { name: /^Read/ })).toHaveCount(0);
+  await expect(page.locator('a[href$="/read"]')).toHaveCount(0);
 
   await page.goto(`./#/p/${id}/review`);
   for (let i = 0; i < 2; i++) {

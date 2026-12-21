@@ -37,6 +37,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Chinese–German dictionary for language projects (HanDeDict + CC-CEDICT, CC BY-SA).
       - run: node scripts/build-dict.mjs
+      # Picture tool: Tesseract engine and language models (Apache-2.0).
+      - run: node scripts/build-ocr.mjs
       - run: pnpm build
       # Source maps stay out of the public site (they are in the CI artifact).
       - run: find app/dist -name '*.map' -delete

@@ -21,3 +21,6 @@ Thumbs.db
 *.log
 /app/test-results/
 /app/playwright-report/
+
+# Picture tool: Tesseract engine and language models (`pnpm ocr`)
+/app/public/ocr/

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseList, splitLine } from './bulk';
+import { parseList, plainPinyin, splitLine, splitPinyin } from './bulk';
 
 describe('add many: parsing a pasted list', () => {
   it('splits on the usual separators', () => {
@@ -18,6 +18,19 @@ describe('add many: parsing a pasted list', () => {
     expect(splitLine('学习')).toEqual(['学习']);
     expect(splitLine('E-Mail')).toEqual(['E-Mail']);
     expect(splitLine('Hund -')).toEqual(['Hund -']);
+  });
+  it('reads pinyin after the characters as the pronunciation', () => {
+    expect(splitLine('狗 gǒu Hund')).toEqual(['狗', 'Hund', 'gǒu']);
+    expect(splitLine('学习 xuéxí lernen, studieren')).toEqual(['学习', 'lernen, studieren', 'xuéxí']);
+    expect(splitLine('狗 Hund')).toEqual(['狗', 'Hund']);
+  });
+  it('splits pinyin without tone marks off the meaning', () => {
+    expect(plainPinyin('péng you')).toBe('pengyou');
+    expect(splitPinyin('gou Hund', 'gǒu')).toEqual(['gou', 'Hund']);
+    expect(splitPinyin('peng you Freund', 'péng you')).toEqual(['peng you', 'Freund']);
+    expect(splitPinyin('pengyou Freund', 'péng you')).toEqual(['pengyou', 'Freund']);
+    expect(splitPinyin('Hund', 'gǒu')).toBeNull();
+    expect(splitPinyin('gou', 'gǒu')).toBeNull();
   });
   it('skips empty lines and comments', () => {
     expect(parseList('# HSK 1\n\nHund – 狗\n  \nKatze – 猫\r\n')).toEqual([['Hund', '狗'], ['Katze', '猫']]);

@@ -24,6 +24,7 @@
   import { router } from './lib/stores/router.svelte';
   import { untrack } from 'svelte';
   import { stopSpeaking } from './lib/language/speech.svelte';
+  import { aiReady, loadAi } from './lib/language/ai';
   import { errorMessage } from './lib/stores/toast.svelte';
   import AddNote from './routes/AddNote.svelte';
   import Design from './routes/Design.svelte';
@@ -54,6 +55,8 @@
   });
 
   const route = $derived(router.route);
+  // Read again on every navigation, so switching the AI off in Settings hides it.
+  const aiOn = $derived((void route.name, aiReady(loadAi())));
   // Another screen: whatever was being read aloud stops.
   $effect(() => {
     void route.name;
@@ -117,7 +120,7 @@
       {#if pwa.canPrompt && !pwa.installed}
         <button type="button" class="nav install" onclick={() => void install()}><Download size={20} /> <span>{m.t.install}</span></button>
       {/if}
-      <a class="nav" class:active={route.name === 'chat'} href="#/chat"><Bot size={20} /> <span>{m.t.chat}</span></a>
+      {#if aiOn}<a class="nav" class:active={route.name === 'chat'} href="#/chat"><Bot size={20} /> <span>{m.t.chat}</span></a>{/if}
       <a class="nav" class:active={route.name === 'help'} href="#/help"><CircleHelp size={20} /> <span>{m.t.help}</span></a>
       <a class="nav" class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={20} /> <span>{m.t.settings}</span></a>
     </nav>
@@ -126,7 +129,10 @@
   <main class:fullscreen>
     <!-- Phones have no sidebar: the brand sits on top of the main screens. -->
     {#if !fullscreen && (route.name === 'library' || route.name === 'new' || route.name === 'settings' || route.name === 'help' || route.name === 'chat')}
-      <header class="mobile-brand"><a href="#/" aria-label={m.t.home}><Logo size={30} /></a></header>
+      <header class="mobile-brand">
+        <a href="#/" aria-label={m.t.home}><Logo size={30} /></a>
+        {#if aiOn && route.name !== 'chat'}<a class="ai" href="#/chat" aria-label={m.t.chat} title={m.t.chat}><Bot size={20} /></a>{/if}
+      </header>
     {/if}
     {#await ready then}
       {#if projectId && openError}
@@ -143,6 +149,8 @@
         <AddNote id={route.id} />
       {:else if route.name === 'chat'}
         {#await import('./routes/Chat.svelte') then mod}<mod.default />{/await}
+      {:else if route.name === 'scan'}
+        {#await import('./routes/Scan.svelte') then mod}<mod.default id={route.id} />{/await}
       {:else if route.name === 'addMany'}
         <!-- Loaded on demand: keeps the first download small. -->
         {#await import('./routes/AddMany.svelte') then mod}<mod.default id={route.id} />{/await}
@@ -168,9 +176,8 @@
 
   {#if !fullscreen}
     <nav class="tabbar glass" aria-label={m.t.main}>
-      <a class:active={route.name === 'library' || route.name === 'project' || route.name === 'read' || route.name === 'readText' || route.name === 'words'} href="#/"><House size={22} /><span>{m.t.tabHome}</span></a>
+      <a class:active={route.name === 'library' || route.name === 'project' || route.name === 'read' || route.name === 'readText' || route.name === 'words' || route.name === 'scan'} href="#/"><House size={22} /><span>{m.t.tabHome}</span></a>
       <a class="add" href={addHref} aria-label={m.t.addCards}><Plus size={26} /></a>
-      <a class:active={route.name === 'chat'} href="#/chat"><Bot size={22} /><span>{m.t.chat}</span></a>
       <a class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={22} /><span>{m.t.settings}</span></a>
     </nav>
   {/if}
@@ -215,7 +222,13 @@
     .shell { grid-template-columns: 1fr; }
     .sidebar { display: none; }
     .mobile-brand { display: flex; justify-content: center; padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-4) 0; }
+    .mobile-brand { position: relative; }
     .mobile-brand a { color: inherit; text-decoration: none; }
+    .mobile-brand .ai {
+      position: absolute; right: var(--space-4); top: calc(var(--space-4) + env(safe-area-inset-top));
+      width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%;
+      color: var(--text-muted); background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--border);
+    }
     main:not(.fullscreen) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
     :global(:root) { --toast-bottom: 100px; }
     .tabbar {

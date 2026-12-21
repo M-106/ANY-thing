@@ -132,6 +132,8 @@ pub enum Command {
         #[serde(default)]
         lang: String,
         body: String,
+        #[serde(default)]
+        deck: Option<String>,
     },
     UpdateText {
         id: String,
@@ -184,6 +186,12 @@ pub enum Command {
     },
     /// Put notes into a deck (`None` or empty: into no deck).
     MoveNotes {
+        ids: Vec<String>,
+        #[serde(default)]
+        deck: Option<String>,
+    },
+    /// Put reader texts into a deck (`None` or empty: into no deck).
+    MoveTexts {
         ids: Vec<String>,
         #[serde(default)]
         deck: Option<String>,
@@ -283,6 +291,8 @@ struct DeckData {
     reviews: Vec<ReviewLog>,
     tombstones: Vec<Tombstone>,
     touched: Vec<String>,
+    /// Reader texts that were in the deck (they always stay, in no deck).
+    texts: Vec<(String, Option<String>)>,
 }
 
 /// One note of [`Command::AddNotes`].
@@ -342,6 +352,10 @@ enum Undo {
     },
     /// Which deck each moved note was in.
     MoveNotes {
+        before: Vec<(String, Option<String>)>,
+    },
+    /// Which deck each moved text was in.
+    MoveTexts {
         before: Vec<(String, Option<String>)>,
     },
 }
@@ -792,7 +806,12 @@ impl ProjectSession {
                 self.push_undo(Undo::Card { card: before });
                 Ok(Applied::default())
             }
-            Command::AddText { title, lang, body } => self.add_text(&title, &lang, &body, now),
+            Command::AddText {
+                title,
+                lang,
+                body,
+                deck,
+            } => self.add_text(&title, &lang, &body, deck.as_deref(), now),
             Command::UpdateText { id, title, body } => {
                 self.update_text(&id, title.as_deref(), body.as_deref(), now)
             }
@@ -829,6 +848,7 @@ impl ProjectSession {
             Command::RenameDeck { id, name } => self.rename_deck(&id, &name, now),
             Command::DeleteDeck { id, delete_notes } => self.delete_deck(&id, delete_notes, now),
             Command::MoveNotes { ids, deck } => self.move_notes(&ids, deck.as_deref(), now),
+            Command::MoveTexts { ids, deck } => self.move_texts(&ids, deck.as_deref(), now),
         }
     }
 
@@ -917,7 +937,7 @@ impl ProjectSession {
             .map(|n| n.id.clone())
             .collect();
         let before = self.project.project.decks.clone();
-        let data = Box::new(DeckData {
+        let mut data = Box::new(DeckData {
             notes: self.project.notes.clone(),
             cards: if delete_notes {
                 self.project.cards.clone()
@@ -931,7 +951,18 @@ impl ProjectSession {
             },
             tombstones: self.project.tombstones.clone(),
             touched: in_deck.clone(),
+            texts: Vec::new(),
         });
+        for t in self
+            .project
+            .reader
+            .texts
+            .iter_mut()
+            .filter(|t| t.deck.as_deref() == Some(id))
+        {
+            data.texts.push((t.id.clone(), t.deck.take()));
+            t.m = self.hlc.tick(now);
+        }
         self.project.project.decks.retain(|d| d.id != id);
         self.tombstone(id, "deck", now);
         if delete_notes {
@@ -995,6 +1026,41 @@ impl ProjectSession {
         }
         if !before.is_empty() {
             self.push_undo(Undo::MoveNotes { before });
+        }
+        Ok(Applied::default())
+    }
+
+    fn move_texts(
+        &mut self,
+        ids: &[String],
+        deck: Option<&str>,
+        now: i64,
+    ) -> Result<Applied, SessionError> {
+        let deck = self.valid_deck(deck)?;
+        if let Some(missing) = ids
+            .iter()
+            .find(|id| !self.project.reader.texts.iter().any(|t| &t.id == *id))
+        {
+            return Err(not_found("text", missing));
+        }
+        let wanted: HashSet<&str> = ids.iter().map(String::as_str).collect();
+        let mut before = Vec::new();
+        for t in self
+            .project
+            .reader
+            .texts
+            .iter_mut()
+            .filter(|t| wanted.contains(t.id.as_str()))
+        {
+            if t.deck == deck {
+                continue;
+            }
+            before.push((t.id.clone(), t.deck.clone()));
+            t.deck.clone_from(&deck);
+            t.m = self.hlc.tick(now);
+        }
+        if !before.is_empty() {
+            self.push_undo(Undo::MoveTexts { before });
         }
         Ok(Applied::default())
     }
@@ -1238,8 +1304,10 @@ impl ProjectSession {
         title: &str,
         lang: &str,
         body: &str,
+        deck: Option<&str>,
         now: i64,
     ) -> Result<Applied, SessionError> {
+        let deck = self.valid_deck(deck)?;
         let body = Self::clean_body(body)?;
         let title = match title.trim() {
             "" => reader::title_from(&body),
@@ -1251,6 +1319,7 @@ impl ProjectSession {
             lang: reader::clip(lang.trim(), 35),
             body,
             created: now,
+            deck,
             m: self.hlc.tick(now),
             extra: Extra::new(),
         };
@@ -1422,6 +1491,7 @@ impl ProjectSession {
                 created: t.created,
                 chars: count(t.body.chars().count()),
                 preview: reader::clip(&t.body.replace('\n', " "), 120),
+                deck: t.deck.clone(),
                 words: count(
                     r.words
                         .iter()
@@ -1651,7 +1721,15 @@ impl ProjectSession {
                         reviews,
                         tombstones,
                         touched,
+                        texts,
                     } = *d;
+                    for (id, deck) in texts {
+                        let m = self.hlc.tick(now);
+                        if let Some(t) = self.project.reader.texts.iter_mut().find(|t| t.id == id) {
+                            t.deck = deck;
+                            t.m = m;
+                        }
+                    }
                     for n in notes.iter_mut().filter(|n| touched.contains(&n.id)) {
                         n.m = self.hlc.tick(now);
                     }
@@ -1670,6 +1748,15 @@ impl ProjectSession {
                     if let Some(n) = self.project.notes.iter_mut().find(|n| n.id == id) {
                         n.deck = deck;
                         n.m = m;
+                    }
+                }
+            }
+            Undo::MoveTexts { before } => {
+                for (id, deck) in before {
+                    let m = self.hlc.tick(now);
+                    if let Some(t) = self.project.reader.texts.iter_mut().find(|t| t.id == id) {
+                        t.deck = deck;
+                        t.m = m;
                     }
                 }
             }
@@ -2445,6 +2532,7 @@ mod tests {
                     title: String::new(),
                     lang: "zh-CN".into(),
                     body: "\r\n你好！我是学生。\r\n第二行".into(),
+                    deck: None,
                 },
                 NOW,
             )
@@ -2458,7 +2546,8 @@ mod tests {
                 Command::AddText {
                     title: String::new(),
                     lang: "de".into(),
-                    body: "  ".into()
+                    body: "  ".into(),
+                    deck: None,
                 },
                 NOW
             )
@@ -2528,6 +2617,7 @@ mod tests {
                     title: "Lektion 1".into(),
                     lang: "zh-CN".into(),
                     body: "我是学生。".into(),
+                    deck: None,
                 },
                 NOW,
             )
@@ -2756,6 +2846,80 @@ mod tests {
         assert_eq!(s.project().reviews.len(), reviews);
         assert_eq!(s.project().project.decks.len(), 1);
         assert!(!s.project().tombstones.iter().any(|t| t.id == n));
+    }
+
+    #[test]
+    fn texts_go_into_decks_and_stay_when_a_deck_is_deleted() {
+        let mut s = session();
+        let a = add_deck(&mut s, "Lektion 1");
+        let add = |s: &mut ProjectSession, deck: Option<String>| {
+            s.apply(
+                Command::AddText {
+                    title: String::new(),
+                    lang: "zh-CN".into(),
+                    body: "我是学生。".into(),
+                    deck,
+                },
+                NOW,
+            )
+            .unwrap()
+            .ids[0]
+                .clone()
+        };
+        assert!(
+            s.apply(
+                Command::AddText {
+                    title: String::new(),
+                    lang: "zh-CN".into(),
+                    body: "x".into(),
+                    deck: Some("nope".into()),
+                },
+                NOW
+            )
+            .is_err()
+        );
+        let t1 = add(&mut s, Some(a.clone()));
+        let t2 = add(&mut s, None);
+        let deck_of = |s: &ProjectSession, id: &str| {
+            s.project()
+                .reader
+                .texts
+                .iter()
+                .find(|t| t.id == id)
+                .unwrap()
+                .deck
+                .clone()
+        };
+        assert_eq!(deck_of(&s, &t1).as_deref(), Some(a.as_str()));
+        s.apply(
+            Command::MoveTexts {
+                ids: vec![t2.clone()],
+                deck: Some(a.clone()),
+            },
+            NOW,
+        )
+        .unwrap();
+        assert_eq!(deck_of(&s, &t2).as_deref(), Some(a.as_str()));
+        assert!(s.undo(NOW));
+        assert_eq!(deck_of(&s, &t2), None);
+
+        // Deleting the deck, even "with its cards", never deletes texts.
+        s.apply(
+            Command::DeleteDeck {
+                id: a.clone(),
+                delete_notes: true,
+            },
+            NOW,
+        )
+        .unwrap();
+        assert_eq!(s.project().reader.texts.len(), 2);
+        assert_eq!(deck_of(&s, &t1), None);
+        assert!(s.undo(NOW));
+        assert_eq!(deck_of(&s, &t1).as_deref(), Some(a.as_str()));
+
+        let bytes = s.save(NOW).unwrap();
+        let r = ProjectSession::open(&bytes, "dev_U", "test", 2).unwrap();
+        assert_eq!(deck_of(&r, &t1).as_deref(), Some(a.as_str()));
     }
 
     #[test]

@@ -57,7 +57,18 @@ In the project view, **Decks → Create a deck**. Then:
 - **Move to a deck** below the *Vocabulary* / *Flashcards* heading sorts existing cards. When adding a word or card, **New deck** creates one right there.
 - The gear next to *Decks* renames or deletes decks. When deleting, you choose whether the cards are kept (they move to *No deck*) or deleted too. Everything can be undone.
 
+Texts in **Read** can go into decks too: pick the deck when pasting a text, or change it on the text page; the list of texts shows one deck or all. Deleting a deck never deletes texts.
+
 The daily limit for new cards counts for the whole project, not per deck.
+
+## From pictures
+
+On the project page, **From pictures → Read pictures**: choose screenshots or photos, drop them in, or paste a screenshot (Ctrl+V).
+
+- **Read the text** reads them on the device with Tesseract. The first time it downloads the text recognition once (about 4 MB for Chinese and German); after that it works offline, and the pictures never leave the device.
+- **Read with the AI** is for blurry photos: the pictures go to the AI chosen in the settings (with the free ANY-thing AI they use the shared daily allowance).
+- Tick the lines you want (symbols and stray letters start unticked). Tap the **link** between two lines to join them; **Enter** inside a line splits it; edit any line directly.
+- **Make cards** sends the lines to *Many at once*: "Hund – 狗" or "狗 gǒu Hund" fill both sides (pinyin without tone marks is recognised via the dictionary), a single word is completed from the dictionary, words already in the project are skipped. **Read as a text** opens them in *Read*.
 
 ## Where your projects are saved
 
@@ -92,7 +103,7 @@ Installed, ANY-thing opens in its own window, works offline, and updates itself 
 
 ## Ask AI
 
-**Ask AI** in the menu is a chat for questions about the app or about what you learn (words, grammar, example sentences); it knows which project is open. In the reader, **Ask in the chat** sends the tapped word and its sentence there.
+**Ask AI** (the robot symbol at the top of the project page and, on phones, at the top of the main screens; in the side menu on wide screens) is a chat for questions about the app or about what you learn (words, grammar, example sentences); it knows which project is open. In the reader, **Ask in the chat** sends the tapped word and its sentence there.
 
 **Languages without an offline dictionary** (e.g. Spanish, French, Japanese): tap a word and its meaning, pronunciation, word type and an example appear by themselves, from the AI (Chrome and Edge first show a quick translation made on the device). In *Many at once*, **Get the missing meanings from the AI** fills in a list of words.
 

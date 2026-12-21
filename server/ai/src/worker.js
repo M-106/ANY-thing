@@ -6,7 +6,28 @@
 // logged here. Protection: only allowed websites, size limits, a per-address rate limit,
 // and Cloudflare's free daily allocation as a hard cap (no costs on the free plan).
 
-const LIMITS = { messages: 24, chars: 4000, total: 16000, maxTokens: 1024 };
+const LIMITS = { messages: 24, chars: 4000, total: 16000, maxTokens: 1024, imageMaxTokens: 2048, image: 1_500_000 };
+
+/**
+ * A message's content: text, or text plus one picture (OpenAI style:
+ * [{ type: 'text', text }, { type: 'image_url', image_url: { url: 'data:image/…;base64,…' } }]).
+ * Returns { text, image } or null when it is not allowed.
+ */
+function readContent(content) {
+  if (typeof content === 'string') return { text: content, image: null };
+  if (!Array.isArray(content) || content.length > 4) return null;
+  let text = '';
+  let image = null;
+  for (const part of content) {
+    if (part?.type === 'text' && typeof part.text === 'string') text += part.text;
+    else if (part?.type === 'image_url' && typeof part.image_url?.url === 'string' && !image) {
+      const url = part.image_url.url;
+      if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url) || url.length > LIMITS.image) return null;
+      image = url;
+    } else return null;
+  }
+  return { text, image };
+}
 
 /** Keeps "<think>…</think>" parts (a model thinking aloud) out of the answer, also across pieces. */
 export class ThinkFilter {
@@ -72,12 +93,17 @@ export function checkBody(body, model = '') {
   if (!body || !Array.isArray(body.messages) || body.messages.length === 0) return { error: 'messages missing' };
   if (body.messages.length > LIMITS.messages) return { error: 'too many messages' };
   let total = 0;
+  let images = 0;
   const messages = [];
   for (const m of body.messages) {
-    if (!m || !['system', 'user', 'assistant'].includes(m.role) || typeof m.content !== 'string') return { error: 'bad message' };
-    if (m.content.length > LIMITS.chars) return { error: 'message too long' };
-    total += m.content.length;
-    messages.push({ role: m.role, content: m.content });
+    const c = m && ['system', 'user', 'assistant'].includes(m.role) ? readContent(m.content) : null;
+    if (!c || (c.image && m.role !== 'user')) return { error: 'bad message' };
+    if (c.text.length > LIMITS.chars) return { error: 'message too long' };
+    total += c.text.length;
+    if (c.image) {
+      if (++images > 1) return { error: 'one picture per question' };
+      messages.push({ role: m.role, content: [{ type: 'text', text: c.text }, { type: 'image_url', image_url: { url: c.image } }] });
+    } else messages.push({ role: m.role, content: c.text });
   }
   if (total > LIMITS.total) return { error: 'request too long' };
   // Short, direct answers: Qwen3 models think aloud unless told "/no_think".
@@ -86,9 +112,9 @@ export function checkBody(body, model = '') {
     if (sys >= 0) messages[sys] = { role: 'system', content: `${messages[sys].content}\n/no_think` };
     else messages.unshift({ role: 'system', content: '/no_think' });
   }
-  const maxTokens = Math.min(LIMITS.maxTokens, Math.max(16, Number(body.max_tokens) || 700));
+  const maxTokens = Math.min(images ? LIMITS.imageMaxTokens : LIMITS.maxTokens, Math.max(16, Number(body.max_tokens) || 700));
   const temperature = Math.min(1.5, Math.max(0, Number.isFinite(body.temperature) ? body.temperature : 0.4));
-  return { input: { messages, max_tokens: maxTokens, temperature }, stream: body.stream === true };
+  return { input: { messages, max_tokens: maxTokens, temperature }, stream: body.stream === true, image: images > 0 };
 }
 
 function cors(origin) {
@@ -167,11 +193,13 @@ export default {
     if (checked.error) return json(400, { error: { message: checked.error } }, headers);
 
     try {
+      // Pictures (the picture tool) go to VISION_MODEL when set, else to MODEL.
+      const model = checked.image && env.VISION_MODEL ? env.VISION_MODEL : env.MODEL;
       if (checked.stream) {
-        const stream = await env.AI.run(env.MODEL, { ...checked.input, stream: true });
+        const stream = await env.AI.run(model, { ...checked.input, stream: true });
         return new Response(toOpenAiStream(stream), { headers: { ...headers, 'content-type': 'text/event-stream', 'cache-control': 'no-store' } });
       }
-      const result = await env.AI.run(env.MODEL, checked.input);
+      const result = await env.AI.run(model, checked.input);
       const filter = new ThinkFilter();
       const content = (filter.push(resultText(result)) + filter.end()).trim();
       return json(200, { choices: [{ index: 0, message: { role: 'assistant', content } }] }, headers);

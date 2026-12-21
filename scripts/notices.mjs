@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LICENSE_FILE = /^(licen[cs]e|copying|notice|unlicense)([-._].*)?$/i;
@@ -92,7 +93,7 @@ export function npmPackage(dir) {
  * The full notices text. Packages that share the exact same licence text are listed
  * together above it, which keeps the file short.
  */
-export function render(packages, { dictionary = false } = {}) {
+export function render(packages, { dictionary = false, ocr = false } = {}) {
   const unique = new Map();
   for (const p of packages) unique.set(`${p.name}@${p.version}`, p);
   const list = [...unique.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
@@ -140,6 +141,22 @@ export function render(packages, { dictionary = false } = {}) {
       'german-nouns (https://github.com/gambolputty/german-nouns), compiled from the German',
       'Wiktionary (https://de.wiktionary.org/), licensed under Creative Commons',
       'Attribution-ShareAlike 4.0. Changes: only the nouns used in the dictionary are kept.',
+      '',
+    );
+  }
+  if (ocr) {
+    // Served as files in ocr/ (not bundled), so they are listed here by hand.
+    const req = createRequire(path.join(ROOT, 'app/package.json'));
+    const tess = path.dirname(req.resolve('tesseract.js/package.json'));
+    const core = path.dirname(createRequire(path.join(tess, 'package.json')).resolve('tesseract.js-core/package.json'));
+    lines.push(
+      '',
+      '################################################################################',
+      'Picture tool (ocr/): tesseract.js worker, tesseract.js-core engine and the',
+      'language models chi_sim, deu, eng from https://github.com/tesseract-ocr/tessdata_fast',
+      '################################################################################',
+      '',
+      readFileSync(path.join(core, 'LICENSE'), 'utf8').trim(),
       '',
     );
   }
