@@ -12,7 +12,7 @@
   import { isLanguageProject, type NoteType } from '../lib/bridge/types';
   import { fieldName } from '../lib/i18n/builtin';
   import { messages } from '../lib/i18n/i18n.svelte';
-  import { ARTICLE, summarize } from '../lib/language/dict';
+
   import { coversPair, dictionary, dictPercent, loadDictionary, lookup } from '../lib/language/dictionary.svelte';
   import { cardFields, languageNoteType, projectLangs, sameLang } from '../lib/language/project';
   import { isChinese } from '../lib/language/segment';
@@ -24,6 +24,7 @@
   import { hasHanText, parseList } from '../lib/util/bulk';
   import { aiReady, loadAi } from '../lib/language/ai';
   import { aiWordInfos, type WordInfo } from '../lib/language/wordinfo';
+  import { dictDetails } from '../lib/language/autofill';
 
   const m = messages({
     en: {
@@ -194,32 +195,14 @@
     // Only the word: the dictionary fills in the rest.
     const word = cols[0]!;
     const lang = langOf(word);
-    const r = dictReady ? await lookup(word, lang) : null;
-    const s = r && r.entries.length ? summarize(r, lang) : null;
-    if (!s?.meaning) {
+    const zhLang = [langs.target, langs.user].find(isChinese);
+    const d = dictReady ? await dictDetails(word, lang, zhLang) : null;
+    if (!d) {
       const a = aiInfos.get(`${lang}\u0000${word}`);
       if (a) return { cols, fields: cardFields(nt, { word, lang, pron: a.pron, pos: a.pos, meaning: a.meaning, examples: a.examples, note: '' }), state: dup ? 'dup' : 'ai' };
       return { cols, fields: sameLang(term.lang, lang) ? { f_term: esc(word) } : { f_trans: esc(word) }, state: dup ? 'dup' : 'missing' };
     }
-    const zhLang = [langs.target, langs.user].find(isChinese);
-    if (zhLang && !hasHanText(word)) {
-      // A German or English word: its best Chinese word goes on the card (with pinyin),
-      // the word as typed (German nouns with their article) on the other side.
-      const top = r!.entries[0]!;
-      const zr = await lookup(top.simp, zhLang);
-      const z = zr && zr.entries.length ? summarize(zr, zhLang) : null;
-      const meaning = r!.noun ? `${ARTICLE[r!.noun.gender]} ${r!.noun.lemma}` : word;
-      return {
-        cols,
-        fields: cardFields(nt, { word: top.simp, lang: zhLang, pron: top.pinyin, pos: z?.pos ?? '', meaning, examples: z?.examples ?? [], note: '' }),
-        state: dup ? 'dup' : 'dict',
-      };
-    }
-    return {
-      cols,
-      fields: cardFields(nt, { word, lang, pron: s.pron, pos: s.pos, meaning: s.meaning, examples: s.examples, note: '' }),
-      state: dup ? 'dup' : 'dict',
-    };
+    return { cols, fields: cardFields(nt, d), state: dup ? 'dup' : 'dict' };
   }
 
   // Rebuild the preview shortly after typing stops, and again when the dictionary is ready.

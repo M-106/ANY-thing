@@ -88,3 +88,21 @@ describe('ANY-thing AI server', () => {
     expect(text.trim().endsWith('data: [DONE]')).toBe(true);
   });
 });
+
+describe('filling in a card', () => {
+  it('tells words from sentences', async () => {
+    const { isSingleWord } = await import('./autofill');
+    expect(isSingleWord('Hund', 'de')).toBe(true);
+    expect(isSingleWord('der Hund', 'de')).toBe(true);
+    expect(isSingleWord('Ich lerne jeden Tag.', 'de')).toBe(false);
+    expect(isSingleWord('学习', 'zh-CN')).toBe(true);
+    expect(isSingleWord('我每天学习中文。', 'zh-CN')).toBe(false);
+  });
+
+  it('asks for a sentence translation with pinyin', async () => {
+    const { translatePrompt } = await import('./wordinfo');
+    const p = translatePrompt('Ich lerne jeden Tag.', 'de', 'zh-CN');
+    expect(p).toContain('into Chinese');
+    expect(p).toContain('pinyin');
+  });
+});

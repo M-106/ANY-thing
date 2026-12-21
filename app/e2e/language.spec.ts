@@ -71,3 +71,20 @@ test('empty text cannot be saved', async ({ page }) => {
   await page.locator('#body').fill('   \n  ');
   await expect(page.getByRole('button', { name: 'Read it' })).toBeDisabled();
 });
+
+test('adding a word fills in the translation by itself', async ({ page }) => {
+  const errors = trackErrors(page);
+  await createProject(page, 'Wörter', 'language');
+  const id = projectId(page);
+  await page.goto(`./#/p/${id}/add`);
+  // With the dictionary (local builds) the translation comes from it, without (CI) from the AI.
+  await page.locator('#f-f_term').fill('dog');
+  await expect(page.getByText(/Filled in from the dictionary|Filled in by the AI/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#f-f_trans')).not.toHaveValue('');
+  // A field the user changed is theirs: a new word does not overwrite it.
+  await page.locator('#f-f_trans').fill('my own');
+  await page.locator('#f-f_term').fill('cat');
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#f-f_trans')).toHaveValue('my own');
+  expect(errors).toEqual([]);
+});

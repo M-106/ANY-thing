@@ -18,6 +18,11 @@
   import { htmlToText, textToHtml } from '../lib/util/format';
   import { messages } from '../lib/i18n/i18n.svelte';
   import { deckForNewNotes, rememberDeckForNewNotes } from '../lib/stores/decks.svelte';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import { untrack } from 'svelte';
+  import { loadAi } from '../lib/language/ai';
+  import { suggestCard, type FillSource } from '../lib/language/autofill';
+  import { projectLangs } from '../lib/language/project';
 
   const m = messages({
     en: {
@@ -32,6 +37,9 @@
       newDeck: 'New deck', newDeckName: 'Name of the new deck', newDeckPh: 'e.g. Lesson 1', create: 'Create', cancel: 'Cancel',
       deckCreated: (n: string) => `Deck "${n}" created`,
       many: 'Add many at once',
+      filling: 'Looking up the translation…',
+      filled: (s: string): string => (s === 'dict' ? 'Filled in from the dictionary – change anything you like.' : s === 'ai' ? 'Filled in by the AI (can be wrong) – change anything you like.' : 'Translated by your browser – change anything you like.'),
+      notFilled: 'No translation found – please type it in.',
       askTitle: (n: number) => (n === 1 ? 'Added — 1 card' : `Added — ${n} cards`),
       askText: 'Do you want to add another one, or are you done?',
       anotherWord: 'Add another word', anotherCard: 'Add another card', finished: 'Done, back to the overview',
@@ -65,6 +73,9 @@
       newDeck: 'Neuer Stapel', newDeckName: 'Name des neuen Stapels', newDeckPh: 'z. B. Lektion 1', create: 'Anlegen', cancel: 'Abbrechen',
       deckCreated: (n) => `Stapel „${n}“ angelegt`,
       many: 'Mehrere auf einmal',
+      filling: 'Suche die Übersetzung …',
+      filled: (s) => (s === 'dict' ? 'Aus dem Wörterbuch ergänzt – du kannst alles ändern.' : s === 'ai' ? 'Von der KI ergänzt (kann falsch sein) – du kannst alles ändern.' : 'Von deinem Browser übersetzt – du kannst alles ändern.'),
+      notFilled: 'Keine Übersetzung gefunden – bitte selbst eintragen.',
       askTitle: (n) => (n === 1 ? 'Hinzugefügt – 1 Karte' : `Hinzugefügt – ${n} Karten`),
       askText: 'Möchtest du noch eins hinzufügen oder bist du fertig?',
       anotherWord: 'Noch ein Wort hinzufügen', anotherCard: 'Noch eine Karte hinzufügen', finished: 'Fertig, zurück zur Übersicht',
@@ -98,6 +109,9 @@
       newDeck: '新建卡组', newDeckName: '新卡组名称', newDeckPh: '例如：第 1 课', create: '创建', cancel: '取消',
       deckCreated: (n) => `已新建卡组“${n}”`,
       many: '批量添加',
+      filling: '正在查找翻译…',
+      filled: (s) => (s === 'dict' ? '已从词典补全，你可以随意修改。' : s === 'ai' ? '已由 AI 补全（可能有误），你可以随意修改。' : '已由浏览器翻译，你可以随意修改。'),
+      notFilled: '没有找到翻译，请自己填写。',
       askTitle: (n) => `已添加 · ${n} 张卡片`,
       askText: '还要再添加一个，还是完成了？',
       anotherWord: '再添加一个词语', anotherCard: '再添加一张卡片', finished: '完成，返回概览',
@@ -168,6 +182,75 @@
     }
   });
 
+  // ------------------------------------------------------------------ auto-fill (F-NOTE-15)
+  // In language projects the word (or sentence) typed in one language fills in the other
+  // fields: translation, pinyin, word type, examples. Only empty fields, or fields filled in
+  // here and not changed since, are written.
+  const fillable = $derived(
+    language && !editing && !p?.readOnly && !!noteType?.fields.some((f) => f.id === 'f_term') && !!noteType?.fields.some((f) => f.id === 'f_trans'),
+  );
+  const aiSettings = loadAi();
+  let auto = $state<{ from: string; vals: Record<string, string>; source: FillSource | 'none' } | null>(null);
+  let filling = $state(false);
+  let fillSeq = 0;
+  let fillAbort: AbortController | null = null;
+  /** A field the auto-fill wrote and the user has not changed since. */
+  const owned = (id: string) => auto !== null && id in auto.vals && (values[id] ?? '') === auto.vals[id];
+
+  $effect(() => {
+    if (!fillable || !p || !noteType) return;
+    const term = (values.f_term ?? '').trim();
+    const trans = (values.f_trans ?? '').trim();
+    const userTerm = !!term && !owned('f_term');
+    const userTrans = !!trans && !owned('f_trans');
+    if (!userTerm && !userTrans) {
+      // The word was deleted: forget the hint.
+      if (!term && !trans) untrack(() => (auto = null));
+      return;
+    }
+    // The field the user typed in, if only one of the two is theirs.
+    const src = userTerm && !userTrans ? 'f_term' : userTrans && !userTerm ? 'f_trans' : null;
+    if (!src) return;
+    const text = src === 'f_term' ? term : trans;
+    const key = `${src}:${text}`;
+    if (untrack(() => auto?.from) === key) return;
+    const seq = ++fillSeq;
+    const t = setTimeout(() => untrack(() => void fill(src, text, key, seq)), 800);
+    return () => clearTimeout(t);
+  });
+
+  async function fill(src: 'f_term' | 'f_trans', text: string, key: string, seq: number) {
+    if (!p || !noteType) return;
+    const langs = projectLangs(p.manifest);
+    const lang = noteType.fields.find((f) => f.id === src)?.lang || (src === 'f_term' ? langs.user : langs.target);
+    const other = lang.slice(0, 2) === langs.target.slice(0, 2) ? langs.user : langs.target;
+    fillAbort?.abort();
+    fillAbort = new AbortController();
+    filling = true;
+    try {
+      const r = await suggestCard(noteType, text, lang, other, aiSettings, fillAbort.signal);
+      if (seq !== fillSeq) return;
+      const vals: Record<string, string> = {};
+      const next = { ...values };
+      // Fields filled for an earlier word go first; the new ones replace them.
+      for (const id of Object.keys(auto?.vals ?? {})) if (owned(id) && id !== src) next[id] = '';
+      for (const [id, html] of Object.entries(r?.fields ?? {})) {
+        if (id === src) continue;
+        const v = htmlToText(html);
+        if (!(next[id] ?? '').trim() || owned(id)) {
+          next[id] = v;
+          vals[id] = v;
+        }
+      }
+      values = next;
+      auto = { from: key, vals, source: r && Object.keys(vals).length ? r.source : 'none' };
+    } catch {
+      if (seq === fillSeq) auto = { from: key, vals: {}, source: 'none' };
+    } finally {
+      if (seq === fillSeq) filling = false;
+    }
+  }
+
   function fieldsAsHtml(): Record<string, string> {
     return Object.fromEntries(Object.entries(values).map(([k, v]) => [k, textToHtml(v ?? '')]));
   }
@@ -215,6 +298,9 @@
         added++;
         lastCards = res.ids.length - 1;
         values = {};
+        auto = null;
+        fillSeq++;
+        filling = false;
         asking = true;
         askDialog?.showModal();
       }
@@ -305,6 +391,13 @@
           </div>
         {/each}
 
+        {#if fillable && (filling || auto)}
+          <p class="fillhint small" aria-live="polite">
+            <Sparkles size={14} />
+            {filling ? m.t.filling : auto && auto.source !== 'none' ? m.t.filled(auto.source) : m.t.notFilled}
+          </p>
+        {/if}
+
         <div class="field">
           <label for="deck">{m.t.deck} <span class="opt">{m.t.optional}</span></label>
           {#if creatingDeck}
@@ -384,6 +477,7 @@
   }
   .types button.on { background: var(--accent-50); border-color: var(--accent-500); color: var(--accent-600); }
   .field { display: flex; flex-direction: column; gap: 6px; }
+  .fillhint { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text-muted); }
   textarea { font-family: var(--font-card); font-size: 1.0625rem; }
   .actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
   .spacer { flex: 1; }

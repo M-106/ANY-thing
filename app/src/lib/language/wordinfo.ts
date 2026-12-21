@@ -168,3 +168,38 @@ export async function aiWordInfos(
   }
   return out;
 }
+
+// ------------------------------------------------------------------ sentences
+
+export function translatePrompt(text: string, from: string, to: string): string {
+  return [
+    `Translate this ${name(from)} text into ${name(to)}. Keep it natural and close to the meaning.`,
+    base(to) === 'zh' ? 'Use simplified Chinese characters. Also give the pinyin of your translation with tone marks.' : base(from) === 'zh' ? 'Also give the pinyin of the original with tone marks.' : '',
+    'Reply with JSON only, no code fences: {"translation": string, "pron": string}',
+    `Text: ${text}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** A sentence translated by the AI, with pinyin when Chinese is involved; cached. */
+export async function aiTranslate(settings: AiSettings, text: string, from: string, to: string, signal?: AbortSignal): Promise<{ translation: string; pron: string } | null> {
+  const key = `translate:${base(from)}>${base(to)}:${text.trim()}`;
+  const hit = await get<{ translation: string; pron: string }>(key).catch(() => undefined);
+  if (hit) return hit;
+  const res = await request(settings, { temperature: 0.1, max_tokens: 600, messages: [{ role: 'user', content: translatePrompt(text, from, to) }] }, signal);
+  const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const content = j.choices?.[0]?.message?.content ?? '';
+  const start = content.indexOf('{');
+  const end = content.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    const r = JSON.parse(content.slice(start, end + 1)) as { translation?: unknown; pron?: unknown };
+    const out = { translation: typeof r.translation === 'string' ? r.translation.trim() : '', pron: typeof r.pron === 'string' ? r.pron.trim() : '' };
+    if (!out.translation) return null;
+    await set(key, out).catch(() => undefined);
+    return out;
+  } catch {
+    return null;
+  }
+}
