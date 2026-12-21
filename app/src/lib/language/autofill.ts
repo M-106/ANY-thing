@@ -65,7 +65,18 @@ export async function suggestCard(
       await loadDictionary({ langs: [lang, other] });
       if (dictionary.status === 'ready') {
         const d = await dictDetails(t, lang, zhLang);
-        if (d) return { fields: cardFields(nt, d), source: 'dict' };
+        if (d) {
+          // The dictionary has no example (or word type): the AI adds them, so every field is filled.
+          if ((!d.examples.length || !d.pos) && aiReady(ai)) {
+            const userLang = d.lang.slice(0, 2) === lang.slice(0, 2) ? other : lang;
+            const info = await aiWordInfo(ai, { word: d.word, lang: d.lang, userLang }, signal).catch(() => null);
+            if (info) {
+              if (!d.examples.length) d.examples = info.examples;
+              if (!d.pos) d.pos = info.pos;
+            }
+          }
+          return { fields: cardFields(nt, d), source: 'dict' };
+        }
       }
     }
     if (aiReady(ai)) {
