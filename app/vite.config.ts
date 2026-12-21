@@ -179,7 +179,7 @@ function ocrVersion(): string {
   const dir = path.resolve(import.meta.dirname, 'public/ocr');
   if (!existsSync(path.join(dir, 'worker.min.js'))) return '';
   const h = createHash('sha256');
-  for (const f of ['worker.min.js', 'tesseract-core-simd-lstm.wasm.js']) h.update(readFileSync(path.join(dir, f)));
+  for (const f of ['worker.min.js', 'tesseract-core-simd-lstm.wasm.js', 'pdf/pdf.min.mjs']) if (existsSync(path.join(dir, f))) h.update(readFileSync(path.join(dir, f)));
   return h.digest('hex').slice(0, 10);
 }
 

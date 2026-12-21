@@ -148,6 +148,8 @@
     // Words already in the project (either side), to skip doubles.
     void core.notes(p.handle, '', 100_000, null).then((list) => {
       existing = new Set(list.flatMap((n) => [n.sortText, n.secondText]).map((s) => s.trim().toLowerCase()).filter(Boolean));
+    }).catch(() => {
+      // Without the list doubles are simply not marked.
     });
   });
 

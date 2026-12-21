@@ -62,3 +62,12 @@ describe('add many: parsing a pasted list', () => {
     expect(parseList('# HSK 1\n\nHund – 狗\n  \nKatze – 猫\r\n')).toEqual([['Hund', '狗'], ['Katze', '猫']]);
   });
 });
+
+describe('review fixes for printed entries', () => {
+  it('joins only German separable verbs and keeps "z. B."', () => {
+    expect(cleanEntry('well-known')).toBe('well-known');
+    expect(cleanEntry('check-in')).toBe('check-in');
+    expect(cleanEntry('auf-stehen')).toBe('aufstehen');
+    expect(cleanEntry('z. B. Hund')).toBe('z. B. Hund');
+  });
+});

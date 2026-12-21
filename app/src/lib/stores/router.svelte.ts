@@ -50,7 +50,14 @@ export function parse(hash: string): Route {
 export const router = $state<{ route: Route }>({ route: parse(location.hash) });
 
 window.addEventListener('hashchange', () => {
+  const before = router.route;
   router.route = parse(location.hash);
+  const r = router.route;
+  // A new screen starts at the top (the browser keeps the old scroll position otherwise,
+  // so e.g. the picture tool opened from low on the project page appeared half scrolled).
+  // Help and Settings scroll to their own sections.
+  const same = before.name === r.name && (before as { id?: string }).id === (r as { id?: string }).id;
+  if (!same && r.name !== 'help' && r.name !== 'settings') window.scrollTo({ top: 0 });
 });
 
 export function go(path: string): void {

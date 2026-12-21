@@ -45,7 +45,7 @@ test('picture tool: paste a screenshot, pick lines, make cards', async ({ page }
   await createProject(page, 'Bilder', 'language');
   const id = projectId(page);
   await page.goto(`./#/p/${id}/scan`);
-  await expect(page.getByRole('heading', { name: 'From pictures' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pictures & documents' })).toBeVisible();
 
   await pastePicture(page, ['Hund - dog', 'Katze - cat', '~~']);
   await expect(page.getByRole('img', { name: 'Picture 1' })).toBeVisible();

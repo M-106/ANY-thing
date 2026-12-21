@@ -36,11 +36,11 @@ export interface DocResult {
   cut?: boolean;
 }
 
-export async function readDocument(file: File, onProgress?: (page: number, of: number) => void): Promise<DocResult> {
+export async function readDocument(file: File, onProgress?: (page: number, of: number) => void, signal?: AbortSignal): Promise<DocResult> {
   const kind = documentKind(file);
   switch (kind) {
     case 'pdf':
-      return readPdf(file, onProgress);
+      return readPdf(file, onProgress, signal);
     case 'docx':
       return { lines: linesFromText(await docxText(file)), pages: [] };
     case 'csv':
@@ -81,14 +81,20 @@ export function csvText(text: string): string {
     } else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
       row.push(cell.trim());
-      rows.push(row.filter(Boolean).join(' | '));
+      rows.push(csvRow(row));
       row = [];
       cell = '';
     } else cell += c;
   }
   row.push(cell.trim());
-  rows.push(row.filter(Boolean).join(' | '));
+  rows.push(csvRow(row));
   return rows.filter(Boolean).join('\n');
+}
+
+/** A CSV row as "a | b": empty cells in the middle keep their place, empty ones at the end go. */
+function csvRow(row: string[]): string {
+  while (row.length && !row[row.length - 1]) row.pop();
+  return row.some(Boolean) ? row.join(' | ') : '';
 }
 
 /** Subtitles without numbers, times and tags; each subtitle one line. */
@@ -165,25 +171,28 @@ export async function docxText(file: Blob): Promise<string> {
     let t = '';
     for (const n of p.getElementsByTagNameNS(W, '*')) {
       if (n.localName === 't') t += n.textContent ?? '';
-      else if (n.localName === 'tab') t += ' ';
+      else if (n.localName === 'tab') t += '\t';
       else if (n.localName === 'br') t += '\n';
     }
     return t.trim();
   };
-  const body = doc.getElementsByTagNameNS(W, 'body')[0];
-  for (const el of body ? [...body.children] : []) {
-    if (el.localName === 'p') out.push(paraText(el));
-    else if (el.localName === 'tbl') {
-      for (const tr of el.getElementsByTagNameNS(W, 'tr')) {
-        const cells = [...tr.getElementsByTagNameNS(W, 'tc')].map((tc) =>
-          [...tc.getElementsByTagNameNS(W, 'p')].map(paraText).filter(Boolean).join(' '),
-        );
-        const row = cells.filter(Boolean).join(' | ');
-        if (row) out.push(row);
-      }
-      out.push('');
+  const kids = (el: Element, name: string) => [...el.children].filter((c) => c.localName === name);
+  // Paragraphs and tables, also inside content controls (w:sdt) of templates and cover pages.
+  const walk = (el: Element) => {
+    for (const c of el.children) {
+      if (c.localName === 'p') out.push(paraText(c));
+      else if (c.localName === 'tbl') {
+        for (const tr of kids(c, 'tr')) {
+          const cells = kids(tr, 'tc').map((tc) => [...tc.getElementsByTagNameNS(W, 'p')].map(paraText).filter(Boolean).join(' '));
+          while (cells.length && !cells[cells.length - 1]) cells.pop();
+          if (cells.some(Boolean)) out.push(cells.join(' | '));
+        }
+        out.push('');
+      } else if (c.localName !== 'sectPr') walk(c);
     }
-  }
+  };
+  const body = doc.getElementsByTagNameNS(W, 'body')[0];
+  if (body) walk(body);
   return out.join('\n');
 }
 
@@ -236,15 +245,16 @@ const pdfBase = () => new URL('ocr/pdf/', document.baseURI).href;
 
 function loadPdfJs(): Promise<PdfJs> {
   const base = pdfBase();
-  pdfjs ??= (import(/* @vite-ignore */ `${base}pdf.min.mjs`) as Promise<PdfJs>).then((m) => {
-    m.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs`;
+  // The version in the URL makes the offline cache fetch a new pdf.js after an update.
+  pdfjs ??= (import(/* @vite-ignore */ `${base}pdf.min.mjs?v=${__OCR_VERSION__}`) as Promise<PdfJs>).then((m) => {
+    m.GlobalWorkerOptions.workerSrc = `${base}pdf.worker.min.mjs?v=${__OCR_VERSION__}`;
     return m;
   });
   pdfjs.catch(() => (pdfjs = null));
   return pdfjs;
 }
 
-interface PdfItem { str: string; transform: number[]; height: number; hasEOL?: boolean }
+interface PdfItem { str: string; transform: number[]; height: number; width?: number; hasEOL?: boolean }
 
 /**
  * Lines of a PDF page from its text items: items on the same baseline become one line
@@ -257,7 +267,8 @@ export function pdfLines(items: PdfItem[]): OcrLine[] {
     const x = it.transform[4]!;
     const y = it.transform[5]!;
     const h = Math.abs(it.height || it.transform[3]!) || 10;
-    const width = it.str.length * h * 0.5;
+    // pdf.js knows the real width; the guess is only for items without one (Chinese is ~1 h a character).
+    const width = it.width || [...it.str].reduce((w, ch) => w + (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(ch) ? h : h * 0.5), 0);
     let row = rows.find((r) => Math.abs(r.y - y) < Math.max(r.h, h) * 0.5);
     if (!row) {
       row = { y, h, parts: [] };
@@ -286,7 +297,7 @@ export function pdfLines(items: PdfItem[]): OcrLine[] {
   return out;
 }
 
-async function readPdf(file: Blob, onProgress?: (page: number, of: number) => void): Promise<DocResult> {
+async function readPdf(file: Blob, onProgress?: (page: number, of: number) => void, signal?: AbortSignal): Promise<DocResult> {
   const m = await loadPdfJs();
   const task = m.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
@@ -296,12 +307,13 @@ async function readPdf(file: Blob, onProgress?: (page: number, of: number) => vo
     iccUrl: `${pdfBase()}iccs/`,
     useWasm: true,
   });
-  const doc = await task.promise;
   try {
+    const doc = await task.promise;
     const n = Math.min(doc.numPages, MAX_PDF_PAGES);
     const lines: OcrLine[] = [];
     const pages: Blob[] = [];
     for (let i = 1; i <= n; i++) {
+      if (signal?.aborted) break;
       onProgress?.(i, n);
       const page = await doc.getPage(i);
       const content = await page.getTextContent();

@@ -47,7 +47,7 @@ export function cleanLine(text: string): string {
   const gap = new RegExp(`([${HAN}${CJK_PUNCT}])\\s+(?=[${HAN}${CJK_PUNCT}])`, 'gu');
   s = s.replace(gap, '$1');
   // Bullets, numbering and box lines at the start, stray bars at the end.
-  s = s.replace(/^(?:[•·●▪■□○◦*>|_~=]+|\d{1,3}[.)、]|\(\d{1,3}\))\s*/u, '').replace(/\s*[|_~]+$/u, '');
+  s = s.replace(/^(?:[•·●▪■□○◦*>|_~=]+\s*|(?:\d{1,3}[.)、]|\(\d{1,3}\))(?:\s+|(?=\p{Script=Han})))/u, '').replace(/\s*[|_~]+$/u, '');
   return s.trim();
 }
 
@@ -62,8 +62,13 @@ export function isPinyinLine(text: string): boolean {
   if (new RegExp(HAN, 'u').test(text)) return false;
   const words = text.split(/[\s,.;:!?"“”'‘’]+/).filter((w) => /\p{L}/u.test(w));
   if (!words.length) return false;
-  if (words.length < 3) return words.every((w) => PINYIN_VOWEL.test(w) && isSyllable(w));
-  return words.filter(isSyllable).length / words.length >= 0.6;
+  const pinyin = (w: string) => isSyllable(w) || isPinyinWord(w);
+  // Tone marks are a sure sign; without them short lines are often German or English
+  // words that look like pinyin ("an die Bank"), so only long, nearly all-pinyin lines count.
+  const marked = words.filter((w) => PINYIN_VOWEL.test(w)).length;
+  if (marked / words.length >= 0.5) return words.every(pinyin);
+  const share = words.filter(pinyin).length / words.length;
+  return (words.length === 3 && share === 1) || (words.length >= 4 && share >= 0.75) || (words.length >= 6 && share >= 0.55);
 }
 
 /**
@@ -132,7 +137,9 @@ function lineText(l: RecLine): string {
  * line of Latin text ("N 中 Autofabrik, die, -en 机" → "N Autofabrik, die, -en").
  */
 export function tidy(text: string): string {
-  let words = text.split(/\s+/).filter((w) => w && !/^[Il|1!¦‖]+[.,]?$/.test(w));
+  // Bars are always table lines; "I", "l" and "1" only when several stand alone (else "I am").
+  const lone = text.split(/\s+/).filter((w) => /^[Il1!]+[.,]?$/.test(w)).length;
+  let words = text.split(/\s+/).filter((w) => w && !/^[|¦‖]+$/.test(w) && !(lone >= 2 && /^[Il1!|¦‖]+[.,]?$/.test(w)));
   const latin = words.join('').replace(/[^\p{Script=Latin}]/gu, '').length;
   const han = new RegExp(`^${HAN}$`, 'u');
   const hanWords = words.filter((w) => new RegExp(HAN, 'u').test(w));
@@ -164,8 +171,9 @@ export function linesOf(blocks: { paragraphs: { lines: RecLine[] }[] }[] | null)
 export function linesFromText(text: string): OcrLine[] {
   const out: OcrLine[] = [];
   let gap = false;
-  for (const raw of text.replace(/^```\w*\n?|```$/g, '').split(/\r?\n/)) {
-    const t = cleanLine(raw);
+  for (const raw of text.replace(/^```\w*\s*$/gm, '').split(/\r?\n/)) {
+    // Tabs separate columns ("Hund⇥dog"): keep them as columns.
+    const t = cleanLine(raw.includes('\t') ? raw.split('\t').map((c) => c.trim()).filter(Boolean).join(' | ') : raw);
     if (!t) {
       gap = out.length > 0;
       continue;
@@ -331,6 +339,7 @@ export async function readWithAi(
   langs: string[],
   signal?: AbortSignal,
   onWait?: (seconds: number) => void,
+  onCut?: () => void,
 ): Promise<OcrLine[]> {
   const url = await pictureForAi(image);
   const body = {
@@ -353,6 +362,8 @@ export async function readWithAi(
       }
     }
   }
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const data = (await res.json()) as { choices?: { message?: { content?: string }; finish_reason?: string }[] };
+  // The answer hit the length limit: the last lines of a very full page are missing.
+  if (data.choices?.[0]?.finish_reason === 'length') onCut?.();
   return linesFromText(data.choices?.[0]?.message?.content ?? '');
 }

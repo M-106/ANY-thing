@@ -28,10 +28,10 @@
   const m = messages({
     en: {
       back: 'Back to project',
-      title: 'From pictures',
+      title: 'Pictures & documents',
       intro: 'Photos or screenshots of vocabulary lists, book pages or chats — or PDF, Word and text files: ANY-thing reads the text, you pick what you need.',
-      drop: 'Drop pictures or files here (any size; PDF, Word, TXT, CSV, subtitles), paste a screenshot (Ctrl+V) or',
-      choose: 'Choose pictures or files',
+      drop: 'Drop pictures or documents here (any size; PDF, Word, TXT, CSV, subtitles), paste a screenshot (Ctrl+V) or',
+      choose: 'Choose pictures or documents',
       remove: (n: number) => `Remove file ${n}`,
       readDevice: 'Read on this device',
       readAi: 'Read with the AI',
@@ -48,7 +48,7 @@
       reading: (i: number, n: number) => `Reading picture ${i} of ${n}…`,
       readingAi: (i: number, n: number) => `The AI is reading picture ${i} of ${n}…`,
       cancel: 'Stop',
-      nothing: 'No text found in the pictures. Try a sharper picture, or “Read with the AI”.',
+      nothing: 'No text found. Try a sharper picture, or “Read with the AI”.',
       picture: (n: number) => `Picture ${n}`,
       pickHint: 'Tick the lines you want. Lines that belong together: tap the link between them. Enter in a line splits it.',
       all: 'All',
@@ -61,16 +61,17 @@
       asText: 'Read as a text',
       cardsHint: 'Each ticked line becomes a card. “Hund – 狗” or “狗 gǒu Hund” fill both sides; a single word is completed from the dictionary.',
       textHint: 'All ticked lines together become one text in Reading.',
-      again: 'Other pictures',
-      tooMany: (n: number) => `At most ${n} pictures or files at once.`,
+      again: 'Other pictures or documents',
+      tooMany: (n: number) => `At most ${n} pictures or documents at once.`,
+      tooFull: 'The page was too full to read in one go — the last lines may be missing. Take two pictures of it (top and bottom half).',
       noTool: 'Reading pictures on the device is not part of this version. Use “Read with the AI”.',
     },
     de: {
       back: 'Zurück zum Projekt',
-      title: 'Aus Bildern',
+      title: 'Bilder & Dokumente',
       intro: 'Fotos oder Screenshots von Vokabellisten, Buchseiten oder Chats – oder PDF-, Word- und Textdateien: ANY-thing liest den Text, du wählst aus, was du brauchst.',
-      drop: 'Bilder oder Dateien hier ablegen (jede Größe; PDF, Word, TXT, CSV, Untertitel), einen Screenshot einfügen (Strg+V) oder',
-      choose: 'Bilder oder Dateien wählen',
+      drop: 'Bilder oder Dokumente hier ablegen (jede Größe; PDF, Word, TXT, CSV, Untertitel), einen Screenshot einfügen (Strg+V) oder',
+      choose: 'Bilder oder Dokumente wählen',
       remove: (n) => `Datei ${n} entfernen`,
       readDevice: 'Auf dem Gerät lesen',
       readAi: 'Mit KI lesen',
@@ -87,7 +88,7 @@
       reading: (i, n) => `Bild ${i} von ${n} wird gelesen…`,
       readingAi: (i, n) => `Die KI liest Bild ${i} von ${n}…`,
       cancel: 'Abbrechen',
-      nothing: 'Auf den Bildern wurde kein Text gefunden. Versuche ein schärferes Bild oder „Mit KI lesen“.',
+      nothing: 'Es wurde kein Text gefunden. Versuche ein schärferes Bild oder „Mit KI lesen“.',
       picture: (n) => `Bild ${n}`,
       pickHint: 'Hake die Zeilen an, die du willst. Zeilen, die zusammengehören: Tippe auf das Verbinden-Symbol dazwischen. Enter in einer Zeile teilt sie.',
       all: 'Alle',
@@ -100,16 +101,17 @@
       asText: 'Als Text lesen',
       cardsHint: 'Jede angehakte Zeile wird eine Karte. „Hund – 狗“ oder „狗 gǒu Hund“ füllen beide Seiten; ein einzelnes Wort ergänzt das Wörterbuch.',
       textHint: 'Alle angehakten Zeilen zusammen werden ein Text zum Lesen.',
-      again: 'Andere Bilder',
-      tooMany: (n) => `Höchstens ${n} Bilder oder Dateien auf einmal.`,
+      again: 'Andere Bilder oder Dokumente',
+      tooMany: (n) => `Höchstens ${n} Bilder oder Dokumente auf einmal.`,
+      tooFull: 'Die Seite war zu voll für einen Durchgang – die letzten Zeilen fehlen vielleicht. Fotografiere sie in zwei Teilen (obere und untere Hälfte).',
       noTool: 'Das Lesen von Bildern auf dem Gerät ist in dieser Version nicht dabei. Nutze „Mit KI lesen“.',
     },
     zh: {
       back: '返回项目',
-      title: '从图片',
+      title: '图片和文档',
       intro: '词汇表、书页或聊天记录的照片或截图——或 PDF、Word 和文本文件：ANY-thing 识别文字，你来挑选需要的内容。',
-      drop: '把图片或文件拖到这里（大小不限；PDF、Word、TXT、CSV、字幕）、粘贴截图（Ctrl+V），或',
-      choose: '选择图片或文件',
+      drop: '把图片或文档拖到这里（大小不限；PDF、Word、TXT、CSV、字幕）、粘贴截图（Ctrl+V），或',
+      choose: '选择图片或文档',
       remove: (n) => `移除第 ${n} 个文件`,
       readDevice: '在本设备上识别',
       readAi: '用 AI 识别',
@@ -126,7 +128,7 @@
       reading: (i, n) => `正在识别第 ${i}/${n} 张图片…`,
       readingAi: (i, n) => `AI 正在识别第 ${i}/${n} 张图片…`,
       cancel: '停止',
-      nothing: '图片中没有找到文字。换一张更清晰的图片，或试试“用 AI 识别”。',
+      nothing: '没有找到文字。换一张更清晰的图片，或试试“用 AI 识别”。',
       picture: (n) => `图片 ${n}`,
       pickHint: '勾选你需要的行。属于同一条的行：点击它们之间的连接按钮。在行内按回车可以拆分。',
       all: '全选',
@@ -139,8 +141,9 @@
       asText: '作为文本阅读',
       cardsHint: '每个勾选的行变成一张卡片。“Hund – 狗”或“狗 gǒu Hund”会填好两面；单个词语由词典补全。',
       textHint: '所有勾选的行合在一起，成为一篇阅读文本。',
-      again: '换图片',
+      again: '换图片或文档',
       tooMany: (n) => `一次最多 ${n} 张图片或文件。`,
+      tooFull: '这一页内容太多，最后几行可能没有读到。请分两次拍（上半部分和下半部分）。',
       noTool: '此版本不包含在设备上识别图片的功能。请使用“用 AI 识别”。',
     },
   });
@@ -205,8 +208,11 @@
   }
 
   function onPaste(e: ClipboardEvent) {
+    // Not on the result list or into a text field (Word and Excel put a picture next to the text).
+    const target = e.target;
+    if (done || busy || (target instanceof Element && target.closest('input, textarea, [contenteditable]'))) return;
     const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/') || documentKind(f));
-    if (!files.length || busy) return;
+    if (!files.length) return;
     e.preventDefault();
     add(files);
   }
@@ -230,7 +236,7 @@
       const readPicture = async (file: Blob, label: string, ai_: boolean): Promise<OcrLine[]> => {
         if (ai_) {
           status = label;
-          return readWithAi(ai, file, langList, signal, (sec) => (status = m.t.waiting(sec)));
+          return readWithAi(ai, file, langList, signal, (sec) => (status = m.t.waiting(sec)), () => toast(m.t.tooFull, { kind: 'error' }));
         }
         status = m.t.preparing(0);
         return readOnDevice(file, langList, (prog, stage) => {
@@ -238,26 +244,29 @@
           status = stage === 'prepare' ? m.t.preparing(pct) : `${label} ${pct} %`;
         });
       };
+      // Scanned PDF pages are read the way the user chose ("on this device" sends nothing);
+      // with only documents, the AI when it is on.
+      const pagesWithAi = hasPictures ? withAi : pageWithAi;
+      // The noise filter is for text recognition on the device; the AI and files give clean text.
+      const push = (lines: OcrLine[], i: number, exact: boolean) => {
+        for (const l of lines) out.push({ key: nextKey++, text: l.text, use: exact ? !!l.text.trim() : usable(l.text, l.confidence), picture: i, paragraph: l.paragraph });
+      };
       for (const [i, pic] of pictures.entries()) {
         if (signal.aborted) break;
-        let lines: OcrLine[] = [];
         if (pic.doc) {
           status = m.t.readingFile(pic.name);
-          const r = await readDocument(pic.file as File, (pg, of) => (status = m.t.readingPage(pic.name, pg, of)));
-          lines = r.lines.map((l) => ({ ...l, confidence: 100 }));
+          const r = await readDocument(pic.file as File, (pg, of) => (status = m.t.readingPage(pic.name, pg, of)), signal);
+          push(r.lines, i, true);
           if (r.cut) toast(m.t.cut(MAX_PDF_PAGES));
           for (const [k, page] of r.pages.entries()) {
             if (signal.aborted) break;
-            const got = await readPicture(page, m.t.readingPage(pic.name, k + 1, r.pages.length), pageWithAi);
+            const got = await readPicture(page, m.t.readingPage(pic.name, k + 1, r.pages.length), pagesWithAi);
             if (got[0]) got[0].paragraph = true;
-            lines.push(...got);
+            push(got, i, pagesWithAi);
           }
         } else {
-          lines = await readPicture(pic.file, withAi ? m.t.readingAi(i + 1, pictures.length) : m.t.reading(i + 1, pictures.length), withAi);
+          push(await readPicture(pic.file, withAi ? m.t.readingAi(i + 1, pictures.length) : m.t.reading(i + 1, pictures.length), withAi), i, withAi);
         }
-        // The noise filter is for text recognition on the device; the AI and files give clean text.
-        const exact = pic.doc || withAi;
-        for (const l of lines) out.push({ key: nextKey++, text: l.text, use: exact ? !!l.text.trim() : usable(l.text, l.confidence), picture: i, paragraph: l.paragraph });
       }
       if (!signal.aborted) {
         items = out;
@@ -339,6 +348,9 @@
 
 <svelte:window onpaste={onPaste} />
 
+<!-- Kept mounted, so screen readers announce the first progress message too. -->
+<p class="visually-hidden" aria-live="polite">{status}</p>
+
 {#if p}
   <section class="page" style:--project={p.manifest.color}>
     <header class="bar">
@@ -395,8 +407,14 @@
       {#if pictures.length}
         <div class="go">
           {#if busy}
-            <p class="status" aria-live="polite">{status}</p>
-            <Button variant="ghost" onclick={() => stop?.abort()}>{m.t.cancel}</Button>
+            <p class="status">{status}</p>
+            <Button
+              variant="ghost"
+              onclick={() => {
+                stop?.abort();
+                closeOcr();
+              }}>{m.t.cancel}</Button
+            >
           {:else}
             {#if !hasPictures}
               <Button variant="primary" size="l" block onclick={() => void read(false)}><FileText size={18} /> {m.t.readFiles}</Button>
@@ -426,7 +444,7 @@
       <ol class="lines panel">
         {#each items as item, i (item.key)}
           {#if i === 0 || item.picture !== items[i - 1]!.picture}
-            {#if pictures.length > 1}<li class="pic muted">{m.t.picture(item.picture + 1)}</li>{/if}
+            {#if pictures.length > 1 || pictures[0]?.doc}<li class="pic muted">{pictures[item.picture]?.doc ? pictures[item.picture]!.name : m.t.picture(item.picture + 1)}</li>{/if}
           {:else}
             <li class="joiner" class:gap={item.paragraph}>
               <button type="button" aria-label={m.t.join} title={m.t.join} onclick={() => join(i)}><Link2 size={14} /></button>

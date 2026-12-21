@@ -53,7 +53,7 @@
       showDeck: 'Show texts of',
       allDecks: 'All decks',
       noneInDeck: 'No texts in this deck yet.',
-      fromPictures: 'From pictures',
+      fromPictures: 'Pictures & documents',
       langs: { zh: 'Chinese (Mandarin)', de: 'German', en: 'English' } as Record<string, string>,
     },
     de: {
@@ -86,7 +86,7 @@
       showDeck: 'Texte zeigen aus',
       allDecks: 'Alle Stapel',
       noneInDeck: 'In diesem Stapel gibt es noch keine Texte.',
-      fromPictures: 'Aus Bildern',
+      fromPictures: 'Bilder & Dokumente',
       langs: { zh: 'Chinesisch', de: 'Deutsch', en: 'Englisch' },
     },
     zh: {
@@ -118,7 +118,7 @@
       showDeck: '显示文本：',
       allDecks: '所有卡组',
       noneInDeck: '这个卡组里还没有文本。',
-      fromPictures: '从图片',
+      fromPictures: '图片和文档',
       langs: { zh: '中文', de: '德语', en: '英语' },
     },
   });

@@ -56,3 +56,26 @@ describe('picture tool text', () => {
     expect(readPrompt(['zh-CN', 'de'])).toContain('zh-CN, de');
   });
 });
+
+describe('review fixes', () => {
+  it('keeps tab-separated columns and numbers at the start', () => {
+    expect(linesFromText('Hund\tdog\n1.5 kg Mehl\n8.30 Uhr').map((l) => l.text)).toEqual(['Hund | dog', '1.5 kg Mehl', '8.30 Uhr']);
+    expect(linesFromText('1. Hund\n2) Katze').map((l) => l.text)).toEqual(['Hund', 'Katze']);
+  });
+  it('drops a code fence the AI may add around its answer', () => {
+    expect(linesFromText('```\nHund | 狗\n```\n').map((l) => l.text)).toEqual(['Hund | 狗']);
+  });
+  it('keeps the word "I" and short German lines', () => {
+    expect(tidy('I am happy')).toBe('I am happy');
+    expect(isPinyinLine('an die Bank')).toBe(false);
+    expect(isPinyinLine('wǒ jīntiān hěn gāoxìng')).toBe(true);
+  });
+});
+
+describe('pinyin lines from a children\'s book photo', () => {
+  it('unticks short and noisy pinyin lines', () => {
+    expect(isPinyinLine('ang he yang')).toBe(true);
+    expect(isPinyinLine('4 h yang mian qtn shuö yuon ri')).toBe(true);
+    expect(isPinyinLine('Ich lerne jeden Tag mit meiner Freundin')).toBe(false);
+  });
+});

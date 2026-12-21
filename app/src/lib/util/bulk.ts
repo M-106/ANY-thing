@@ -40,15 +40,15 @@ export function splitLine(line: string): string[] {
  */
 export function cleanEntry(entry: string): string {
   let s = entry.trim();
-  s = s.replace(/^(?:\d{1,3}[a-z]?[.)]?|[a-z][.)])\s+(?=\S)/u, '');
+  s = s.replace(/^(?:\d{1,3}[a-z]?[.)]?|[a-f][.)])\s+(?=\S)/u, ''); // not the z. of z. B.
   s = s.replace(/\s*\((?:Sg|Pl|nur Sg|nur Pl|mit|ohne|\+|jdn|jdm|etw|D|A|Dat|Akk)\b[^)]*\)\s*/giu, ' ').trim();
   const noun = /^([A-ZÄÖÜ][\p{L}-]*(?: [\p{L}-]+)?),\s*(der|die|das)(?:\s*[,/].*)?$/u.exec(s);
   if (noun) return `${noun[2]} ${noun[1]}`;
   // Verb with its forms: keep the infinitive.
   const verb = /^([a-zäöüß-]+),\s*[^,]+,\s*[^,]+,\s*(?:hat|ist)\s+\S+$/u.exec(s);
   if (verb) s = verb[1]!;
-  // Separable verbs printed with a hyphen: ab-wechseln → abwechseln.
-  if (/^[a-zäöü]+-[a-zäöüß]+$/u.test(s)) s = s.replace('-', '');
+  // German separable verbs printed with a hyphen: ab-wechseln → abwechseln (not "well-known").
+  if (/^(?:ab|an|auf|aus|bei|dar|durch|ein|empor|fest|fort|her|hin|los|mit|nach|um|vor|weg|wieder|zu|zurück|zusammen)-[a-zäöüß]+n$/u.test(s)) s = s.replace('-', '');
   return s;
 }
 

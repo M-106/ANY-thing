@@ -43,9 +43,9 @@
   polyfillCountryFlagEmojis('Twemoji Country Flags', flagFont);
 
   const m = messages({
-    en: { main: 'Main', home: 'ANY-thing home', library: 'Library', projects: 'Projects', newProject: 'New project', install: 'Install app', help: 'Help', settings: 'Settings', tabHome: 'Home', addCards: 'Add cards', chat: 'Ask AI' },
-    de: { main: 'Hauptmenü', home: 'ANY-thing Startseite', library: 'Bibliothek', projects: 'Projekte', newProject: 'Neues Projekt', install: 'App installieren', help: 'Hilfe', settings: 'Einstellungen', tabHome: 'Start', addCards: 'Karten hinzufügen', chat: 'KI fragen' },
-    zh: { main: '主菜单', home: 'ANY-thing 首页', library: '资料库', projects: '项目', newProject: '新建项目', install: '安装应用', help: '帮助', settings: '设置', tabHome: '首页', addCards: '添加卡片', chat: '问 AI' },
+    en: { main: 'Main', home: 'ANY-thing home', library: 'Library', projects: 'Projects', newProject: 'New project', install: 'Install app', help: 'Help', settings: 'Settings', tabHome: 'Home', addCards: 'Add cards', chat: 'Ask AI', lazyFailed: 'This page could not be loaded. Check the internet connection and reload the page.' },
+    de: { main: 'Hauptmenü', home: 'ANY-thing Startseite', library: 'Bibliothek', projects: 'Projekte', newProject: 'Neues Projekt', install: 'App installieren', help: 'Hilfe', settings: 'Einstellungen', tabHome: 'Start', addCards: 'Karten hinzufügen', chat: 'KI fragen', lazyFailed: 'Diese Seite konnte nicht geladen werden. Prüfe die Internetverbindung und lade die Seite neu.' },
+    zh: { main: '主菜单', home: 'ANY-thing 首页', library: '资料库', projects: '项目', newProject: '新建项目', install: '安装应用', help: '帮助', settings: '设置', tabHome: '首页', addCards: '添加卡片', chat: '问 AI', lazyFailed: '无法加载此页面。请检查网络连接并重新加载页面。' },
   });
   // After the list is loaded: add back project files the list lost, and ask the browser
   // to keep our storage (Safari may otherwise clear it after a week without use).
@@ -148,12 +148,12 @@
       {:else if route.name === 'add'}
         <AddNote id={route.id} />
       {:else if route.name === 'chat'}
-        {#await import('./routes/Chat.svelte') then mod}<mod.default />{/await}
+        {#await import('./routes/Chat.svelte')}<div class="lazy" aria-busy="true"></div>{:then mod}<mod.default />{:catch}<NotFound message={m.t.lazyFailed} />{/await}
       {:else if route.name === 'scan'}
-        {#await import('./routes/Scan.svelte') then mod}<mod.default id={route.id} />{/await}
+        {#await import('./routes/Scan.svelte')}<div class="lazy" aria-busy="true"></div>{:then mod}<mod.default id={route.id} />{:catch}<NotFound message={m.t.lazyFailed} />{/await}
       {:else if route.name === 'addMany'}
         <!-- Loaded on demand: keeps the first download small. -->
-        {#await import('./routes/AddMany.svelte') then mod}<mod.default id={route.id} />{/await}
+        {#await import('./routes/AddMany.svelte')}<div class="lazy" aria-busy="true"></div>{:then mod}<mod.default id={route.id} />{:catch}<NotFound message={m.t.lazyFailed} />{/await}
       {:else if route.name === 'edit'}
         {#key route.noteId}<AddNote id={route.id} noteId={route.noteId} />{/key}
       {:else if route.name === 'read'}
@@ -215,6 +215,8 @@
   .grow { flex: 1; }
   .install { border: 0; background: color-mix(in srgb, var(--accent-500) 10%, transparent); color: var(--accent-600); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
   .tabbar { display: none; }
+  /* Keeps the page from collapsing (and the scroll position from jumping) while a screen loads. */
+  .lazy { min-height: 100vh; }
   .mobile-brand { display: none; }
   .boot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 200; }
 

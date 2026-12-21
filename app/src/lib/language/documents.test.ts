@@ -31,3 +31,16 @@ describe('files for the picture tool', () => {
     expect(lines.map((l) => l.paragraph)).toEqual([false, false, true]);
   });
 });
+
+describe('review fixes', () => {
+  it('keeps empty CSV cells in the middle so columns stay in place', () => {
+    expect(csvText('Hund,,N.\nKatze,猫,\n')).toBe('Hund |  | N.\nKatze | 猫');
+  });
+  it('uses the real width of PDF items (no column bar inside Chinese text)', () => {
+    const items = [
+      { str: '我今天很高兴，因为', transform: [1, 0, 0, 10, 0, 100], height: 10, width: 90 },
+      { str: '天气很好。', transform: [1, 0, 0, 10, 92, 100], height: 10, width: 50 },
+    ];
+    expect(pdfLines(items).map((l) => l.text)).toEqual(['我今天很高兴，因为天气很好。']);
+  });
+});

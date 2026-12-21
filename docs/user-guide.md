@@ -61,9 +61,9 @@ Texts in **Read** can go into decks too: pick the deck when pasting a text, or c
 
 The daily limit for new cards counts for the whole project, not per deck.
 
-## From pictures and files
+## Pictures & documents
 
-On the project page, **From pictures → Read pictures**: choose photos, screenshots or files, drop them in, or paste a screenshot (Ctrl+V). Any number (up to 50 per round) and any size; big photos are made smaller inside.
+On the project page, **Pictures & documents → Read pictures & documents**: choose photos, screenshots or documents, drop them in, or paste a screenshot (Ctrl+V). Any number (up to 50 per round) and any size; big photos are made smaller inside.
 
 - **Read with the AI** (recommended when the AI is on) reads photos of book pages and screens best: page numbers, headers and pinyin above the characters are left out, vocabulary tables come back one entry per line ("word | meaning | pinyin | word type | examples", in whatever order the book prints them), running text comes back as paragraphs. Many pictures in a row: when the AI's limit per minute is reached, it waits by itself and goes on. The pictures use the shared daily allowance of the free ANY-thing AI.
 - **Read on this device** uses Tesseract, offline, pictures stay on the device (about 4 MB are downloaded the first time). Good for sharp screenshots; photos are enlarged and smoothed first, and pinyin lines, page numbers and recognition guesses start unticked.
