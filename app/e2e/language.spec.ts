@@ -1,7 +1,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // Works with or without the dictionary in the build (CI builds without it): words are
 // still split and clickable, marks and notes are stored in the project.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { createProject, projectId, trackErrors } from './helpers';
 
 const TEXT = '我每天早上七点起床，然后去图书馆学习汉语。我的朋友也喜欢学习。';

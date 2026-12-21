@@ -14,6 +14,8 @@ export interface DictInfo { entries: number; built: string; sources: DictData['s
 async function fetchJson(url: string, onProgress?: (bytes: number) => void): Promise<DictData> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(res.status === 404 ? 'missing' : `HTTP ${res.status}`);
+  // A server that answers unknown files with the app page (no dictionary on this site).
+  if ((res.headers.get('content-type') ?? '').includes('text/html')) throw new Error('missing');
   if (!res.body || !onProgress) return (await res.json()) as DictData;
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -49,7 +51,9 @@ const api = {
       loading ??= (async () => {
         // German noun genders come along (small); a build without them still works.
         const nouns = nounsUrl
-          ? fetch(nounsUrl).then((r) => (r.ok ? (r.json() as Promise<{ n: NounRow[] }>) : null), () => null)
+          ? fetch(nounsUrl)
+              .then((r) => (r.ok && !(r.headers.get('content-type') ?? '').includes('text/html') ? (r.json() as Promise<{ n: NounRow[] }>) : null))
+              .catch(() => null)
           : Promise.resolve(null);
         const first = await fetchJson(urls[0]!, (n) => onProgress?.(0, n));
         const d = new Dictionary(first);
