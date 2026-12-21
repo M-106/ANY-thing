@@ -7,6 +7,16 @@
 import type { Worker as OcrWorker } from 'tesseract.js';
 import { request, type AiSettings } from './ai';
 
+/** Message for a picture the browser cannot open (in the app language). */
+function unreadable(): string {
+  const l = document.documentElement.lang.slice(0, 2);
+  return l === 'de'
+    ? 'Dieses Bild kann der Browser nicht öffnen. Speichere es als JPG oder PNG (oder mach einen Screenshot davon).'
+    : l === 'zh'
+      ? '浏览器无法打开这张图片。请把它保存为 JPG 或 PNG（或截个图）。'
+      : 'The browser cannot open this picture. Save it as JPG or PNG (or take a screenshot of it).';
+}
+
 /** The picture tool files are part of this build. */
 export const ocrAvailable = __OCR_VERSION__ !== '';
 
@@ -91,7 +101,13 @@ export function linesFromText(text: string): OcrLine[] {
 
 /** A picture made small enough to read quickly (and to send): longest side ≤ max px. */
 export async function shrink(file: Blob, max: number, type = 'image/png', quality = 0.9): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    // E.g. HEIC photos in browsers that cannot show them.
+    throw new Error(unreadable());
+  }
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   if (scale === 1 && file.type === type) {
     bmp.close();
@@ -167,6 +183,29 @@ export function closeOcr(): void {
 
 // ---------------------------------------------------------------- with the AI
 
+/** Largest picture sent to the AI (the ANY-thing AI accepts up to 1.5 MB as text). */
+export const AI_PICTURE_CHARS = 1_400_000;
+
+const toDataUrl = (b: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as string);
+    r.onerror = () => reject(r.error ?? new Error(unreadable()));
+    r.readAsDataURL(b);
+  });
+
+/**
+ * Any picture, however big, as a JPEG data URL that fits AI_PICTURE_CHARS: made smaller
+ * step by step (size first, then quality) until it fits.
+ */
+export async function pictureForAi(image: Blob, limit = AI_PICTURE_CHARS): Promise<string> {
+  for (const [max, q] of [[1600, 0.85], [1280, 0.8], [1024, 0.75], [800, 0.7], [640, 0.6]] as const) {
+    const url = await toDataUrl(await shrink(image, max, 'image/jpeg', q));
+    if (url.length <= limit) return url;
+  }
+  throw new Error(unreadable());
+}
+
 export function readPrompt(langs: string[]): string {
   return (
     `Copy all text in this picture exactly as written (${langs.join(', ')}). ` +
@@ -178,13 +217,7 @@ export function readPrompt(langs: string[]): string {
 
 /** Reads the text in a picture with the AI (OpenAI-style picture input). */
 export async function readWithAi(settings: AiSettings, image: Blob, langs: string[], signal?: AbortSignal): Promise<OcrLine[]> {
-  const jpeg = await shrink(image, 1280, 'image/jpeg', 0.85);
-  const url = await new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result as string);
-    r.onerror = () => reject(r.error ?? new Error('Could not read the picture.'));
-    r.readAsDataURL(jpeg);
-  });
+  const url = await pictureForAi(image);
   const res = await request(
     settings,
     {

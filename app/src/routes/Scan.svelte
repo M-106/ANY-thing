@@ -28,7 +28,7 @@
       back: 'Back to project',
       title: 'From pictures',
       intro: 'Screenshots or photos of vocabulary lists, chats or book pages: ANY-thing reads the text, you pick what you need.',
-      drop: 'Drop pictures here, paste a screenshot (Ctrl+V) or',
+      drop: 'Drop one or more pictures here (any size), paste a screenshot (Ctrl+V) or',
       choose: 'Choose pictures',
       remove: (n: number) => `Remove picture ${n}`,
       readDevice: 'Read the text',
@@ -55,13 +55,14 @@
       textHint: 'All ticked lines together become one text in Reading.',
       again: 'Other pictures',
       notPicture: 'That is not a picture.',
+      tooMany: (n: number) => `At most ${n} pictures at once.`,
       noTool: 'Reading pictures on the device is not part of this version. Use “Read with the AI”.',
     },
     de: {
       back: 'Zurück zum Projekt',
       title: 'Aus Bildern',
       intro: 'Screenshots oder Fotos von Vokabellisten, Chats oder Buchseiten: ANY-thing liest den Text, du wählst aus, was du brauchst.',
-      drop: 'Bilder hier ablegen, einen Screenshot einfügen (Strg+V) oder',
+      drop: 'Ein oder mehrere Bilder hier ablegen (jede Größe), einen Screenshot einfügen (Strg+V) oder',
       choose: 'Bilder wählen',
       remove: (n) => `Bild ${n} entfernen`,
       readDevice: 'Text erkennen',
@@ -88,13 +89,14 @@
       textHint: 'Alle angehakten Zeilen zusammen werden ein Text zum Lesen.',
       again: 'Andere Bilder',
       notPicture: 'Das ist kein Bild.',
+      tooMany: (n) => `Höchstens ${n} Bilder auf einmal.`,
       noTool: 'Das Lesen von Bildern auf dem Gerät ist in dieser Version nicht dabei. Nutze „Mit KI lesen“.',
     },
     zh: {
       back: '返回项目',
       title: '从图片',
       intro: '词汇表、聊天记录或书页的截图或照片：ANY-thing 识别文字，你来挑选需要的内容。',
-      drop: '把图片拖到这里、粘贴截图（Ctrl+V），或',
+      drop: '把一张或多张图片拖到这里（大小不限）、粘贴截图（Ctrl+V），或',
       choose: '选择图片',
       remove: (n) => `移除第 ${n} 张图片`,
       readDevice: '识别文字',
@@ -121,6 +123,7 @@
       textHint: '所有勾选的行合在一起，成为一篇阅读文本。',
       again: '换图片',
       notPicture: '这不是图片。',
+      tooMany: (n) => `一次最多 ${n} 张图片。`,
       noTool: '此版本不包含在设备上识别图片的功能。请使用“用 AI 识别”。',
     },
   });
@@ -133,6 +136,8 @@
   const ai = loadAi();
   const aiOn = aiReady(ai);
 
+  /** Pictures per round (each is made smaller inside, so any file size works). */
+  const MAX_PICTURES = 50;
   interface Picture { file: Blob; url: string }
   interface Item { key: number; text: string; use: boolean; picture: number; paragraph: boolean }
 
@@ -162,7 +167,10 @@
         skipped = true;
         continue;
       }
-      if (pictures.length >= 20) break;
+      if (pictures.length >= MAX_PICTURES) {
+        toast(m.t.tooMany(MAX_PICTURES));
+        break;
+      }
       pictures.push({ file: f, url: URL.createObjectURL(f) });
     }
     if (skipped) toast(m.t.notPicture);
