@@ -17,6 +17,7 @@ describe('parse', () => {
     expect(parse('#/p/01ABC/read/T1')).toEqual({ name: 'readText', id: '01ABC', textId: 'T1' });
     expect(parse('#/p/01ABC/words')).toEqual({ name: 'words', id: '01ABC' });
     expect(parse('#/settings')).toEqual({ name: 'settings' });
+    expect(parse('#/settings/ai')).toEqual({ name: 'settings', section: 'ai' });
     expect(parse('#/nope/x')).toEqual({ name: 'notFound' });
   });
 });

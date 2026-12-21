@@ -109,6 +109,8 @@ Details in [storage.md](storage.md).
 | F-LANG-04 | Mark words (*to learn* / *difficult* / *known*) with a note, highlighted everywhere; *Make card* | M | ✅ |
 | F-LANG-05 | Word list with filters; optional AI "Explain in context" with the user's own key | M / C | ✅ |
 | F-LANG-06 | English ↔ Chinese dictionary (CC-CEDICT), chosen by the project's language pair; English word forms (dogs, went, studying) | M | ✅ |
+| F-LANG-07 | Languages without an offline dictionary: meaning, pronunciation, word type and an example from the AI when a word is tapped (browser Translator API first where available), cached on the device; *Many at once* fills missing meanings from the AI | M | ✅ |
+| F-AI-02 | Free ANY-thing AI as default: Cloudflare Worker with Workers AI (`server/ai/`), no account or key for users, allowed websites only, size and rate limits, hard daily cap of the free plan; can be switched off | M | ✅ |
 | F-AI-01 | AI chat about the app and the words being learned; own key (Gemini, OpenRouter, any OpenAI-compatible API) or a local model (Ollama, LM Studio); streamed answers, safe Markdown; in-browser model not built in (1–2 GB download) | C | ✅ |
 
 ## Self-hosting

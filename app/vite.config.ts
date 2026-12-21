@@ -8,8 +8,28 @@ import fs from 'node:fs/promises';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
+/**
+ * Address of the free ANY-thing AI server (server/ai, docs/publishing.md), from
+ * anything-ai.json or the ANYTHING_AI_URL environment variable; empty = not set up.
+ */
+function aiUrl(): string {
+  let url = process.env.ANYTHING_AI_URL ?? '';
+  if (!url) {
+    try {
+      url = (JSON.parse(readFileSync(path.resolve(import.meta.dirname, 'anything-ai.json'), 'utf8')) as { url?: string }).url ?? '';
+    } catch {
+      /* no file */
+    }
+  }
+  url = url.trim().replace(/\/+$/, '');
+  if (url && !/^https:\/\/[^/]+|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/.test(url)) throw new Error(`anything-ai.json: "${url}" is not an https address`);
+  return url;
+}
+const AI_URL = aiUrl();
+
 /** Services the optional AI helper may reach (keep in sync with AI_PROVIDERS and its hint). */
 const AI_HOSTS = [
+  ...(AI_URL ? [new URL(AI_URL).origin] : []),
   'https://generativelanguage.googleapis.com',
   'https://openrouter.ai',
   'https://api.openai.com',
@@ -171,7 +191,7 @@ export default defineConfig({
   // custom domains and the future anything-server.
   base: './',
   plugins: [svelte(), csp(), collectPackages(), licenses(), serviceWorker()],
-  define: { __DICT_VERSION__: JSON.stringify(dictVersion()), __DICT_PARTS__: JSON.stringify(dictParts()) },
+  define: { __AI_URL__: JSON.stringify(AI_URL), __DICT_VERSION__: JSON.stringify(dictVersion()), __DICT_PARTS__: JSON.stringify(dictParts()) },
   worker: { format: 'es', plugins: () => [collectPackages()] },
   build: { target: 'es2022', sourcemap: true },
   server: { port: 5173 },

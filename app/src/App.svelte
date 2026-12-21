@@ -148,7 +148,7 @@
       {:else if route.name === 'words'}
         <Words id={route.id} />
       {:else if route.name === 'settings'}
-        <Settings />
+        <Settings section={route.section} />
       {:else if route.name === 'help'}
         <Help topic={route.topic} />
       {:else if route.name === 'design'}

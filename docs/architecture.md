@@ -87,7 +87,7 @@ On open, journal entries newer than the file are replayed with the same ids, and
 
 - **Content Security Policy** (added at build time in `vite.config.ts`): scripts only from the app itself (plus `wasm-unsafe-eval` and the hash of one inline theme script), network only to the app and the allow-listed AI hosts, no forms, no foreign frames.
 - **Untrusted content:** files are parsed with limits; all card HTML comes sanitized from the core. `{@html}` is used only for that sanitized HTML (`CardView`, reader paragraphs) and for fixed app-owned texts (Help, install steps).
-- **Secrets:** the optional AI key stays in `localStorage` on the device and is sent only to the service the user chose.
+- **Secrets:** the optional AI key stays in `localStorage` on the device and is sent only to the service the user chose. The free ANY-thing AI (`server/ai/`) needs no key in the app: Cloudflare's credentials live only in the Worker, which answers allowed origins only, with size and rate limits.
 
 ## Performance
 

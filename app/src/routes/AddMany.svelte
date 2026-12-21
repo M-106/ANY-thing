@@ -3,6 +3,7 @@
      projects a word without translation is completed from the dictionary. -->
 <script lang="ts">
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
   import ListPlus from '@lucide/svelte/icons/list-plus';
   import Plus from '@lucide/svelte/icons/plus';
   import Button from '../lib/design/Button.svelte';
@@ -21,6 +22,8 @@
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { textToHtml } from '../lib/util/format';
   import { hasHanText, parseList } from '../lib/util/bulk';
+  import { aiReady, loadAi } from '../lib/language/ai';
+  import { aiWordInfos, type WordInfo } from '../lib/language/wordinfo';
 
   const m = messages({
     en: {
@@ -35,6 +38,9 @@
       status: 'Status',
       ok: 'new',
       fromDict: 'from the dictionary',
+      fromAi: 'from the AI',
+      askAi: (n: number) => (n === 1 ? 'Get the missing meaning from the AI' : `Get ${n} missing meanings from the AI`),
+      asking: (d: number, n: number) => `Asking the AI … ${d} of ${n}`,
       dup: 'already in the project',
       missing: 'meaning missing',
       empty: 'Paste or type a list above to see what will be added.',
@@ -59,6 +65,9 @@
       status: 'Status',
       ok: 'neu',
       fromDict: 'aus dem Wörterbuch',
+      fromAi: 'von der KI',
+      askAi: (n) => (n === 1 ? 'Fehlende Bedeutung von der KI holen' : `${n} fehlende Bedeutungen von der KI holen`),
+      asking: (d, n) => `Frage die KI … ${d} von ${n}`,
       dup: 'schon im Projekt',
       missing: 'Bedeutung fehlt',
       empty: 'Füge oben eine Liste ein oder tippe sie, um zu sehen, was hinzugefügt wird.',
@@ -83,6 +92,9 @@
       status: '状态',
       ok: '新',
       fromDict: '来自词典',
+      fromAi: '来自 AI',
+      askAi: (n) => `让 AI 补全 ${n} 个缺少的释义`,
+      asking: (d, n) => `正在询问 AI… ${d}/${n}`,
       dup: '项目中已有',
       missing: '缺少释义',
       empty: '在上方粘贴或输入列表，即可看到将添加的内容。',
@@ -118,7 +130,11 @@
   let newDeckName = $state('');
   let existing = $state(new Set<string>());
 
-  type Row = { cols: string[]; fields: Record<string, string>; state: 'ok' | 'dict' | 'dup' | 'missing' };
+  type Row = { cols: string[]; fields: Record<string, string>; state: 'ok' | 'dict' | 'ai' | 'dup' | 'missing' };
+  /** Meanings the AI gave for words the dictionary does not know (key: language + word). */
+  let aiInfos = $state(new Map<string, WordInfo>());
+  let asking = $state<{ done: number; total: number } | null>(null);
+  const aiSettings = loadAi();
   let rows = $state<Row[]>([]);
 
   let initFor = '';
@@ -180,7 +196,11 @@
     const lang = langOf(word);
     const r = dictReady ? await lookup(word, lang) : null;
     const s = r && r.entries.length ? summarize(r, lang) : null;
-    if (!s?.meaning) return { cols, fields: sameLang(term.lang, lang) ? { f_term: esc(word) } : { f_trans: esc(word) }, state: dup ? 'dup' : 'missing' };
+    if (!s?.meaning) {
+      const a = aiInfos.get(`${lang}\u0000${word}`);
+      if (a) return { cols, fields: cardFields(nt, { word, lang, pron: a.pron, pos: a.pos, meaning: a.meaning, examples: a.examples, note: '' }), state: dup ? 'dup' : 'ai' };
+      return { cols, fields: sameLang(term.lang, lang) ? { f_term: esc(word) } : { f_trans: esc(word) }, state: dup ? 'dup' : 'missing' };
+    }
     const zhLang = [langs.target, langs.user].find(isChinese);
     if (zhLang && !hasHanText(word)) {
       // A German or English word: its best Chinese word goes on the card (with pinyin),
@@ -209,6 +229,7 @@
     const ready = dictionary.status === 'ready';
     void existing;
     void nt;
+    void aiInfos;
     const mine = ++seq;
     const timer = setTimeout(async () => {
       const parsed = parseList(t);
@@ -227,7 +248,34 @@
     return () => clearTimeout(timer);
   });
 
-  const toAdd = $derived(rows.filter((r) => r.state === 'ok' || r.state === 'dict'));
+  const toAdd = $derived(rows.filter((r) => r.state === 'ok' || r.state === 'dict' || r.state === 'ai'));
+  /** Single words without a meaning: the AI can fill them in (language projects only). */
+  const missingWords = $derived(language ? rows.filter((r) => r.state === 'missing' && r.cols.length === 1).map((r) => r.cols[0]!) : []);
+
+  async function askAiForMissing() {
+    if (asking || !missingWords.length) return;
+    const byLang = new Map<string, string[]>();
+    for (const w of missingWords) {
+      const l = langOf(w);
+      byLang.set(l, [...(byLang.get(l) ?? []), w]);
+    }
+    asking = { done: 0, total: missingWords.length };
+    try {
+      let before = 0;
+      for (const [l, words] of byLang) {
+        const other = l === langs.target ? langs.user : langs.target;
+        const got = await aiWordInfos(aiSettings, words, l, other, (d) => asking && (asking = { ...asking, done: before + d }));
+        const next = new Map(aiInfos);
+        for (const [w, info] of got) next.set(`${l}\u0000${w}`, info);
+        aiInfos = next;
+        before += words.length;
+      }
+    } catch (e) {
+      toast(errorMessage(e), { kind: 'error', ms: 10000 });
+    } finally {
+      asking = null;
+    }
+  }
   const dups = $derived(rows.filter((r) => r.state === 'dup').length);
   const missing = $derived(rows.filter((r) => r.state === 'missing').length);
   const plain = (html = '') => html.replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -322,13 +370,18 @@
               {#each rows.slice(0, SHOWN) as r, i (i)}
                 <tr class={r.state}>
                   {#each fields.slice(0, 2) as f (f.id)}<td lang={f.lang}>{plain(r.fields[f.id])}</td>{/each}
-                  <td class="state">{r.state === 'ok' ? m.t.ok : r.state === 'dict' ? m.t.fromDict : r.state === 'dup' ? m.t.dup : m.t.missing}</td>
+                  <td class="state">{r.state === 'ok' ? m.t.ok : r.state === 'dict' ? m.t.fromDict : r.state === 'ai' ? m.t.fromAi : r.state === 'dup' ? m.t.dup : m.t.missing}</td>
                 </tr>
               {/each}
             </tbody>
           </table>
         </div>
         {#if rows.length > SHOWN}<p class="muted small">{m.t.more(rows.length - SHOWN)}</p>{/if}
+        {#if missingWords.length && aiReady(aiSettings) && !p.readOnly}
+          <div class="actions">
+            <Button size="s" disabled={!!asking} onclick={askAiForMissing}><Sparkles size={16} /> {asking ? m.t.asking(asking.done, asking.total) : m.t.askAi(missingWords.length)}</Button>
+          </div>
+        {/if}
         <div class="actions">
           <span class="muted small" aria-live="polite">{m.t.summary(toAdd.length, dups, missing)}</span>
           <span class="spacer"></span>

@@ -5,3 +5,5 @@
 declare const __DICT_VERSION__: string;
 /** Dictionary parts (common words first) and their size in bytes. */
 declare const __DICT_PARTS__: Record<string, { file: string; bytes: number }[]>;
+/** Address of the free ANY-thing AI server (anything-ai.json); empty when not set up. */
+declare const __AI_URL__: string;

@@ -13,7 +13,7 @@ export type Route =
   | { name: 'read'; id: string }
   | { name: 'readText'; id: string; textId: string }
   | { name: 'words'; id: string }
-  | { name: 'settings' }
+  | { name: 'settings'; section?: string }
   | { name: 'help'; topic?: string }
   | { name: 'design' }
   | { name: 'notFound' };
@@ -28,7 +28,7 @@ export function parse(hash: string): Route {
   const [a, b, c, d] = parts;
   if (!a) return { name: 'library' };
   if (a === 'new' && !b) return { name: 'new' };
-  if (a === 'settings' && !b) return { name: 'settings' };
+  if (a === 'settings' && !c) return b ? { name: 'settings', section: b } : { name: 'settings' };
   if (a === 'help') return { name: 'help', topic: b };
   if (a === 'design' && !b) return { name: 'design' };
   if (a === 'chat' && !b) return { name: 'chat' };

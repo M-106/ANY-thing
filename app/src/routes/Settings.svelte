@@ -10,6 +10,14 @@
   import Toggle from '../lib/design/Toggle.svelte';
   import { core } from '../lib/bridge';
   import { library } from '../lib/stores/library.svelte';
+
+  /** Opened with a section (#/settings/ai): scroll there once the page is drawn. */
+  let { section }: { section?: string } = $props();
+  $effect(() => {
+    if (!section) return;
+    const id = section;
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
+  });
   import { prefs, savePrefs, type Theme } from '../lib/stores/prefs.svelte';
   import { APP_VERSION } from '../lib/stores/project.svelte';
   import { install, pwa } from '../lib/stores/pwa.svelte';

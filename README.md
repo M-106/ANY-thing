@@ -17,11 +17,11 @@ ANY-thing is a flashcard app with spaced repetition, in the spirit of Anki. It r
 - **Add many at once.** Paste a list, one per line; in language projects the word alone is enough, the dictionary fills in the rest.
 - **Smart reviews.** FSRS scheduling (the algorithm modern Anki uses), Again / Hard / Good / Easy, optional typed answers with a character diff and pinyin support.
 - **Decks.** Split a project into decks (e.g. "Lesson 1", "Lesson 2") and study one, several or all.
-- **Ask AI (optional).** A chat about the app and your words, with your own key (free tiers exist) or a free model on your own computer (Ollama, LM Studio).
+- **Ask AI.** A chat about the app and your words, and meanings for every language without an offline dictionary — free and without account through the ANY-thing AI (a small Cloudflare Worker, `server/ai/`), or with your own key or a model on your own computer.
 - **Safe by design.** Autosave, crash journal, automatic backups, undo. Projects live in the browser or in files you choose, and can be moved, exported and shared.
 - **For everyone.** English, German and Chinese interface, light and dark mode, phone and desktop, installable and offline.
 
-Optional: an AI "Explain in context" helper with your own key. Nothing else ever leaves your device.
+Only what you ask the AI helper (a word, a sentence, a chat message) leaves your device, and it can be switched off.
 
 ## Status
 
@@ -122,11 +122,12 @@ If you prefer **C++**: only the core would change. Write `anything-core` in C++,
 | `app/src/lib/bridge/` | `CoreBridge.ts` (the interface), `core.worker.ts` (loads the WASM), `types.ts` (shared data types) |
 | `app/src/lib/stores/` | `project.svelte.ts` open, save, journal and undo · `library.svelte.ts` known projects · `prefs.svelte.ts` device settings · `decks.svelte.ts` deck choice · `router.svelte.ts` hash routes · `toast`, `pwa` UI messages and install/update |
 | `app/src/lib/storage/` | `files.ts` browser storage and files · `journal.ts` crash journal · `backups.ts` automatic backups |
-| `app/src/lib/language/` | dictionary and its worker, word segmentation, speech, copy formats, AI helper, word types |
+| `app/src/lib/language/` | dictionary and its worker, word segmentation, speech, copy formats, AI helper (`ai.ts`), word details from the browser translator and the AI (`wordinfo.ts`), word types |
 | `app/src/lib/components/`, `lib/design/` | reusable parts (card view, deck bar, word panel, storage manager…) and the design system (`tokens.css`, buttons, toggles) |
 | `app/src/lib/i18n/` | the translation helper and names of built-in note types and fields |
 | `app/e2e/` | Playwright tests of the main flows |
 | `scripts/` | setup, dictionary build, licence notices, bundle size check |
+| `server/ai/` | the free ANY-thing AI: a Cloudflare Worker (`src/worker.js`, `wrangler.toml`) that answers the app's AI questions with Workers AI |
 | `src-tauri/` | Android shell (Tauri 2), on hold |
 | `docs/`, `assets/brand/` | documentation, logo and icons |
 

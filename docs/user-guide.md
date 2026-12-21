@@ -88,10 +88,15 @@ Progress travels with the file. Automatic syncing between devices is planned ([r
 
 Installed, ANY-thing opens in its own window, works offline, and updates itself (it asks before reloading).
 
-## Ask AI (optional)
+## Ask AI
 
-**Ask AI** in the menu is a chat for questions about the app or about what you learn (words, grammar, example sentences); it knows which project is open. In the reader, **Ask in the chat** sends the tapped word and its sentence there. Set it up under *Settings → Language tools → AI helper*:
+**Ask AI** in the menu is a chat for questions about the app or about what you learn (words, grammar, example sentences); it knows which project is open. In the reader, **Ask in the chat** sends the tapped word and its sentence there.
 
+**Languages without an offline dictionary** (e.g. Spanish, French, Japanese): tap a word and its meaning, pronunciation, word type and an example appear by themselves, from the AI (Chrome and Edge first show a quick translation made on the device). In *Many at once*, **Get the missing meanings from the AI** fills in a list of words.
+
+It works right away with the **free ANY-thing AI** — no account, no key. Everyone shares a daily allowance; when it is used up, the AI works again the next day. Under *Settings → Language tools → AI helper* you can choose instead:
+
+- **Off** — nothing is sent; the offline dictionary keeps working.
 - **Your own key** for an OpenAI-compatible service — Google Gemini and OpenRouter have free tiers.
 - **On this computer** with [Ollama](https://ollama.com) or LM Studio: free and private. Download a small model (`ollama pull qwen2.5:3b`) and allow the ANY-thing website once (`OLLAMA_ORIGINS=<address of the app>`; the settings show the exact command). The browser may ask whether the page may use your local network.
 
@@ -99,7 +104,7 @@ The chat stays in the browser tab (gone when it closes). Answers can be wrong. A
 
 ## Privacy
 
-There is no account, no tracking and no ANY-thing server. Projects stay on your device or in files you choose. The only network requests are the app's own files and, if you turn it on, the AI helper calling the service you configured (or the model on your own computer).
+There is no account and no tracking. Projects stay on your device or in files you choose. The only network requests are the app's own files and the AI helper: when you ask something (chat, *Explain*, tapping a word in a language without dictionary), that word, sentence or message goes to the service chosen in the settings — by default the free ANY-thing AI on Cloudflare, which stores nothing. Turn the AI off and nothing is sent.
 
 ## Settings at a glance
 

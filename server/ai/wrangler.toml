@@ -1,0 +1,26 @@
+# ANY-thing AI: a small Cloudflare Worker that answers the app's AI questions with
+# Workers AI (docs/publishing.md → "Free AI for everyone"). Deploy: `npx wrangler deploy`.
+name = "anything-ai"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# Workers AI. On the free plan Cloudflare cannot charge anything: when the daily free
+# allocation is used up, answers fail until 00:00 UTC.
+[ai]
+binding = "AI"
+
+[vars]
+# The model. Qwen3 knows Chinese, German, English and many more languages well.
+MODEL = "@cf/qwen/qwen3-30b-a3b-fp8"
+# Websites that may use this server (comma-separated). Add your own domain here.
+ALLOWED_ORIGINS = "https://m-106.github.io,http://localhost:5173,http://localhost:4173,tauri://localhost,http://tauri.localhost"
+
+# At most 12 questions per minute from one address (slows down anyone emptying the
+# daily allocation). Remove this block if your account does not offer rate limiting.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 12
+  period = 60

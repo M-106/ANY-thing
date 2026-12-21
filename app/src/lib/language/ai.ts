@@ -1,15 +1,17 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Optional AI helper (F-LANG-05, F-AI-01): "Explain in context" and the chat, with the
-// user's own key or a model running on their own computer (Ollama, LM Studio).
+// AI helper (F-LANG-05, F-AI-01): "Explain in context", the chat and word details for
+// languages without an offline dictionary.
 //
-// Off until the user sets it up. Uses any OpenAI-compatible chat API (OpenRouter, Google
-// Gemini, a local server, …). The key stays in this browser only: it is never written to
-// project files, backups or exports. Only what the user asks is sent.
+// By default the free ANY-thing AI (server/ai, a Cloudflare Worker) answers, when the build
+// knows its address (anything-ai.json). Users can switch it off or use their own key or a
+// model on their own computer (Ollama, LM Studio): any OpenAI-compatible chat API works. A
+// key stays in this browser only: it is never written to project files, backups or exports.
+// Only what the user asks (a word, a sentence, a chat message) is sent.
 
 import { locale, messages } from '../i18n/i18n.svelte';
 
 export interface AiSettings {
-  provider: 'openrouter' | 'gemini' | 'local' | 'custom';
+  provider: 'anything' | 'off' | 'openrouter' | 'gemini' | 'local' | 'custom';
   baseUrl: string;
   model: string;
   key: string;
@@ -18,6 +20,11 @@ export interface AiSettings {
 const errors = messages({
   en: {
     other: 'Other (OpenAI-compatible)',
+    free: 'ANY-thing AI (free)',
+    off: 'Off',
+    daily: 'The free ANY-thing AI has answered enough questions for today. It works again tomorrow – or add your own key in Settings.',
+    busy: 'Many questions in a short time: wait a minute, then try again.',
+    down: 'The free ANY-thing AI did not answer. Try again in a moment.',
     local: 'On this computer (Ollama, LM Studio)',
     offline: 'No answer from the AI on this computer. Is Ollama or LM Studio running, and does it allow this website (see Settings)?',
     setup: 'Set up the AI helper in Settings first.',
@@ -28,6 +35,11 @@ const errors = messages({
   },
   de: {
     other: 'Andere (OpenAI-kompatibel)',
+    free: 'ANY-thing KI (kostenlos)',
+    off: 'Aus',
+    daily: 'Die kostenlose ANY-thing KI hat für heute genug Fragen beantwortet. Morgen geht es weiter – oder trag in den Einstellungen einen eigenen Schlüssel ein.',
+    busy: 'Viele Fragen in kurzer Zeit: Warte eine Minute und versuch es dann noch einmal.',
+    down: 'Die kostenlose ANY-thing KI hat nicht geantwortet. Versuch es gleich noch einmal.',
     local: 'Auf diesem Computer (Ollama, LM Studio)',
     offline: 'Keine Antwort von der KI auf diesem Computer. Läuft Ollama oder LM Studio, und ist diese Website dort erlaubt (siehe Einstellungen)?',
     setup: 'Richte zuerst den KI-Helfer in den Einstellungen ein.',
@@ -38,6 +50,11 @@ const errors = messages({
   },
   zh: {
     other: '其他（兼容 OpenAI）',
+    free: 'ANY-thing AI（免费）',
+    off: '关闭',
+    daily: '免费的 ANY-thing AI 今天已经回答了足够多的问题，明天可以继续使用，或者在设置中填写你自己的密钥。',
+    busy: '短时间内问题太多：请等一分钟再试。',
+    down: '免费的 ANY-thing AI 没有回应，请稍后再试。',
     local: '本机（Ollama、LM Studio）',
     offline: '本机 AI 没有回应。Ollama 或 LM Studio 是否在运行，并且允许本网站访问（见设置）？',
     setup: '请先在设置中配置 AI 助手。',
@@ -48,7 +65,26 @@ const errors = messages({
   },
 });
 
+/** The build knows the free ANY-thing AI server. */
+export const freeAi = !!__AI_URL__;
+
 export const AI_PROVIDERS: Record<AiSettings['provider'], { label: string; baseUrl: string; model: string; keyUrl: string }> = {
+  anything: {
+    get label() {
+      return errors.t.free;
+    },
+    baseUrl: __AI_URL__ ? `${__AI_URL__}/v1` : '',
+    model: 'default',
+    keyUrl: '',
+  },
+  off: {
+    get label() {
+      return errors.t.off;
+    },
+    baseUrl: '',
+    model: '',
+    keyUrl: '',
+  },
   gemini: {
     label: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
@@ -81,27 +117,35 @@ export const AI_PROVIDERS: Record<AiSettings['provider'], { label: string; baseU
 
 const KEY = 'anything.ai';
 
+const preset = (provider: AiSettings['provider']): AiSettings => ({ provider, baseUrl: AI_PROVIDERS[provider].baseUrl, model: AI_PROVIDERS[provider].model, key: '' });
+
+/** What a user who never changed the setting gets: the free AI, if this build has it. */
+export const defaultAi = (): AiSettings => preset(freeAi ? 'anything' : 'gemini');
+
 export function loadAi(): AiSettings {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<AiSettings> | null;
-    if (s && typeof s === 'object') {
+    if (s && typeof s === 'object' && s.provider !== 'anything') {
+      if (s.provider === 'off') return preset('off');
       return { provider: s.provider ?? 'gemini', baseUrl: s.baseUrl ?? '', model: s.model ?? '', key: s.key ?? '' };
     }
   } catch {
     /* ignore */
   }
-  return { provider: 'gemini', baseUrl: AI_PROVIDERS.gemini.baseUrl, model: AI_PROVIDERS.gemini.model, key: '' };
+  return defaultAi();
 }
 
 /** A model on this computer needs no key. */
 const isLocal = (s: AiSettings): boolean => s.provider === 'local' || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(s.baseUrl.trim());
 
 export function saveAi(s: AiSettings): void {
-  if (!s.key.trim() && !(s.provider === 'local' && s.baseUrl.trim())) localStorage.removeItem(KEY);
+  if (s.provider === 'off') localStorage.setItem(KEY, JSON.stringify({ provider: 'off' }));
+  else if (s.provider === 'anything' || (!s.key.trim() && !(s.provider === 'local' && s.baseUrl.trim()))) localStorage.removeItem(KEY);
   else localStorage.setItem(KEY, JSON.stringify({ ...s, key: s.key.trim(), baseUrl: s.baseUrl.trim(), model: s.model.trim() }));
 }
 
-export const aiReady = (s: AiSettings): boolean => !!((s.key.trim() || isLocal(s)) && s.baseUrl.trim() && s.model.trim());
+export const aiReady = (s: AiSettings): boolean =>
+  s.provider === 'off' ? false : s.provider === 'anything' ? freeAi : !!((s.key.trim() || isLocal(s)) && s.baseUrl.trim() && s.model.trim());
 
 export interface Explanation {
   /** Short explanation in the user's language. */
@@ -127,7 +171,17 @@ const names = messages<Record<string, string>>({
 });
 
 /** Language name in the app language ("zh-CN" → "Chinese" / "Chinesisch" / "中文"); other codes as they are. */
-export const langName = (lang: string): string => names.t[lang.split('-')[0]!.toLowerCase()] ?? lang;
+export function langName(lang: string): string {
+  const code = lang.split('-')[0]!.toLowerCase();
+  const known = names.t[code];
+  if (known) return known;
+  try {
+    const n = new Intl.DisplayNames([locale()], { type: 'language' }).of(code);
+    return n ? n.charAt(0).toLocaleUpperCase(locale()) + n.slice(1) : lang;
+  } catch {
+    return lang;
+  }
+}
 
 /**
  * The language the model answers in: the app language, so explanations read like the rest
@@ -183,7 +237,7 @@ export interface ChatMessage {
 }
 
 /** POST to the chat API; turns HTTP and network errors into readable messages. */
-async function request(settings: AiSettings, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
+export async function request(settings: AiSettings, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
   if (!aiReady(settings)) throw new Error(errors.t.setup);
   const url = `${settings.baseUrl.trim().replace(/\/+$/, '')}/chat/completions`;
   const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -193,17 +247,21 @@ async function request(settings: AiSettings, body: Record<string, unknown>, sign
     res = await fetch(url, { method: 'POST', signal, headers, body: JSON.stringify({ model: settings.model.trim(), ...body }) });
   } catch (e) {
     if (signal?.aborted) throw e;
+    if (settings.provider === 'anything') throw new Error(errors.t.down);
     throw new Error(isLocal(settings) ? errors.t.offline : (e instanceof Error ? e.message : String(e)));
   }
   if (!res.ok) {
     let detail = '';
+    let code = '';
     try {
-      const j = (await res.json()) as { error?: { message?: string } | string };
+      const j = (await res.json()) as { error?: { message?: string; code?: string } | string };
       detail = typeof j.error === 'string' ? j.error : (j.error?.message ?? '');
+      code = typeof j.error === 'object' ? (j.error?.code ?? '') : '';
     } catch {
       /* no JSON body */
     }
     const e = errors.t;
+    if (settings.provider === 'anything') throw new Error(code === 'daily' ? e.daily : code === 'busy' || res.status === 429 ? e.busy : e.down);
     const hint = res.status === 401 || res.status === 403 ? ` ${e.key}` : res.status === 429 ? ` ${e.limit}` : '';
     throw new Error(`${e.status(res.status)}${hint}${detail ? ` (${detail.slice(0, 200)})` : ''}`);
   }

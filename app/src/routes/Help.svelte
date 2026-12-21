@@ -58,8 +58,9 @@
         { id: 'install', title: 'Install as an app and use it offline', body: [
           'ANY-thing is a web app: open it once and install it with <em>Install app</em> (or in Safari: Share → <em>Add to Home Screen</em>). It then has its own icon, works without internet and updates itself. Instructions for every device are in <em>Settings → Install the app</em>.',
         ] },
-        { id: 'ai', title: 'The optional AI helper', body: [
-          '<em>Ask AI</em> (in the menu) is a chat for questions about the app or about what you learn; in the reader, <em>Explain in context</em> and <em>Ask in the chat</em> ask about a word in its sentence. Both are off until you set them up in the settings: with your own key (Gemini and OpenRouter have free tiers) or with a free model on your own computer (Ollama or LM Studio — private, nothing leaves the device). Only what you ask is sent, directly to the service you chose. Answers can be wrong.',
+        { id: 'ai', title: 'The AI helper', body: [
+          '<em>Ask AI</em> (in the menu) is a chat for questions about the app or about what you learn; in the reader, <em>Explain in context</em> and <em>Ask in the chat</em> ask about a word in its sentence. For languages without the offline dictionary, the AI also shows meaning, pronunciation and examples when you tap a word, and fills in meanings in <em>Many at once</em>. Chrome and Edge can also translate on the device.',
+          'It works right away with the free ANY-thing AI: no account, no key. Everyone shares a daily allowance; when it is used up, the AI works again the next day. In <em>Settings → Language tools → AI helper</em> you can turn it off or use your own key (Gemini, OpenRouter) or a free model on your computer (Ollama, LM Studio — nothing leaves the device). Only what you ask is sent. Answers can be wrong.',
         ] },
         { id: 'terms', title: 'Words used in the app', body: [
           '<dl><dt>Project</dt><dd>Everything about one topic, saved as one <code>.anything</code> file.</dd><dt>Word / flashcard</dt><dd>What you enter, e.g. a word with its translation. One word makes two cards (e.g. German → Chinese and Chinese → German).</dd><dt>Card</dt><dd>One question with its answer, as shown when studying.</dd><dt>Due</dt><dd>A card that should be reviewed today.</dd><dt>Interval</dt><dd>The time until a card comes back. It grows each time you remember it.</dd><dt>Export</dt><dd>Save a copy of a project as a file.</dd></dl>',
@@ -113,8 +114,9 @@
         { id: 'install', title: 'Als App installieren und offline nutzen', body: [
           'ANY-thing ist eine Web-App: Öffne sie einmal und installiere sie mit <em>App installieren</em> (in Safari: Teilen → <em>Zum Home-Bildschirm</em>). Dann hat sie ihr eigenes Symbol, funktioniert ohne Internet und aktualisiert sich selbst. Anleitungen für jedes Gerät findest du unter <em>Einstellungen → App installieren</em>.',
         ] },
-        { id: 'ai', title: 'Der optionale KI-Helfer', body: [
-          '<em>KI fragen</em> (im Menü) ist ein Chat für Fragen zur App oder zu dem, was du lernst; beim Lesen fragen <em>Im Zusammenhang erklären</em> und <em>Im Chat fragen</em> nach einem Wort in seinem Satz. Beides ist aus, bis du es in den Einstellungen einrichtest: mit eigenem Schlüssel (Gemini und OpenRouter haben kostenlose Kontingente) oder mit einem kostenlosen Modell auf deinem Computer (Ollama oder LM Studio – privat, nichts verlässt das Gerät). Gesendet wird nur, was du fragst, direkt an den gewählten Dienst. Antworten können falsch sein.',
+        { id: 'ai', title: 'Der KI-Helfer', body: [
+          '<em>KI fragen</em> (im Menü) ist ein Chat für Fragen zur App oder zu dem, was du lernst; beim Lesen fragen <em>Im Zusammenhang erklären</em> und <em>Im Chat fragen</em> nach einem Wort in seinem Satz. Bei Sprachen ohne Offline-Wörterbuch zeigt die KI außerdem Bedeutung, Aussprache und Beispiele, wenn du auf ein Wort tippst, und ergänzt Bedeutungen bei <em>Mehrere auf einmal</em>. Chrome und Edge können zusätzlich direkt auf dem Gerät übersetzen.',
+          'Das funktioniert sofort mit der kostenlosen ANY-thing KI: ohne Konto, ohne Schlüssel. Alle teilen sich ein tägliches Kontingent; ist es aufgebraucht, geht die KI am nächsten Tag wieder. Unter <em>Einstellungen → Sprachwerkzeuge → KI-Helfer</em> kannst du sie ausschalten oder einen eigenen Schlüssel (Gemini, OpenRouter) oder ein kostenloses Modell auf deinem Computer nutzen (Ollama, LM Studio – nichts verlässt das Gerät). Gesendet wird nur, was du fragst. Antworten können falsch sein.',
         ] },
         { id: 'terms', title: 'Begriffe in der App', body: [
           '<dl><dt>Projekt</dt><dd>Alles zu einem Thema, gespeichert als eine <code>.anything</code>-Datei.</dd><dt>Wort / Karteikarte</dt><dd>Was du eingibst, z. B. ein Wort mit Übersetzung. Aus einem Wort werden zwei Karten (z. B. Deutsch → Chinesisch und Chinesisch → Deutsch).</dd><dt>Karte</dt><dd>Eine Frage mit Antwort, so wie sie beim Lernen erscheint.</dd><dt>Fällig</dt><dd>Eine Karte, die heute wiederholt werden sollte.</dd><dt>Abstand</dt><dd>Die Zeit, bis eine Karte wiederkommt. Er wächst jedes Mal, wenn du sie weißt.</dd><dt>Exportieren</dt><dd>Eine Kopie eines Projekts als Datei speichern.</dd></dl>',
@@ -168,8 +170,9 @@
         { id: 'install', title: '安装为应用并离线使用', body: [
           'ANY-thing 是网页应用：打开一次后，用<em>安装应用</em>即可安装（Safari 中：分享 → <em>添加到主屏幕</em>）。安装后它有自己的图标，无需网络即可使用，并会自动更新。各设备的安装方法见<em>设置 → 安装应用</em>。',
         ] },
-        { id: 'ai', title: '可选的 AI 助手', body: [
-          '<em>问 AI</em>（在菜单中）是一个聊天，可以问关于应用或学习内容的问题；阅读时，<em>结合上下文解释</em>和<em>在聊天中提问</em>可以询问句子中的某个词。两者在设置中配置之前都是关闭的：可以用自己的密钥（Gemini 和 OpenRouter 有免费额度），也可以用你电脑上的免费模型（Ollama 或 LM Studio——私密，数据不离开设备）。只会把你提问的内容直接发送给你选择的服务。回答可能有误。',
+        { id: 'ai', title: 'AI 助手', body: [
+          '<em>问 AI</em>（在菜单中）是一个聊天，可以问关于应用或学习内容的问题；阅读时，<em>结合上下文解释</em>和<em>在聊天中提问</em>可以询问句子中的某个词。对于没有离线词典的语言，点击词语时 AI 还会显示释义、发音和例句，并在<em>批量添加</em>中补全释义。Chrome 和 Edge 还可以直接在设备上翻译。',
+          '免费的 ANY-thing AI 可以直接使用：无需账号，无需密钥。所有人共享每日额度；额度用完后，第二天即可继续使用。在<em>设置 → 语言工具 → AI 助手</em>中可以关闭它，或使用自己的密钥（Gemini、OpenRouter）或电脑上的免费模型（Ollama、LM Studio——数据不离开设备）。只会发送你提问的内容。回答可能有误。',
         ] },
         { id: 'terms', title: '应用中的术语', body: [
           '<dl><dt>项目</dt><dd>一个主题的全部内容，保存为一个 <code>.anything</code> 文件。</dd><dt>词语 / 抽认卡</dt><dd>你输入的内容，例如一个词及其翻译。一个词语会生成两张卡片（例如 德语 → 汉语 和 汉语 → 德语）。</dd><dt>卡片</dt><dd>学习时显示的一个问题及其答案。</dd><dt>待复习</dt><dd>今天应该复习的卡片。</dd><dt>间隔</dt><dd>卡片再次出现前的时间。每次你记住它，间隔都会变长。</dd><dt>导出</dt><dd>把项目的副本保存为文件。</dd></dl>',

@@ -140,7 +140,7 @@
     <div class="panel setup">
       <h2>{m.t.setupTitle}</h2>
       <p class="muted">{m.t.setupText}</p>
-      <div><Button variant="primary" href="#/settings">{m.t.setup}</Button></div>
+      <div><Button variant="primary" href="#/settings/ai">{m.t.setup}</Button></div>
     </div>
   {:else}
     <div class="panel chat">

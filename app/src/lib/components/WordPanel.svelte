@@ -22,7 +22,9 @@
   import { PERSONS, tenses, verbLine, verbOf } from '../language/german';
   import { ARTICLE } from '../language/dict';
   import { posName, posText } from '../language/wordtype';
-  import { dictionary, dictPercent, loadDictionary, lookup } from '../language/dictionary.svelte';
+  import { coversPair, dictionary, dictPercent, loadDictionary, lookup } from '../language/dictionary.svelte';
+  import { aiWordInfo, translateQuick, type WordInfo } from '../language/wordinfo';
+  import { untrack } from 'svelte';
   import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../language/project';
   import { germanForms, isChinese } from '../language/segment';
   import type { Entry } from '../language/dict';
@@ -65,6 +67,10 @@
       listenTo: (w: string) => `Listen to ${w}`,
       notOneWord: 'Not in the dictionary as one word. Its characters:',
       notFound: 'Not found in the dictionary.',
+      fromBrowser: 'Translation by your browser',
+      fromAi: 'From the AI',
+      askingAi: 'Asking the AI…',
+      noDictAi: 'No dictionary for this language. Turn on the AI helper in Settings to see meanings here.',
       inText: 'In your text',
       listenSentence: 'Listen to the sentence',
       yourNote: 'Your note',
@@ -114,6 +120,10 @@
       listenTo: (w) => `${w} anhören`,
       notOneWord: 'Nicht als ganzes Wort im Wörterbuch. Die einzelnen Zeichen:',
       notFound: 'Nicht im Wörterbuch gefunden.',
+      fromBrowser: 'Übersetzung von deinem Browser',
+      fromAi: 'Von der KI',
+      askingAi: 'Frage die KI …',
+      noDictAi: 'Für diese Sprache gibt es kein Wörterbuch. Schalte in den Einstellungen den KI-Helfer ein, dann erscheinen hier Bedeutungen.',
       inText: 'In deinem Text',
       listenSentence: 'Satz anhören',
       yourNote: 'Deine Notiz',
@@ -147,6 +157,10 @@
       listenTo: (w) => `收听 ${w}`,
       notOneWord: '词典中没有这个词，逐字释义：',
       notFound: '词典中未找到。',
+      fromBrowser: '浏览器翻译',
+      fromAi: '来自 AI',
+      askingAi: '正在询问 AI…',
+      noDictAi: '这种语言没有词典。在设置中开启 AI 助手后，这里会显示释义。',
       inText: '在你的文本中',
       listenSentence: '收听这句话',
       yourNote: '你的备注',
@@ -208,6 +222,13 @@
   let aiError = $state('');
   let aiAbort: AbortController | null = null;
   const aiSettings = loadAi();
+  // Languages without an offline dictionary: the browser's translator and the AI.
+  let info = $state<WordInfo | null>(null);
+  let quick = $state('');
+  let infoBusy = $state(false);
+  let infoError = $state('');
+  let infoFor = '';
+  let infoRun: Promise<void> = Promise.resolve();
   const zh = $derived(isChinese(lang));
   const nt = $derived(p ? languageNoteType(p.noteTypes) : undefined);
 
@@ -221,6 +242,10 @@
     ai = null;
     aiError = '';
     aiAbort?.abort();
+    info = null;
+    quick = '';
+    infoError = '';
+    infoFor = '';
     void lookup(w, l).then((r) => {
       if (w === word) result = r;
     });
@@ -230,8 +255,41 @@
     note = saved?.note ?? '';
   });
 
+  /** No offline dictionary helps with this word: ask the browser's translator and the AI. */
+  const covered = $derived(coversPair(lang, userLang));
+  const needInfo = $derived(
+    !covered || dictionary.status === 'missing' || dictionary.status === 'error' || (dictionary.status === 'ready' && !!result && !result.entries.length && !result.parts.length),
+  );
+
+  function loadInfo(w: string, l: string) {
+    if (infoFor === `${l}:${w}`) return;
+    infoFor = `${l}:${w}`;
+    infoRun = (async () => {
+      const mine = () => infoFor === `${l}:${w}`;
+      void translateQuick(w, l, userLang).then((t) => {
+        if (mine()) quick = t;
+      });
+      if (!aiReady(aiSettings)) return;
+      infoBusy = true;
+      try {
+        const r = await aiWordInfo(aiSettings, { word: w, lang: l, userLang, sentence });
+        if (mine()) info = r;
+      } catch (e) {
+        if (mine()) infoError = errorMessage(e);
+      } finally {
+        if (mine()) infoBusy = false;
+      }
+    })();
+  }
+
+  $effect(() => {
+    const w = word;
+    const l = lang;
+    if (needInfo) untrack(() => loadInfo(w, l));
+  });
+
   const first = $derived(result?.entries[0]);
-  const pron = $derived(saved?.pron || (zh ? (first?.pinyin ?? '') : ''));
+  const pron = $derived(saved?.pron || (zh ? (first?.pinyin ?? '') : '') || (needInfo ? (info?.pron ?? '') : ''));
   // Word types only (Noun, Verb …); subject tags such as "Lit" or "Med" are left out.
   // For a German word, show the meanings that contain it (家 has many others).
   const forms = $derived(zh ? [] : germanForms(word));
@@ -277,13 +335,17 @@
   function base(): WordInput {
     if (local) return { ...local, examples: [...local.examples] };
     if (saved) return toInput(saved);
-    const s = result ? summarize(result, lang) : { pron: '', pos: '', meaning: '', examples: [] };
+    const s = needInfo ? fromInfo() : result ? summarize(result, lang) : { pron: '', pos: '', meaning: '', examples: [] };
     const examples = sentence && !s.examples.some((e) => e.startsWith(sentence)) ? [sentence, ...s.examples] : s.examples;
     return { word, lang, status: '', note: '', ...s, examples: examples.slice(0, 3), source, noteId: null };
   }
 
   /** The meaning the dictionary gives; an entry whose meaning differs was edited by the user. */
-  const dictMeaning = $derived(result ? summarize(result, lang).meaning : '');
+  const dictMeaning = $derived(needInfo ? fromInfo().meaning : result ? summarize(result, lang).meaning : '');
+
+  function fromInfo(): { pron: string; pos: string; meaning: string; examples: string[] } {
+    return { pron: info?.pron ?? '', pos: info?.pos ?? '', meaning: info?.meaning || quick, examples: info?.examples ?? [] };
+  }
 
   function save(patch: Partial<WordInput>, message?: string): Promise<void> {
     const run = chain.then(async () => {
@@ -329,6 +391,7 @@
         const r = await lookup(word, lang);
         if (r) result = r;
       }
+      if (needInfo) await infoRun;
       const w = base();
       const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }, verb ? verbLine(verb) : nounLine), tags: ['reader'], deck: deckForNewNotes(p.projectId, p.decks) || null });
       await save({ noteId: res.ids[0], status: w.status || 'learn', note }, m.t.cardCreated);
@@ -433,7 +496,19 @@
   </div>
 
   <section class="meanings">
-    {#if dictionary.status === 'loading'}
+    {#if needInfo}
+      {#if info}
+        <p><strong>{info.meaning}</strong>{#if info.pos} <span class="muted small">· {posText(info.pos)}</span>{/if}</p>
+        {#each info.examples as x, i (i)}<div class="ex" lang={lang}>{x}</div>{/each}
+        <p class="muted small"><Sparkles size={12} /> {m.t.fromAi} {m.t.canBeWrong}</p>
+      {:else if quick}
+        <p><strong>{quick}</strong></p>
+        <p class="muted small">{m.t.fromBrowser}</p>
+      {/if}
+      {#if infoBusy}<p class="muted small">{m.t.askingAi}</p>{/if}
+      {#if infoError}<p class="error small">{infoError}</p>{/if}
+      {#if !info && !quick && !infoBusy && !infoError && !aiReady(aiSettings)}<p class="muted">{m.t.noDictAi}</p>{/if}
+    {:else if dictionary.status === 'loading'}
       <p class="muted">{dictPercent() ? m.t.dictPercent(dictPercent()) : m.t.dictLoading}<br /><span class="small">{m.t.dictWait}</span></p>
     {:else if dictionary.status !== 'ready'}
       <p class="muted">{m.t.noDict(dictionary.status === 'missing', aiReady(aiSettings))}</p>
@@ -507,7 +582,7 @@
       <Button size="s" onclick={askAi} disabled={aiBusy}><Sparkles size={16} /> {aiBusy ? m.t.asking : m.t.explain}</Button>
       <Button size="s" variant="ghost" onclick={() => askInChat(m.t.chatQ(word, sentence))}><Bot size={16} /> {m.t.askChat}</Button>
     {:else}
-      <a class="small muted setup" href="#/settings#ai">{m.t.setupAi}</a>
+      <a class="small muted setup" href="#/settings/ai">{m.t.setupAi}</a>
     {/if}
   </div>
 

@@ -59,6 +59,30 @@ Then put `storePassword`, `keyPassword`, `keyAlias=upload` and `storeFile` into 
 - **Privacy policy:** required by the stores. Content: ANY-thing collects no data; projects stay on the device; the optional AI helper sends the chosen word and sentence to the service the user configured.
 - **Name:** don't use "Anki" in the app name or store texts; naming the copy format "for Anki / Excel" is fine.
 
+## Free AI for everyone (Cloudflare Worker, `server/ai/`)
+
+The chat, "Explain in context" and word details for languages without an offline dictionary need an AI model. GitHub Pages only serves files, so a small server answers instead: a Cloudflare Worker that calls Workers AI (model `@cf/qwen/qwen3-30b-a3b-fp8`, set in `server/ai/wrangler.toml`). Users need no account and no key.
+
+**It stays free:** on Cloudflare's free plan there is no way to be charged. Workers AI includes 10 000 "neurons" per day (roughly 800 chat answers or 1 400 word lookups with this model); when they are used up, answers fail with "used up for today" until 00:00 UTC. The free plan also allows 100 000 Worker requests per day. Never add a payment method if you want to be sure.
+
+**Protection:** only the websites in `ALLOWED_ORIGINS` are answered, requests are size-limited (24 messages, 16 000 characters, 1 024 answer tokens), and one address may ask 12 times per minute. Nothing is stored or logged by the Worker. Answers seen once are kept in the user's browser, so the same word is not asked again.
+
+**Set up once:**
+1. Create a free account at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up) (email and password, no credit card).
+2. In a terminal, in the repository folder:
+   ```
+   cd server/ai
+   npx wrangler login
+   npx wrangler deploy
+   ```
+   `login` opens the browser to allow Wrangler (Cloudflare's tool) access to the account. `deploy` prints the address, e.g. `https://anything-ai.<your-name>.workers.dev`. If it complains about `ratelimits`, remove that block from `wrangler.toml` and deploy again.
+3. Put the address into `app/anything-ai.json` (`{ "url": "https://anything-ai.<your-name>.workers.dev" }`), commit and push. The next Pages build uses it: the AI is the default for everyone, and the Content Security Policy allows exactly that address.
+4. With your own domain, add it to `ALLOWED_ORIGINS` in `wrangler.toml` and run `npx wrangler deploy` again.
+
+Usage is visible in the Cloudflare dashboard under *Workers AI*. To change the model, edit `MODEL` and deploy again; the free models and their cost are listed on Cloudflare's [pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+
+Chrome and Edge also have a built-in translator (Translator API, on the device, free): the word panel uses it first for a quick translation where the browser offers it.
+
 ## Licences
 
 - **ANY-thing:** MPL-2.0 (see [architecture.md](architecture.md#decisions), decision D8). Compatible with all stores.
@@ -74,7 +98,7 @@ Then put `storePassword`, `keyPassword`, `keyAlias=upload` and `storeFile` into 
 | Custom domain (optional) | ~10–15 €/year |
 | Google Play | 25 USD once |
 | Apple Developer Program | 99 USD/year |
-| Servers | none |
+| AI server (Cloudflare Workers free plan) | free (no billing possible on the free plan) |
 
 ## Planned: self-hosting (`anything-server`)
 
