@@ -3,12 +3,17 @@
 // Builds the Chinese ↔ German dictionary used by language projects:
 //   HanDeDict (Chinese–German, CC BY-SA 3.0)  → meanings, word types, examples
 //   CC-CEDICT (Chinese–English, CC BY-SA 4.0) → words HanDeDict does not have
+//   german-nouns (German Wiktionary, CC BY-SA 4.0) → gender, plural and genitive of nouns
+//
+// All Chinese text is simplified: cross-references like 蘇州碼子|苏州码子[su1 zhou1 ma3 zi5]
+// become 苏州码子 (sū zhōu mǎ zǐ), and traditional-only characters are converted.
 //
 //   node scripts/build-dict.mjs            download sources if missing, then build
 //   node scripts/build-dict.mjs --refresh  download fresh sources
 //
 // Sources go to dict-src/ and the result to app/public/dict/ (both git-ignored).
-// Output: zh-de-1.json (common words: loaded first, ~1.5 MB gzip) and zh-de-2.json (all other
+// Output: de-nouns.json { v, built, n: [[lemma, gender m|f|n, plural, genitive], ...] } (nouns
+// used in the German meanings), zh-de-1.json (common words: loaded first, ~1.5 MB gzip) and zh-de-2.json (all other
 // entries, loaded in the background), each { v, built, sources, part, e: [[simp, trad, pinyin, senses, en, uses], ...] }
 //   trad   "" when equal to simp
 //   pinyin with tone marks, syllables separated by spaces
@@ -45,7 +50,89 @@ const SOURCES = {
     license: 'CC BY-SA 4.0',
     home: 'https://www.mdbg.net/chinese/dictionary?page=cc-cedict',
   },
+  nouns: {
+    file: 'nouns.csv',
+    url: 'https://raw.githubusercontent.com/gambolputty/german-nouns/main/german_nouns/nouns.csv',
+    name: 'German nouns from Wiktionary (german-nouns)',
+    license: 'CC BY-SA 4.0',
+    home: 'https://github.com/gambolputty/german-nouns',
+  },
 };
+
+// ------------------------------------------------------------------ simplified Chinese
+
+/** Traditional-only characters → simplified, from CC-CEDICT's trad/simp columns.
+ *  Characters that CC-CEDICT also writes as simplified (干, 后 …) are left alone. */
+function traditionalMap(pairs) {
+  const simp = new Set();
+  for (const [, s] of pairs) for (const c of s) simp.add(c);
+  const map = new Map();
+  for (const [trad, s] of pairs) {
+    const t = [...trad];
+    const sc = [...s];
+    if (t.length === sc.length) t.forEach((c, k) => c !== sc[k] && !simp.has(c) && !map.has(c) && map.set(c, sc[k]));
+  }
+  return map;
+}
+
+/** Simplified text only: references "TRAD|SIMP[pin1 yin1]" → "SIMP (pīn yīn)". */
+function simplify(text, map) {
+  if (!text) return text;
+  return text
+    .replace(/([^\s|[\],;/()]+)\|([^\s|[\],;/()]+)\[([^\]]*)\]/g, (_, t, simp, pin) => `${simp} (${marks(pin)})`)
+    .replace(/([\p{Script=Han}]+)\[([a-zA-Z:]+[1-5](?: [a-zA-Z:]+[1-5])*)\]/gu, (_, han, pin) => `${han} (${marks(pin)})`)
+    .replace(/\p{Script=Han}/gu, (c) => map.get(c) ?? c);
+}
+
+// ------------------------------------------------------------------ German nouns
+
+/** One CSV line (fields may be quoted). */
+function csvFields(line) {
+  const out = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quoted) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cur += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+
+/** Gender, plural and genitive for the nouns in `wanted` (German Wiktionary). */
+async function nouns(file, wanted) {
+  const rl = createInterface({ input: createReadStream(file), crlfDelay: Infinity });
+  let col = null;
+  const found = new Map();
+  for await (const line of rl) {
+    const f = csvFields(line);
+    if (!col) {
+      col = Object.fromEntries(f.map((name, i) => [name, i]));
+      continue;
+    }
+    const lemma = f[col.lemma];
+    if (!lemma || !wanted.has(lemma) || found.get(lemma)?.plain) continue;
+    // Nouns, not places or people's names of the same spelling ("die Sonne" is listed as
+    // Eigenname + Substantiv: used when there is no plain noun row).
+    const pos = f[col.pos].split(',');
+    if (!pos.includes('Substantiv') || pos.some((p) => /Toponym|Nachname|Vorname/.test(p))) continue;
+    const plain = !pos.includes('Eigenname');
+    if (found.has(lemma) && !plain) continue;
+    const pick = (name) => f[col[name]] || f[col[`${name} 1`]] || '';
+    const gender = pick('genus');
+    if (!/^[mfn]$/.test(gender)) continue;
+    // "des Hundes" rather than "des Hunds" when both are listed.
+    const gen = [f[col['genitiv singular']], f[col['genitiv singular*']]].find((g) => g?.endsWith('es')) || pick('genitiv singular');
+    found.set(lemma, { plain, row: [lemma, gender, pick('nominativ plural'), gen] });
+  }
+  return [...found.values()].map((x) => x.row).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
 
 // ------------------------------------------------------------------ pinyin
 
@@ -157,12 +244,21 @@ async function main() {
   }
 
   let ced = 0;
+  // Old and variant forms of characters (鎭 for 镇, 戶 for 户): not modern simplified Chinese.
+  const variants = new Set();
+  const proper = new Set(); // characters with a meaning of their own in some line
+  const pairs = []; // [trad, simp] of every CC-CEDICT line: CC-CEDICT decides what is simplified
   for await (const line of lines(files.cedict)) {
     const m = LINE.exec(line);
     if (!m) continue;
     const [, trad, simp, pin, body] = m;
-    if (covered.has(simp)) continue;
     const defs = body.split('/').map((d) => d.trim()).filter(Boolean);
+    pairs.push([trad, simp]);
+    if ([...simp].length === 1 && defs.length) {
+      if (defs.every((d) => /^(old |archaic |ancient |Japanese )?variant of|^old form of/i.test(d))) variants.add(simp);
+      else proper.add(simp);
+    }
+    if (covered.has(simp)) continue;
     if (!defs.length || isVariantOnly(defs)) continue;
     // Keep the download small: skip names (capitalised pinyin) and long rare compounds.
     if (/^[A-Z]/.test(pin) || [...simp].length > 4) continue;
@@ -170,20 +266,58 @@ async function main() {
     ced++;
   }
 
-  // A rough word frequency: occurrences in all example sentences (common words appear
-  // in many). Ranks readings (的 de before dì) and German lookups (快 before 侚).
+  // Drop words written with variant characters.
+  for (const c of proper) variants.delete(c);
+  for (let i = entries.length - 1; i >= 0; i--) if ([...entries[i][0]].some((c) => variants.has(c))) entries.splice(i, 1);
+
+  // Simplified Chinese only, also inside German and English meanings and examples.
+  // A headword written in traditional characters is converted (or dropped when the
+  // simplified word is listed anyway).
+  const t2s = traditionalMap(pairs);
+  const heads = new Set(entries.map((e) => e[0]));
+  for (let k = entries.length - 1; k >= 0; k--) {
+    const e = entries[k];
+    if (![...e[0]].some((c) => t2s.has(c))) continue;
+    const simp = [...e[0]].map((c) => t2s.get(c) ?? c).join('');
+    if (heads.has(simp)) entries.splice(k, 1);
+    else {
+      e[1] ||= e[0];
+      e[0] = simp;
+      heads.add(simp);
+    }
+  }
+  for (const e of entries) {
+    for (const sense of e[3]) {
+      sense[0] = simplify(sense[0], t2s);
+      sense[2] = sense[2].map(([zh, de]) => [simplify(zh, t2s), de]);
+    }
+    e[4] = simplify(e[4], t2s);
+  }
+
+  // Articles and plurals for the nouns that appear in the German meanings.
+  const wanted = new Set();
+  for (const e of entries) for (const sense of e[3]) for (const w of sense[0].match(/\p{Lu}[\p{L}-]+/gu) ?? []) wanted.add(w);
+  const nounList = await nouns(files.nouns, wanted);
+  await writeFile(join(outDir, 'de-nouns.json'), JSON.stringify({ v: 1, built: new Date().toISOString(), n: nounList }));
+  console.log(`Nouns: ${nounList.length} with gender (of ${wanted.size} capitalised words in the meanings)`);
+
+  // A rough word frequency: how often the word occurs in all example sentences, split
+  // into words by longest match (今天 counts for 今天, not for 今 and 天). Ranks readings
+  // (的 de before dì) and German lookups (今天 before 今 for "heute").
   const uses = new Map(entries.map((e) => [e[0], 0]));
   for (const e of entries) {
     for (const s of e[3]) {
       for (const [zh] of s[2]) {
         const chars = [...zh];
-        for (let i = 0; i < chars.length; i++) {
-          let w = '';
-          for (let j = i; j < Math.min(chars.length, i + 6); j++) {
-            w += chars[j];
-            const n = uses.get(w);
-            if (n !== undefined) uses.set(w, n + 1);
+        for (let i = 0; i < chars.length; ) {
+          let len = 1;
+          for (let j = Math.min(chars.length, i + 6); j > i + 1; j--) {
+            if (uses.has(chars.slice(i, j).join(''))) { len = j - i; break; }
           }
+          const w = chars.slice(i, i + len).join('');
+          const n = uses.get(w);
+          if (n !== undefined) uses.set(w, n + 1);
+          i += len;
         }
       }
     }
@@ -210,7 +344,9 @@ async function main() {
       ...sources.map((s) => `  ${s.name} — ${s.license} — ${s.home}`),
       '',
       'Changes: entries merged, pinyin converted to tone marks, word types and examples',
-      'extracted, entries without German meanings taken from CC-CEDICT (English).',
+      'extracted, entries without German meanings taken from CC-CEDICT (English),',
+      'Chinese text converted to simplified characters; de-nouns.json keeps gender, plural',
+      'and genitive of the nouns used in the meanings.',
       'The derived data is shared under the same licence (CC BY-SA).',
       '',
     ].join('\n'),

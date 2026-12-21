@@ -3,6 +3,7 @@
 // cached by the browser / service worker, so later loads work offline.
 
 import * as Comlink from 'comlink';
+import { untrack } from 'svelte';
 import type { Lookup } from './dict';
 import type { DictApi, DictInfo } from './dict.worker';
 import type { Token } from './segment';
@@ -64,20 +65,31 @@ function reset(e: Error): void {
 /** No progress for this long while loading: treat as failed (offer "Try again"). */
 const STALL_MS = 45_000;
 
-/** Start loading the dictionary (no-op if loading or loaded). */
-export function loadDictionary(): Promise<void> {
-  if (dictionary.status === 'loading' || dictionary.status === 'ready') return Promise.resolve();
+/** Start loading the dictionary (no-op if loading or loaded). Automatic calls do not
+ *  retry after a failure (a crashing worker would otherwise restart forever); the
+ *  "Try again" buttons pass `{ retry: true }`. Never tracked by an effect. */
+export function loadDictionary(opts: { retry?: boolean } = {}): Promise<void> {
+  return untrack(() => start(opts.retry ?? false));
+}
+
+/** The load in progress: callers that need the dictionary can wait for it. */
+let current: Promise<void> = Promise.resolve();
+
+function start(retry: boolean): Promise<void> {
+  if (dictionary.status === 'loading' || dictionary.status === 'ready') return current;
+  if (!retry && (dictionary.status === 'error' || dictionary.status === 'missing')) return Promise.resolve();
   dictionary.status = 'loading';
   dictionary.bytes = 0;
   const v = __DICT_VERSION__ ? `?v=${__DICT_VERSION__}` : '';
   const files = PARTS.length ? PARTS.map((p) => p.file) : ['zh-de-1.json'];
   const urls = files.map((file) => new URL(`dict/${file}${v}`, document.baseURI).href);
+  const nounsUrl = new URL(`dict/de-nouns.json${v}`, document.baseURI).href;
   let last = Date.now();
   const watch = setInterval(() => {
     if (dictionary.status === 'loading' && Date.now() - last > STALL_MS) reset(new Error('stalled'));
   }, 5000);
   const failed = new Promise<never>((_, reject) => (failLoad = reject));
-  return Promise.race([
+  return (current = Promise.race([
     worker().load(
       urls,
       Comlink.proxy((part: number, n: number) => {
@@ -89,6 +101,7 @@ export function loadDictionary(): Promise<void> {
         // Entry count with all parts (load() returns at once when loaded).
         if (ok) void api?.load(urls).then((info) => (dictionary.info = info));
       }),
+      nounsUrl,
     ),
     failed,
   ])
@@ -104,7 +117,7 @@ export function loadDictionary(): Promise<void> {
       const msg = e instanceof Error ? e.message : String(e);
       dictionary.status = msg === 'missing' ? 'missing' : 'error';
       dictionary.error = msg;
-    });
+    }));
 }
 
 export function tokenize(text: string, lang: string): Promise<Token[]> {

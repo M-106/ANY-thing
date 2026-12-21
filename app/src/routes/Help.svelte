@@ -26,7 +26,7 @@
           '<strong>Words</strong> lists every marked word. Filter by status or text, copy them (plain text, Markdown, or tab-separated for Anki and Excel), or press <em>Make card</em> to study a word.',
           '<strong>Reading adds cards too:</strong> in a word’s details, <em>Make card</em> turns it into a flashcard in the chosen deck — with meaning, pronunciation and the sentence from your text. It then comes up when you study, like any word you added by hand.',
           'The Chinese ↔ German dictionary is built in. The first time, a small part with the common words loads (about 1.5 MB, a few seconds); the rest follows in the background. After that it works offline. You don’t have to download anything yourself — the project page shows when it is ready.',
-          'German verbs show their <strong>base form, simple past and past participle</strong> (e.g. <em>gehen · ging · ist gegangen</em>), also when you tap a form like <em>ging</em> or <em>aufgestanden</em>. A card made from a verb includes them.',
+          'German verbs show their <strong>base form, simple past and past participle</strong> (e.g. <em>gehen · ging · ist gegangen</em>), also when you tap a form like <em>ging</em> or <em>aufgestanden</em>; <em>All tenses</em> shows every person in Präsens, Präteritum, Perfekt, Plusquamperfekt and Futur I. German nouns show their <strong>article, genitive and plural</strong> (<em>der Hund, des Hundes, die Hunde</em>). Cards made from them include these forms. Chinese is shown in simplified characters only.',
         ] },
         { id: 'review', title: 'Studying and the four buttons', body: [
           'Look at the card, try to remember the answer, then press <em>Show answer</em> and be honest:',
@@ -80,7 +80,7 @@
           '<strong>Wörter</strong> listet alle markierten Wörter. Filtere nach Status oder Text, kopiere sie (Text, Markdown oder mit Tabs getrennt für Anki und Excel) oder drücke <em>Karte erstellen</em>, um ein Wort zu lernen.',
           '<strong>Lesen fügt auch Karten hinzu:</strong> In den Wortdetails macht <em>Karte erstellen</em> das Wort zu einer Karteikarte im gewählten Stapel – mit Bedeutung, Aussprache und dem Satz aus deinem Text. Sie kommt dann beim Lernen dran, wie jedes Wort, das du von Hand hinzufügst.',
           'Das Wörterbuch Chinesisch ↔ Deutsch ist eingebaut. Beim ersten Mal lädt ein kleiner Teil mit den häufigen Wörtern (etwa 1,5 MB, ein paar Sekunden), der Rest folgt im Hintergrund. Danach funktioniert es offline. Du musst nichts selbst herunterladen – die Projektseite zeigt, wann es bereit ist.',
-          'Deutsche Verben zeigen <strong>Grundform, Präteritum und Partizip II</strong> (z. B. <em>gehen · ging · ist gegangen</em>), auch wenn du auf eine Form wie <em>ging</em> oder <em>aufgestanden</em> tippst. Eine Karte aus einem Verb enthält sie.',
+          'Deutsche Verben zeigen <strong>Grundform, Präteritum und Partizip II</strong> (z. B. <em>gehen · ging · ist gegangen</em>), auch wenn du auf eine Form wie <em>ging</em> oder <em>aufgestanden</em> tippst; <em>Alle Zeitformen</em> zeigt jede Person in Präsens, Präteritum, Perfekt, Plusquamperfekt und Futur I. Deutsche Nomen zeigen <strong>Artikel, Genitiv und Mehrzahl</strong> (<em>der Hund, des Hundes, die Hunde</em>). Karten daraus enthalten diese Formen. Chinesisch wird nur in vereinfachten Schriftzeichen angezeigt.',
         ] },
         { id: 'review', title: 'Lernen und die vier Knöpfe', body: [
           'Schau dir die Karte an, versuche dich an die Antwort zu erinnern, drücke dann <em>Antwort zeigen</em> und sei ehrlich:',
@@ -134,7 +134,7 @@
           '<strong>词语</strong>列出所有标记过的词。可按状态或文本筛选、复制（纯文本、Markdown，或用于 Anki 和 Excel 的制表符分隔格式），或点击<em>制作卡片</em>来学习某个词。',
           '<strong>阅读也能添加卡片：</strong>在词语详情中点<em>制作卡片</em>，这个词就会成为所选卡组中的一张卡片——带有释义、发音和你文本中的句子。学习时它会像手动添加的词语一样出现。',
           '内置汉语 ↔ 德语词典。第一次使用时会先加载常用词部分（约 1.5 MB，几秒钟），其余部分在后台继续加载。之后可离线使用。你不需要自己下载任何东西——项目页面会显示词典何时就绪。',
-          '德语动词会显示<strong>原形、过去式和第二分词</strong>（例如 <em>gehen · ging · ist gegangen</em>），即使你点的是 <em>ging</em> 或 <em>aufgestanden</em> 这样的变化形式。用动词制作的卡片也会包含这些形式。',
+          '德语动词会显示<strong>原形、过去式和第二分词</strong>（例如 <em>gehen · ging · ist gegangen</em>），即使你点的是 <em>ging</em> 或 <em>aufgestanden</em> 这样的变化形式；<em>所有时态</em>会显示现在时、过去时、现在完成时、过去完成时和第一将来时的全部人称。德语名词会显示<strong>冠词、第二格和复数</strong>（<em>der Hund, des Hundes, die Hunde</em>）。用它们制作的卡片也会包含这些形式。中文只显示简体字。',
         ] },
         { id: 'review', title: '学习和四个按钮', body: [
           '看卡片，试着回想答案，然后点<em>显示答案</em>，诚实地选择：',

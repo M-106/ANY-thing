@@ -5,7 +5,7 @@
 //   dependencies of anything-wasm for wasm32 only).
 // - npm packages whose code ends up in the bundle (the Vite plugin in app/vite.config.ts
 //   passes the package folders it saw).
-// - The dictionary data (HanDeDict, CC-CEDICT), when it is part of the build.
+// - The dictionary data (HanDeDict, CC-CEDICT, german-nouns), when it is part of the build.
 //
 // The build writes the result to dist/licenses.txt, linked from Settings.
 // Usage on its own: node scripts/notices.mjs [out-file]   (Rust crates only, for a quick look)
@@ -125,7 +125,7 @@ export function render(packages, { dictionary = false } = {}) {
     lines.push(
       '',
       '################################################################################',
-      'Dictionary data (dict/zh-de-1.json, dict/zh-de-2.json)',
+      'Dictionary data (dict/zh-de-1.json, dict/zh-de-2.json, dict/de-nouns.json)',
       '################################################################################',
       '',
       'Derived from HanDeDict (https://handedict.zydeo.net/), licensed under',
@@ -133,7 +133,13 @@ export function render(packages, { dictionary = false } = {}) {
       'and CC-CEDICT (https://www.mdbg.net/chinese/dictionary?page=cc-cedict), licensed under',
       'Creative Commons Attribution-ShareAlike 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).',
       'The derived file is shared under the same licences. Changes: converted to JSON,',
-      'tone marks instead of tone numbers, word types and examples split out, entries merged.',
+      'tone marks instead of tone numbers, word types and examples split out, entries merged,',
+      'Chinese text converted to simplified characters.',
+      '',
+      'German noun genders, plurals and genitives (dict/de-nouns.json) are derived from',
+      'german-nouns (https://github.com/gambolputty/german-nouns), compiled from the German',
+      'Wiktionary (https://de.wiktionary.org/), licensed under Creative Commons',
+      'Attribution-ShareAlike 4.0. Changes: only the nouns used in the dictionary are kept.',
       '',
     );
   }

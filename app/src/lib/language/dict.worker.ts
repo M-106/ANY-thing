@@ -3,7 +3,7 @@
 // Texts are segmented here too, so splitting Chinese can use the dictionary.
 
 import * as Comlink from 'comlink';
-import { Dictionary, type DictData, type Lookup } from './dict';
+import { Dictionary, type DictData, type Lookup, type NounRow } from './dict';
 import { tokenize, type Token } from './segment';
 
 let dict: Dictionary | null = null;
@@ -44,11 +44,16 @@ const api = {
    * Load the parts in order (cached by the service worker). Resolves as soon as the first
    * part — the common words — is ready; `onFull` is called when all parts are in.
    */
-  async load(urls: string[], onProgress?: (part: number, bytes: number) => void, onFull?: (ok: boolean) => void): Promise<DictInfo> {
+  async load(urls: string[], onProgress?: (part: number, bytes: number) => void, onFull?: (ok: boolean) => void, nounsUrl?: string): Promise<DictInfo> {
     if (!dict) {
       loading ??= (async () => {
+        // German noun genders come along (small); a build without them still works.
+        const nouns = nounsUrl
+          ? fetch(nounsUrl).then((r) => (r.ok ? (r.json() as Promise<{ n: NounRow[] }>) : null), () => null)
+          : Promise.resolve(null);
         const first = await fetchJson(urls[0]!, (n) => onProgress?.(0, n));
         const d = new Dictionary(first);
+        d.addNouns((await nouns)?.n ?? []);
         dict = d;
         // The rest in the background; lookups already work with the common words.
         // Added to the same dictionary (no second copy in memory).

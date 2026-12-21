@@ -82,6 +82,8 @@ export interface VerbForms {
   participle: string;
   /** Auxiliary for the perfect tense. */
   aux: 'haben' | 'sein';
+  /** Separable prefix ("auf" in aufstehen), if any. */
+  prefix?: string;
 }
 
 const isInfinitive = (w: string) => /^[a-zäöüß]{3,}(en|ern|eln)$/.test(w) || w === 'tun' || w === 'sein';
@@ -123,7 +125,7 @@ function forms(inf: string): VerbForms | null {
     // Only known roots: "antworten" is not an- + "tworten".
     const known = !!IRREGULAR[rest] || REGULAR_ROOTS.has(rest) || INSEPARABLE.some((i) => rest.startsWith(i) && !!IRREGULAR[rest.slice(i.length)]);
     const r = known ? base(rest) : null;
-    if (r) return { infinitive: inf, past: `${r.past} ${pre}`, participle: pre + r.participle, aux: r.aux };
+    if (r) return { infinitive: inf, past: `${r.past} ${pre}`, participle: pre + r.participle, aux: r.aux, prefix: pre };
   }
   const r = base(inf);
   return r && { infinitive: inf, ...r };
@@ -211,4 +213,92 @@ export function verbOf(word: string, isVerb?: (infinitive: string) => boolean): 
 /** "ging · ist gegangen" (for cards and copies). */
 export function verbLine(v: VerbForms): string {
   return `${v.past} · ${v.aux === 'sein' ? 'ist' : 'hat'} ${v.participle}`;
+}
+
+// ------------------------------------------------------------------ tenses
+
+export const PERSONS = ['ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie'] as const;
+
+/** Verbs with their own present tense. */
+const PRESENT_FULL: Record<string, string> = {
+  sein: 'bin bist ist sind seid sind', haben: 'habe hast hat haben habt haben', werden: 'werde wirst wird werden werdet werden',
+  wissen: 'weiß weißt weiß wissen wisst wissen', tun: 'tue tust tut tun tut tun',
+  können: 'kann kannst kann können könnt können', müssen: 'muss musst muss müssen müsst müssen',
+  wollen: 'will willst will wollen wollt wollen', mögen: 'mag magst mag mögen mögt mögen',
+  dürfen: 'darf darfst darf dürfen dürft dürfen', sollen: 'soll sollst soll sollen sollt sollen',
+};
+
+/** Vowel change in the present (du, er): geben → gibst, gibt; fahren → fährst, fährt. */
+const PRESENT_CHANGE: Record<string, [string, string]> = Object.fromEntries(
+  `geben gibst gibt|sehen siehst sieht|nehmen nimmst nimmt|essen isst isst|lesen liest liest|sprechen sprichst spricht
+  |helfen hilfst hilft|treffen triffst trifft|werfen wirfst wirft|sterben stirbst stirbt|vergessen vergisst vergisst
+  |brechen brichst bricht|stehlen stiehlst stiehlt|empfehlen empfiehlst empfiehlt|befehlen befiehlst befiehlt
+  |messen misst misst|fressen frisst frisst|treten trittst tritt|stechen stichst sticht|werben wirbst wirbt
+  |verderben verdirbst verdirbt|geschehen geschiehst geschieht|gelten giltst gilt|fahren fährst fährt
+  |schlafen schläfst schläft|tragen trägst trägt|fallen fällst fällt|halten hältst hält|lassen lässt lässt
+  |laufen läufst läuft|waschen wäschst wäscht|wachsen wächst wächst|schlagen schlägst schlägt|graben gräbst gräbt
+  |laden lädst lädt|braten brätst brät|raten rätst rät|blasen bläst bläst|fangen fängst fängt|backen bäckst bäckt
+  |stoßen stößt stößt`
+    .split('|')
+    .map((l) => l.trim().split(/\s+/))
+    .map(([inf, du, er]) => [inf!, [du!, er!]]),
+);
+
+function present(root: string): string[] {
+  const full = PRESENT_FULL[root];
+  if (full) return full.split(' ');
+  let change = PRESENT_CHANGE[root];
+  if (!change) {
+    const pre = INSEPARABLE.find((p) => root.startsWith(p) && PRESENT_CHANGE[root.slice(p.length)]);
+    if (pre) change = PRESENT_CHANGE[root.slice(pre.length)]!.map((x) => pre + x) as [string, string];
+  }
+  let forms: string[];
+  if (root.endsWith('eln')) {
+    const st = root.slice(0, -1);
+    forms = [`${root.slice(0, -3)}le`, `${st}st`, `${st}t`, root, `${st}t`, root];
+  } else if (root.endsWith('ern')) {
+    const st = root.slice(0, -1);
+    forms = [`${st}e`, `${st}st`, `${st}t`, root, `${st}t`, root];
+  } else {
+    const st = root.slice(0, -2);
+    const e = /[td]$/.test(st) || /[^lrmnh][mn]$/.test(st) ? 'e' : '';
+    const du = e ? 'est' : /(s|ß|z|x)$/.test(st) ? 't' : 'st';
+    forms = [`${st}e`, st + du, `${st}${e}t`, root, `${st}${e}t`, root];
+  }
+  if (change) [forms[1], forms[2]] = change;
+  return forms;
+}
+
+function simplePast(stem: string): string[] {
+  // lernte, brachte, wurde: weak endings; ging, fand, las: strong endings.
+  if (stem.endsWith('e')) return [stem, `${stem}st`, stem, `${stem}n`, `${stem}t`, `${stem}n`];
+  const e = /[td]$/.test(stem) ? 'e' : '';
+  const du = e || /(s|ß|z)$/.test(stem) ? 'est' : 'st';
+  return [stem, stem + du, stem, `${stem}en`, `${stem}${e}t`, `${stem}en`];
+}
+
+export interface Tenses {
+  present: string[];
+  past: string[];
+  perfect: string[];
+  pastPerfect: string[];
+  future: string[];
+}
+
+/** All six persons in five tenses (Präsens, Präteritum, Perfekt, Plusquamperfekt, Futur I). */
+export function tenses(v: VerbForms): Tenses {
+  const pre = v.prefix ? ` ${v.prefix}` : '';
+  const root = v.prefix ? v.infinitive.slice(v.prefix.length) : v.infinitive;
+  const stem = v.prefix ? v.past.slice(0, -pre.length) : v.past;
+  const aux = v.aux === 'sein' ? 'sein' : 'haben';
+  const auxNow = present(aux);
+  const auxPast = simplePast(aux === 'sein' ? 'war' : 'hatte');
+  const will = present('werden');
+  return {
+    present: present(root).map((f) => f + pre),
+    past: simplePast(stem).map((f) => f + pre),
+    perfect: auxNow.map((a) => `${a} ${v.participle}`),
+    pastPerfect: auxPast.map((a) => `${a} ${v.participle}`),
+    future: will.map((w) => `${w} ${v.infinitive}`),
+  };
 }

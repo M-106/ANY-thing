@@ -119,7 +119,7 @@
   // Tokenize when the text arrives, and again once the dictionary is there (better Chinese words).
   $effect(() => {
     const t = text;
-    void dictionary.status;
+    void (dictionary.status === 'ready');
     if (!t) return;
     void tokenize(t.body, t.lang || langs.target).then((tk) => {
       if (t !== text) return;
@@ -300,7 +300,7 @@
           {#if counts.hard}<span class="lg s-hard">{m.t.difficult(counts.hard)}</span>{/if}
           {#if dictionary.status === 'loading'}<span>{m.t.dictLoading}{dictPercent() ? ` ${dictPercent()} %` : ''}…</span>{/if}
           {#if dictionary.status === 'missing'}<span>{m.t.noDict}</span>{/if}
-          {#if dictionary.status === 'error'}<button type="button" class="link" onclick={() => void loadDictionary()}>{m.t.dictFailed}</button>{/if}
+          {#if dictionary.status === 'error'}<button type="button" class="link" onclick={() => void loadDictionary({ retry: true })}>{m.t.dictFailed}</button>{/if}
         </div>
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

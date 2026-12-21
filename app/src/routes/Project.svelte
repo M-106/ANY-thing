@@ -612,7 +612,7 @@
           {#if dictionary.status === 'loading'}{dictPercent() ? m.t.dictLoadingP(dictPercent()) : m.t.dictLoadingS}
           {:else if dictionary.status === 'ready'}{m.t.dictReady}
           {:else if dictionary.status === 'missing'}{m.t.dictMissing}
-          {:else if dictionary.status === 'error'}{m.t.dictFailed} <button type="button" class="link" onclick={() => void loadDictionary()}>{m.t.dictRetry}</button>{/if}
+          {:else if dictionary.status === 'error'}{m.t.dictFailed} <button type="button" class="link" onclick={() => void loadDictionary({ retry: true })}>{m.t.dictRetry}</button>{/if}
         </p>
       {/if}
     {/if}

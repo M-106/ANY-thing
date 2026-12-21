@@ -212,7 +212,7 @@
       {#if dictionary.status === 'loading'}
         <p class="muted small center">{m.t.dictLoading}{dictPercent() ? ` · ${dictPercent()} %` : m.t.dictOnce(DICT_DOWNLOAD_MB)}…</p>
       {:else if dictionary.status === 'error'}
-        <p class="small center">{m.t.dictError} <button type="button" class="link" onclick={() => void loadDictionary()}>{m.t.retry}</button></p>
+        <p class="small center">{m.t.dictError} <button type="button" class="link" onclick={() => void loadDictionary({ retry: true })}>{m.t.retry}</button></p>
       {/if}
     </form>
 

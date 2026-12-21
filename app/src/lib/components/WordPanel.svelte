@@ -17,7 +17,8 @@
   import { aiReady, explain, loadAi, type Explanation } from '../language/ai';
   import { copyText, formatWords } from '../language/copy';
   import { germanKeys, isWordType, summarize, type Lookup } from '../language/dict';
-  import { verbLine, verbOf } from '../language/german';
+  import { PERSONS, tenses, verbLine, verbOf } from '../language/german';
+  import { ARTICLE } from '../language/dict';
   import { posName, posText } from '../language/wordtype';
   import { dictionary, dictPercent, loadDictionary, lookup } from '../language/dictionary.svelte';
   import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../language/project';
@@ -46,6 +47,13 @@
       vInf: 'Base form',
       vPast: 'Simple past',
       vPart: 'Past participle',
+      allTenses: 'All tenses',
+      tenseNames: ['Present', 'Simple past', 'Present perfect', 'Past perfect', 'Future'],
+      noun: 'Noun',
+      nSing: 'Singular',
+      nGen: 'Genitive',
+      nPl: 'Plural',
+      noPlural: 'no plural',
       noteOptional: 'Your own note (optional)',
       waitDict: 'Waiting for the dictionary…',
       noDict: (missing: boolean, ai: boolean) =>
@@ -86,6 +94,13 @@
       vInf: 'Grundform',
       vPast: 'Präteritum',
       vPart: 'Partizip II',
+      allTenses: 'Alle Zeitformen',
+      tenseNames: ['Präsens', 'Präteritum', 'Perfekt', 'Plusquamperfekt', 'Futur I'],
+      noun: 'Nomen',
+      nSing: 'Einzahl',
+      nGen: 'Genitiv',
+      nPl: 'Mehrzahl',
+      noPlural: 'keine Mehrzahl',
       noteOptional: 'Eigene Notiz (optional)',
       waitDict: 'Warte auf das Wörterbuch…',
       noDict: (missing, ai) =>
@@ -135,6 +150,13 @@
       vInf: '原形',
       vPast: '过去式',
       vPart: '第二分词',
+      allTenses: '所有时态',
+      tenseNames: ['现在时', '过去时', '现在完成时', '过去完成时', '第一将来时'],
+      noun: '名词',
+      nSing: '单数',
+      nGen: '第二格',
+      nPl: '复数',
+      noPlural: '无复数',
       noteOptional: '自己的备注（可选）',
       waitDict: '正在等待词典…',
       notePh: '例如：记忆窍门、在哪里看到的…',
@@ -219,6 +241,14 @@
       : verbOf(word, (inf) => !!result?.entries.some((e) => e.senses.some((s) => s.pos.includes('V') && germanKeys(s.text).includes(inf)))),
   );
 
+  // German nouns: article, genitive and plural (German Wiktionary data).
+  const noun = $derived(zh ? null : (result?.noun ?? null));
+  const nounLine = $derived(
+    noun ? [`${ARTICLE[noun.gender]} ${noun.lemma}`, noun.genitive ? `${noun.gender === 'f' ? 'der' : 'des'} ${noun.genitive}` : '', noun.plural && noun.plural !== '—' ? `die ${noun.plural}` : ''].filter(Boolean).join(', ') : '',
+  );
+  const conj = $derived(verb ? tenses(verb) : null);
+  let tense = $state(0);
+
   const posList = $derived(!zh ? [] : [...new Set((first?.senses ?? []).flatMap((s) => s.pos).filter(isWordType))].map(posName).slice(0, 4));
 
   // Saves run one after another, and each starts from the result of the one before:
@@ -292,7 +322,7 @@
         if (r) result = r;
       }
       const w = base();
-      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }, verb ? verbLine(verb) : ''), tags: ['reader'], deck: deckForNewNotes(p.projectId, p.decks) || null });
+      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }, verb ? verbLine(verb) : nounLine), tags: ['reader'], deck: deckForNewNotes(p.projectId, p.decks) || null });
       await save({ noteId: res.ids[0], status: w.status || 'learn', note }, m.t.cardCreated);
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
@@ -363,6 +393,29 @@
       <div><dt>{m.t.vPast}</dt><dd lang="de">{verb.past}</dd></div>
       <div><dt>{m.t.vPart}</dt><dd lang="de">{verb.aux === 'sein' ? 'ist' : 'hat'} {verb.participle}</dd></div>
     </dl>
+    {#if conj}
+      <details class="tenses">
+        <summary>{m.t.allTenses}</summary>
+        <div class="tense-tabs" role="group" aria-label={m.t.allTenses}>
+          {#each m.t.tenseNames as name, i (i)}
+            <button type="button" class:on={tense === i} aria-pressed={tense === i} onclick={() => (tense = i)}>{name}</button>
+          {/each}
+        </div>
+        <table lang="de">
+          <tbody>
+            {#each [conj.present, conj.past, conj.perfect, conj.pastPerfect, conj.future][tense]! as form, i (i)}
+              <tr><th scope="row">{PERSONS[i]}</th><td>{form}</td></tr>
+            {/each}
+          </tbody>
+        </table>
+      </details>
+    {/if}
+  {:else if noun}
+    <dl class="verb" aria-label={m.t.noun}>
+      <div><dt>{m.t.nSing}</dt><dd lang="de"><span class="art {noun.gender}">{ARTICLE[noun.gender]}</span> {noun.lemma}</dd></div>
+      <div><dt>{m.t.nGen}</dt><dd lang="de">{noun.genitive ? `${noun.gender === 'f' ? 'der' : 'des'} ${noun.genitive}` : '—'}</dd></div>
+      <div><dt>{m.t.nPl}</dt><dd lang="de">{noun.plural && noun.plural !== '—' ? `die ${noun.plural}` : m.t.noPlural}</dd></div>
+    </dl>
   {/if}
 
   <div class="status" role="group" aria-label={m.t.markWord}>
@@ -377,13 +430,12 @@
     {:else if dictionary.status !== 'ready'}
       <p class="muted">{m.t.noDict(dictionary.status === 'missing', aiReady(aiSettings))}</p>
     {:else if result && result.entries.length}
-      {#if !zh && !verb && result.found && result.found !== word.toLowerCase()}<p class="muted small">{m.t.dictForm} <strong>{result.found}</strong></p>{/if}
+      {#if !zh && !verb && !noun && result.found && result.found !== word.toLowerCase()}<p class="muted small">{m.t.dictForm} <strong>{result.found}</strong></p>{/if}
       {#each zh ? result.entries.slice(0, 3) : result.entries.slice(0, 6) as e, ei (ei)}
         <div class="entry">
           {#if !zh || result.entries.length > 1}
             <div class="ehead">
               <span class="ezh" lang="zh-CN">{e.simp}</span>
-              {#if e.trad !== e.simp}<span class="muted small" lang="zh-TW">{e.trad}</span>{/if}
               <span class="epin">{e.pinyin}</span>
               {#if canSpeak && !zh}<IconButton label={m.t.listenTo(e.simp)} onclick={() => speak(e.simp, 'zh-CN')}><Volume2 size={14} /></IconButton>{/if}
             </div>
@@ -498,6 +550,18 @@
   .verb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--surface-2); }
   .verb dt { font-size: .6875rem; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
   .verb dd { margin: 0; font-weight: 600; }
+  .art { font-weight: 700; }
+  .art.m { color: #2f6fd6; }
+  .art.f { color: #d03a6b; }
+  .art.n { color: #2e9a5b; }
+  .tenses { font-size: .875rem; margin-top: calc(-1 * var(--space-1)); }
+  .tenses summary { cursor: pointer; color: var(--text-muted); font-weight: 550; padding: 2px 0; }
+  .tense-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: var(--space-2) 0; }
+  .tense-tabs button { font: inherit; font-size: .75rem; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: inherit; cursor: pointer; }
+  .tense-tabs button.on { background: var(--accent-grad); border-color: transparent; color: var(--accent-contrast); }
+  .tenses table { border-collapse: collapse; width: 100%; }
+  .tenses th { text-align: left; font-weight: 400; color: var(--text-muted); padding: 2px var(--space-3) 2px 0; width: 7em; }
+  .tenses td { padding: 2px 0; font-weight: 600; }
   textarea { resize: vertical; font: inherit; font-weight: 400; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
   .setup { text-decoration: underline; }

@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
           // Drop older versions of this part only (other parts stay cached).
           for (const old of await cache.keys()) {
             const o = new URL(old.url);
-            if (o.pathname === url.pathname || !/zh-de-\d\.json$/.test(o.pathname)) await cache.delete(old);
+            if (o.pathname === url.pathname || !/(zh-de-\d|de-nouns)\.json$/.test(o.pathname)) await cache.delete(old);
           }
           await cache.put(req, res.clone());
         }

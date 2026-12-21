@@ -2,6 +2,7 @@
 // Chinese ↔ German dictionary (F-LANG-02), built by scripts/build-dict.mjs from HanDeDict
 // and CC-CEDICT. Pure logic: the dictionary worker loads the data and calls this.
 
+import { infinitiveOf } from './german';
 import { germanForms, hasHan, isChinese, tokenize, type Token } from './segment';
 
 /** Raw entry: [simp, trad, pinyin, senses, en, uses]; sense: [text, pos, examples[[zh, de]]]. */
@@ -24,6 +25,11 @@ export interface Entry {
   en: string;
 }
 
+/** German noun data (de-nouns.json, German Wiktionary): [lemma, gender, plural, genitive]. */
+export type NounRow = [string, 'm' | 'f' | 'n', string, string];
+export interface Noun { lemma: string; gender: 'm' | 'f' | 'n'; plural: string; genitive: string }
+export const ARTICLE = { m: 'der', f: 'die', n: 'das' } as const;
+
 export interface Lookup {
   query: string;
   /** The form that was found (e.g. "lernen" for "gelernt"); empty if nothing was found. */
@@ -31,6 +37,8 @@ export interface Lookup {
   entries: Entry[];
   /** Unknown Chinese words: their characters, looked up one by one. */
   parts: { word: string; entries: Entry[] }[];
+  /** A German noun: its gender, plural and genitive. */
+  noun?: Noun | null;
 }
 
 /** HanDeDict word types → short English labels; other codes are subject tags. */
@@ -71,9 +79,9 @@ function weight(r: RawEntry): number {
 /** German glosses usable as lookup keys: "sich etw. ansehen (V)" → "ansehen". */
 export function germanKeys(text: string): string[] {
   const keys: string[] = [];
-  for (const part of text.split(/[;,]/)) {
+  // Parentheses first: "(um das Subjekt, die Zeit … zu betonen)" holds no glosses.
+  for (const part of text.replace(/\([^)]*\)/g, ' ').split(/[;,]/)) {
     const k = part
-      .replace(/\([^)]*\)/g, ' ')
       // Unicode-aware word boundaries: \b would treat ü as a gap and cut "Brüder" to "brü".
       .replace(/(?<![\p{L}\p{M}])(sich|etw\.|jmdn\.|jmdm\.|jmds\.|jdn\.|jdm\.|der|die|das|ein|eine|zu)(?![\p{L}\p{M}])/giu, ' ')
       .replace(/[!?.…"„“]/g, ' ')
@@ -90,7 +98,10 @@ export class Dictionary {
   size: number;
   private readonly raw: RawEntry[];
   private readonly index = new Map<string, number[]>();
-  private german: Map<string, { i: number; s: number }[]> | null = null;
+  private german: Map<string, { i: number; s: number; p: number }[]> | null = null;
+  private readonly nouns = new Map<string, NounRow>();
+  /** Plural, dative plural and genitive → lemma (Häuser → Haus). */
+  private readonly nounForms = new Map<string, string>();
   private maxLen = 1;
 
   constructor(data: DictData) {
@@ -134,50 +145,100 @@ export class Dictionary {
 
   has = (word: string): boolean => this.index.has(word);
 
+  /** German noun genders and plurals (loaded with the first part). */
+  addNouns(rows: NounRow[]): void {
+    for (const r of rows) this.nouns.set(r[0], r);
+    for (const [lemma, , plural, genitive] of rows) {
+      const forms = [plural, plural && !/[ns]$/.test(plural) ? `${plural}n` : '', genitive];
+      for (const f of forms) if (f && f !== lemma && !this.nouns.has(f) && !this.nounForms.has(f)) this.nounForms.set(f, lemma);
+    }
+    this.german = null;
+  }
+
+  /** The noun behind a written form ("Häusern" → das Haus), if it is a known noun. */
+  noun(word: string): Noun | null {
+    const w = word.trim();
+    if (!/^\p{Lu}/u.test(w)) return null; // German nouns are capitalised
+    const r = this.nouns.get(w) ?? this.nouns.get(this.nounForms.get(w) ?? '');
+    return r ? { lemma: r[0], gender: r[1], plural: r[2], genitive: r[3] } : null;
+  }
+
+  /** "Hund, Köter" → "der Hund, der Köter" for noun meanings. */
+  private withArticles(text: string): string {
+    if (!this.nouns.size) return text;
+    return text.replace(/(^|[;,]\s*)(\p{Lu}[\p{L}-]+)(?=\s*(?:[;,]|$))/gu, (m, sep: string, w: string) => {
+      const r = this.nouns.get(w);
+      return r ? `${sep}${ARTICLE[r[1]]} ${w}` : m;
+    });
+  }
+
   /** Chinese headword → entries, most common reading first. */
   zh(word: string): Entry[] {
-    return (this.index.get(word) ?? []).map((i) => toEntry(this.raw[i]!));
+    return (this.index.get(word) ?? []).map((i) => {
+      const e = toEntry(this.raw[i]!);
+      for (const s of e.senses) if (s.pos.includes('S')) s.text = this.withArticles(s.text);
+      return e;
+    });
   }
 
   /** German word → Chinese entries whose meanings contain it, best match first. */
   de(word: string, limit = 8): { found: string; entries: Entry[] } {
     const idx = this.germanIndex();
-    // Combine the written form with its likely dictionary forms: "Häuser" is listed, but
-    // "Haus" has the common words. The first two forms that exist are used.
-    let found = '';
+    const w = word.trim().toLowerCase();
+    // Sure forms: the noun's lemma (Häusern → Haus) and an irregular verb's infinitive
+    // (ging → gehen). Guessed forms (endings cut off) only when the word itself is not
+    // listed: otherwise "heute" would also find "Heu" and "Bett" "beten".
+    const sure = [this.noun(word)?.lemma.toLowerCase(), infinitiveOf(w)].filter((f): f is string => !!f);
+    const forms = [...new Set(idx.has(w) ? [w, ...sure] : [...sure, ...germanForms(word)])].filter((f) => idx.has(f)).slice(0, 2);
+    const capital = /^\p{Lu}/u.test(word.trim());
     const best = new Map<number, number>();
-    let hits = 0;
-    for (const form of germanForms(word)) {
-      const list = idx.get(form);
-      if (!list?.length) continue;
-      found ||= form;
-      for (const { i, s } of list) best.set(i, Math.max(best.get(i) ?? -Infinity, s));
-      if (++hits === 2) break;
-    }
+    forms.forEach((form, fi) => {
+      for (const { i, s, p } of idx.get(form)!) {
+        // Capitalised words are nouns: prefer noun meanings, and the other way round.
+        const fit = capital ? (p & 1 ? 15 : -10) : p & 2 ? 10 : p & 1 ? -10 : 0;
+        const score = s + fit - fi * 5;
+        best.set(i, Math.max(best.get(i) ?? -Infinity, score));
+      }
+    });
     const ids = [...best].sort((a, b) => b[1] - a[1]).map(([i]) => i);
-    return { found, entries: ids.slice(0, limit).map((i) => toEntry(this.raw[i]!)) };
+    return { found: forms[0] ?? '', entries: ids.slice(0, limit).map((i) => toEntry(this.raw[i]!)) };
   }
 
   /** Built on first use: only German texts need it. */
-  private germanIndex(): Map<string, { i: number; s: number }[]> {
+  private germanIndex(): Map<string, { i: number; s: number; p: number }[]> {
     if (this.german) return this.german;
-    const scored = new Map<string, { i: number; s: number }[]>();
+    const scored = new Map<string, { i: number; s: number; p: number }[]>();
     for (let i = 0; i < this.raw.length; i++) {
       const r = this.raw[i]!;
       r[3].forEach((sense, si) => {
-        germanKeys(sense[0]).forEach((k, ki) => {
-          // Earlier senses, earlier glosses, shorter words and common words rank higher.
-          const s = weight(r) - si * 15 - ki * 5 - r[0].length * 4;
+        const keys = germanKeys(sense[0]);
+        const glosses = sense[0].replace(/\([^)]*\)/g, ' ').split(/[;,]/).filter((g) => g.trim()).length;
+        const len = [...r[0]].length;
+        const pos = sense[1].split(',');
+        const p = (pos.includes('S') ? 1 : 0) | (pos.some((x) => x === 'V' || x === 'Adj' || x === 'Adv') ? 2 : 0);
+        keys.forEach((k, ki) => {
+          // A meaning that is just this word, common words (counted as whole words in the
+          // examples), early senses and two-character words rank higher; single
+          // characters (友, 今) usually are parts of words (朋友, 今天).
+          const s =
+            Math.log2(1 + (r[5] ?? 0)) * 18 +
+            (glosses === 1 ? 25 : glosses <= 3 ? 12 : 0) +
+            Math.min(3, sense[2].length) * 3 -
+            si * 15 -
+            ki * 6 -
+            (len === 1 ? 18 : Math.max(0, len - 2) * 6);
           const list = scored.get(k);
           if (list) {
             const seen = list.find((x) => x.i === i);
-            if (seen) seen.s = Math.max(seen.s, s);
-            else list.push({ i, s });
-          } else scored.set(k, [{ i, s }]);
+            if (seen) {
+              seen.s = Math.max(seen.s, s);
+              seen.p |= p;
+            } else list.push({ i, s, p });
+          } else scored.set(k, [{ i, s, p }]);
         });
       });
     }
-    const out = new Map<string, { i: number; s: number }[]>();
+    const out = new Map<string, { i: number; s: number; p: number }[]>();
     for (const [k, list] of scored) out.set(k, list.sort((a, b) => b.s - a.s).slice(0, 24));
     this.german = out;
     return out;
@@ -193,7 +254,7 @@ export class Dictionary {
       return { query: word, found: entries.length ? word : '', entries, parts };
     }
     const { found, entries } = this.de(word);
-    return { query: word, found, entries, parts: [] };
+    return { query: word, found, entries, parts: [], noun: this.noun(word) };
   }
 
   tokenize(text: string, lang: string): Token[] {

@@ -23,7 +23,9 @@
       loadNow: (mb: number) => `Load now (${mb} MB)`,
       dictFrom: 'Chinese ↔ German from',
       dictAnd: 'and',
-      dictEnglish: '(CC BY-SA 4.0, English, for words HanDeDict lacks).',
+      dictEnglish: '(CC BY-SA 4.0, English, for words HanDeDict lacks);',
+      dictNouns: 'articles and plurals of German nouns from',
+      dictWiki: '(German Wiktionary, CC BY-SA 4.0).',
       dictStored: 'Downloaded once, then stored in this browser.',
       aiTitle: 'AI helper',
       optional: '(optional)',
@@ -60,7 +62,9 @@
       loadNow: (mb) => `Jetzt laden (${mb} MB)`,
       dictFrom: 'Chinesisch ↔ Deutsch aus',
       dictAnd: 'und',
-      dictEnglish: '(CC BY-SA 4.0, Englisch, für Wörter, die in HanDeDict fehlen).',
+      dictEnglish: '(CC BY-SA 4.0, Englisch, für Wörter, die in HanDeDict fehlen);',
+      dictNouns: 'Artikel und Mehrzahl deutscher Nomen aus',
+      dictWiki: '(deutsches Wiktionary, CC BY-SA 4.0).',
       dictStored: 'Wird einmal heruntergeladen und dann in diesem Browser gespeichert.',
       aiTitle: 'KI-Helfer',
       optional: '(optional)',
@@ -97,7 +101,9 @@
       loadNow: (mb) => `立即加载（${mb} MB）`,
       dictFrom: '中文 ↔ 德语词典来自',
       dictAnd: '和',
-      dictEnglish: '（CC BY-SA 4.0，英语，用于 HanDeDict 缺少的词）。',
+      dictEnglish: '（CC BY-SA 4.0，英语，用于 HanDeDict 缺少的词）；',
+      dictNouns: '德语名词的冠词和复数来自',
+      dictWiki: '（德语维基词典，CC BY-SA 4.0）。',
       dictStored: '只需下载一次，之后保存在此浏览器中。',
       aiTitle: 'AI 助手',
       optional: '（可选）',
@@ -176,12 +182,13 @@
     {:else if dictionary.status === 'missing'}
       <span class="muted small">{m.t.notAvailable}</span>
     {:else}
-      <Button size="s" onclick={() => void loadDictionary()}>{m.t.loadNow(DICT_DOWNLOAD_MB)}</Button>
+      <Button size="s" onclick={() => void loadDictionary({ retry: true })}>{m.t.loadNow(DICT_DOWNLOAD_MB)}</Button>
     {/if}
   </div>
   <p class="muted small">
     {m.t.dictFrom} <a href="https://handedict.zydeo.net/" target="_blank" rel="noopener">HanDeDict</a> (CC BY-SA 3.0)
     {m.t.dictAnd} <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" target="_blank" rel="noopener">CC-CEDICT</a> {m.t.dictEnglish}
+    {m.t.dictNouns} <a href="https://github.com/gambolputty/german-nouns" target="_blank" rel="noopener">german-nouns</a> {m.t.dictWiki}
     {m.t.dictStored}
   </p>
 </div>

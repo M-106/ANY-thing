@@ -1,7 +1,8 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 import { describe, expect, it } from 'vitest';
-import { infinitiveOf, regularCandidates, verbForms, verbLine, verbOf } from './german';
+import { infinitiveOf, regularCandidates, tenses, verbForms, verbLine, verbOf } from './german';
 import { germanForms } from './segment';
+import { Dictionary } from './dict';
 
 describe('German verb forms', () => {
   it('knows irregular verbs, with prefixes', () => {
@@ -46,5 +47,59 @@ describe('verbOf', () => {
     expect(verbOf('lernte', (inf) => inf === 'lernen')?.participle).toBe('gelernt');
     expect(verbOf('Essen')).toBeNull();
     expect(verbLine(verbOf('ging')!)).toBe('ging · ist gegangen');
+  });
+});
+
+describe('tenses', () => {
+  const t = (inf: string) => tenses(verbForms(inf)!);
+  it('conjugates strong, weak, separable and modal verbs', () => {
+    expect(t('gehen').present).toEqual(['gehe', 'gehst', 'geht', 'gehen', 'geht', 'gehen']);
+    expect(t('gehen').past).toEqual(['ging', 'gingst', 'ging', 'gingen', 'gingt', 'gingen']);
+    expect(t('gehen').perfect[0]).toBe('bin gegangen');
+    expect(t('gehen').pastPerfect[1]).toBe('warst gegangen');
+    expect(t('gehen').future[2]).toBe('wird gehen');
+    expect(t('aufstehen').present[0]).toBe('stehe auf');
+    expect(t('aufstehen').past[3]).toBe('standen auf');
+    expect(t('aufstehen').perfect[2]).toBe('ist aufgestanden');
+    expect(t('arbeiten').present).toEqual(['arbeite', 'arbeitest', 'arbeitet', 'arbeiten', 'arbeitet', 'arbeiten']);
+    expect(t('lernen').past).toEqual(['lernte', 'lerntest', 'lernte', 'lernten', 'lerntet', 'lernten']);
+    expect(t('lesen').present).toEqual(['lese', 'liest', 'liest', 'lesen', 'lest', 'lesen']);
+    expect(t('fahren').present.slice(1, 3)).toEqual(['fährst', 'fährt']);
+    expect(t('halten').present.slice(1, 5)).toEqual(['hältst', 'hält', 'halten', 'haltet']);
+    expect(t('finden').past).toEqual(['fand', 'fandest', 'fand', 'fanden', 'fandet', 'fanden']);
+    expect(t('können').present).toEqual(['kann', 'kannst', 'kann', 'können', 'könnt', 'können']);
+    expect(t('sein').past).toEqual(['war', 'warst', 'war', 'waren', 'wart', 'waren']);
+    expect(t('wandern').present[0]).toBe('wandere');
+    expect(t('verlassen').present[2]).toBe('verlässt');
+    expect(t('reisen').present[1]).toBe('reist');
+  });
+});
+
+describe('German lookups in the dictionary', () => {
+  const d = new Dictionary({
+    v: 1,
+    built: '',
+    sources: [],
+    e: [
+      ['今天', '', 'jīn tiān', [['heute', 'Adv', []]], '', 20],
+      ['草', '', 'cǎo', [['Gras; Heu', 'S', []]], '', 30],
+      ['狗', '', 'gǒu', [['Hund', 'S', []]], '', 10],
+      ['房子', '', 'fáng zi', [['Haus', 'S', []]], '', 5],
+    ],
+  });
+  d.addNouns([
+    ['Hund', 'm', 'Hunde', 'Hundes'],
+    ['Haus', 'n', 'Häuser', 'Hauses'],
+  ]);
+
+  it('looks up the word itself, not guessed shorter forms', () => {
+    expect(d.lookup('heute', 'de').entries.map((e) => e.simp)).toEqual(['今天']);
+  });
+
+  it('knows articles and finds nouns from their plural', () => {
+    expect(d.lookup('Häusern', 'de').noun).toMatchObject({ lemma: 'Haus', gender: 'n' });
+    expect(d.lookup('Häusern', 'de').entries[0]?.simp).toBe('房子');
+    expect(d.lookup('hund', 'de').noun).toBeNull();
+    expect(d.lookup('狗', 'zh-CN').entries[0]?.senses[0]?.text).toBe('der Hund');
   });
 });

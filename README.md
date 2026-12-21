@@ -100,7 +100,7 @@ The **logic** (what a project is, how it is saved, when a card comes back) is wr
 | Build | `app/vite.config.ts` | Vite | fast dev server; also adds the CSP, the service worker and `licenses.txt` at build time | webpack, esbuild, Parcel |
 | Storage | `lib/storage/` | OPFS, File System Access API, IndexedDB | real files in the browser without a server; IndexedDB for small fast writes (journal, library) | `localStorage` for tiny data, SQLite-in-WASM, a cloud backend |
 | Offline | `app/src/pwa/` | a hand-written service worker | small and exactly as much as needed | Workbox |
-| Dictionary | `scripts/build-dict.mjs`, `lib/language/` | HanDeDict + CC-CEDICT, converted to one JSON | free, offline, no API key | an online dictionary API |
+| Dictionary | `scripts/build-dict.mjs`, `lib/language/` | HanDeDict + CC-CEDICT (simplified Chinese only) + Wiktionary nouns, converted to JSON | free, offline, no API key | an online dictionary API |
 | Texts in 3 languages | `lib/i18n/` | a tiny `messages({en, de, zh})` helper | texts stay next to their component, no extra tooling | i18next, Paraglide, FormatJS |
 | Native app | `src-tauri/` | Tauri 2 | wraps the same web app, small installs, Rust on both sides | Capacitor, Electron (desktop), React Native, Qt |
 | Tests | crates, `app/e2e` | `cargo test`, Vitest, Playwright | unit tests where the logic is, real-browser tests for the flows | C++: GoogleTest/Catch2; Jest; Cypress |
@@ -141,6 +141,6 @@ About 15 000 lines in total: roughly 6 000 in Rust (a quarter of `session.rs` is
 
 ## Licence
 
-ANY-thing is licensed under the [Mozilla Public License 2.0](LICENSE): free to use and share, and changes to its files must stay open. Bundled libraries keep their own licences; every build lists them under *Settings → About → Open-source licences*. The dictionary is built from [HanDeDict](https://handedict.zydeo.net/) (CC BY-SA 3.0) and [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (CC BY-SA 4.0) and published under the same terms.
+ANY-thing is licensed under the [Mozilla Public License 2.0](LICENSE): free to use and share, and changes to its files must stay open. Bundled libraries keep their own licences; every build lists them under *Settings → About → Open-source licences*. The dictionary is built from [HanDeDict](https://handedict.zydeo.net/) (CC BY-SA 3.0) and [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict), noun articles and plurals from [german-nouns](https://github.com/gambolputty/german-nouns) (German Wiktionary, CC BY-SA 4.0) (CC BY-SA 4.0) and published under the same terms.
 
 Made by Tobia Ippolito.

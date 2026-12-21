@@ -153,6 +153,11 @@ function dictVersion(): string {
   const h = createHash('sha256');
   const parts = dictParts();
   for (const p of parts) h.update(readFileSync(path.resolve(import.meta.dirname, 'public/dict', p.file)));
+  try {
+    h.update(readFileSync(path.resolve(import.meta.dirname, 'public/dict/de-nouns.json')));
+  } catch {
+    /* built without noun data */
+  }
   return parts.length ? h.digest('hex').slice(0, 10) : '';
 }
 
