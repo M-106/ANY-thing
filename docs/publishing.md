@@ -61,9 +61,9 @@ Then put `storePassword`, `keyPassword`, `keyAlias=upload` and `storeFile` into 
 
 ## Free AI for everyone (Cloudflare Worker, `server/ai/`)
 
-The chat, "Explain in context" and word details for languages without an offline dictionary need an AI model. GitHub Pages only serves files, so a small server answers instead: a Cloudflare Worker that calls Workers AI (model `@cf/qwen/qwen3-30b-a3b-fp8`, set in `server/ai/wrangler.toml`). Users need no account and no key.
+The chat, "Explain in context" and word details for languages without an offline dictionary need an AI model. GitHub Pages only serves files, so a small server answers instead: a Cloudflare Worker that calls Workers AI (model `@cf/mistralai/mistral-small-3.1-24b-instruct`, set in `server/ai/wrangler.toml`). Users need no account and no key.
 
-**It stays free:** on Cloudflare's free plan there is no way to be charged. Workers AI includes 10 000 "neurons" per day (roughly 800 chat answers or 1 400 word lookups with this model); when they are used up, answers fail with "used up for today" until 00:00 UTC. The free plan also allows 100 000 Worker requests per day. Never add a payment method if you want to be sure.
+**It stays free:** on Cloudflare's free plan there is no way to be charged. Workers AI includes 10 000 "neurons" per day (roughly 300 chat answers or 500 word lookups a day with this model); when they are used up, answers fail with "used up for today" until 00:00 UTC. The free plan also allows 100 000 Worker requests per day. Never add a payment method if you want to be sure.
 
 **Protection:** only the websites in `ALLOWED_ORIGINS` are answered, requests are size-limited (24 messages, 16 000 characters, 1 024 answer tokens), and one address may ask 12 times per minute. Nothing is stored or logged by the Worker. Answers seen once are kept in the user's browser, so the same word is not asked again.
 
@@ -79,7 +79,7 @@ The chat, "Explain in context" and word details for languages without an offline
 3. Put the address into `app/anything-ai.json` (`{ "url": "https://anything-ai.<your-name>.workers.dev" }`), commit and push. The next Pages build uses it: the AI is the default for everyone, and the Content Security Policy allows exactly that address.
 4. With your own domain, add it to `ALLOWED_ORIGINS` in `wrangler.toml` and run `npx wrangler deploy` again.
 
-Usage is visible in the Cloudflare dashboard under *Workers AI*. To change the model, edit `MODEL` and deploy again; the free models and their cost are listed on Cloudflare's [pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+Usage is visible in the Cloudflare dashboard under *Workers AI*. Cloudflare retires models from time to time: if the app only says "did not answer", run `npx wrangler tail` in `server/ai` while asking something — a retired model shows up as error 5028. To change the model, edit `MODEL` and deploy again; the free models and their cost are listed on Cloudflare's [pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
 Chrome and Edge also have a built-in translator (Translator API, on the device, free): the word panel uses it first for a quick translation where the browser offers it.
 

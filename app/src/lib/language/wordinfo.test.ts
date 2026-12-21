@@ -39,7 +39,8 @@ describe('ANY-thing AI server', () => {
     const ok = checkBody({ messages: [{ role: 'user', content: 'Hallo' }], max_tokens: 99999, stream: true });
     expect(ok.input?.max_tokens).toBe(1024);
     expect(ok.stream).toBe(true);
-    expect(ok.input?.messages[0]).toEqual({ role: 'system', content: '/no_think' });
+    expect(ok.input?.messages).toEqual([{ role: 'user', content: 'Hallo' }]);
+    expect(checkBody({ messages: [{ role: 'user', content: 'Hallo' }] }, '@cf/qwen/qwen3-x').input?.messages[0]).toEqual({ role: 'system', content: '/no_think' });
   });
 
   it('answers only allowed websites and reports a used-up day', async () => {

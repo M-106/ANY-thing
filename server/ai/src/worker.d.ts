@@ -5,6 +5,6 @@ export class ThinkFilter {
 }
 export function eventText(data: string): string;
 export function resultText(r: unknown): string;
-export function checkBody(body: unknown): { error?: string; input?: { messages: { role: string; content: string }[]; max_tokens: number; temperature: number }; stream?: boolean };
+export function checkBody(body: unknown, model?: string): { error?: string; input?: { messages: { role: string; content: string }[]; max_tokens: number; temperature: number }; stream?: boolean };
 declare const worker: { fetch(request: Request, env: Record<string, unknown>): Promise<Response> };
 export default worker;

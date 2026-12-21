@@ -40,6 +40,7 @@ Only what you ask the AI helper (a word, a sentence, a chat message) leaves your
 | work on the look and feel | [Design system](docs/design.md) |
 | build, test and contribute | [Development](docs/development.md) |
 | publish the website or the Android app | [Publishing](docs/publishing.md) |
+| connect an AI (free on Cloudflare, own key, local model) | [Connecting an AI](#connecting-an-ai) |
 
 ## Quick start for developers
 
@@ -53,6 +54,36 @@ Only what you ask the AI helper (a word, a sentence, a chat message) leaves your
 **macOS / Linux:** install Node.js 22+, run `sh scripts/setup.sh`, then `pnpm dev`.
 
 All commands, conventions and the test setup: [Development](docs/development.md).
+
+## Connecting an AI
+
+The chat (*Ask AI*), *Explain in context* and word details for languages without an offline dictionary use an AI model. There are four ways; users pick theirs under *Settings → Language tools → AI helper* (or turn the AI off).
+
+| Way | Who sets it up | Cost | What is needed |
+|---|---|---|---|
+| **Free ANY-thing AI** (default) | the person who publishes the website, once | free (Cloudflare free plan, ~300 answers a day for everyone together) | a Cloudflare account |
+| **Own API key** | each user | free tiers at Google Gemini and OpenRouter | a key from the service |
+| **Model on the own computer** | each user | free | Ollama or LM Studio, ~2 GB download |
+| **Browser translator** | nobody: used automatically | free | Chrome or Edge (desktop) — quick translations only, no chat |
+
+**Free ANY-thing AI on Cloudflare** (`server/ai/`, a small Worker that calls Workers AI):
+1. Create a free account at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up). No credit card: on the free plan nothing can be charged, the AI just pauses until the next day when the daily allowance is used up.
+2. Deploy the Worker:
+   ```
+   cd server/ai
+   npx wrangler login
+   npx wrangler deploy
+   ```
+   The last line shows its address, e.g. `https://anything-ai.<name>.workers.dev`.
+3. Put that address into `app/anything-ai.json`, commit and push. The website then uses it for everyone without any setup. For another domain than `m-106.github.io`, add it to `ALLOWED_ORIGINS` in `server/ai/wrangler.toml` and deploy again.
+
+**Own API key:** create a key at [Google AI Studio](https://aistudio.google.com/apikey) (Gemini) or [OpenRouter](https://openrouter.ai/settings/keys), choose the service in the settings and paste the key. Any OpenAI-compatible service works with *Other*. The key stays in that browser.
+
+**Model on the own computer:** install [Ollama](https://ollama.com), run `ollama pull qwen2.5:3b`, and allow the website once (`OLLAMA_ORIGINS=<address of the app> ollama serve`; the settings show the exact command). LM Studio works too (`http://localhost:1234/v1`). Nothing leaves the computer.
+
+**Browser translator:** Chrome and Edge have a translator built in (Translator API). ANY-thing uses it automatically for a quick translation of a tapped word in languages without an offline dictionary; nothing to set up.
+
+Details, limits and protection: [docs/publishing.md](docs/publishing.md#free-ai-for-everyone-cloudflare-worker-serverai).
 
 ## How it works
 

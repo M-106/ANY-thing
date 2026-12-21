@@ -68,7 +68,7 @@ export function resultText(r) {
 }
 
 /** Checks and trims the request; returns an error text or the input for the model. */
-export function checkBody(body) {
+export function checkBody(body, model = '') {
   if (!body || !Array.isArray(body.messages) || body.messages.length === 0) return { error: 'messages missing' };
   if (body.messages.length > LIMITS.messages) return { error: 'too many messages' };
   let total = 0;
@@ -80,10 +80,12 @@ export function checkBody(body) {
     messages.push({ role: m.role, content: m.content });
   }
   if (total > LIMITS.total) return { error: 'request too long' };
-  // Short, direct answers: no thinking aloud (Qwen3 understands "/no_think").
-  const sys = messages.findIndex((m) => m.role === 'system');
-  if (sys >= 0) messages[sys] = { role: 'system', content: `${messages[sys].content}\n/no_think` };
-  else messages.unshift({ role: 'system', content: '/no_think' });
+  // Short, direct answers: Qwen3 models think aloud unless told "/no_think".
+  if (/qwen3/i.test(model)) {
+    const sys = messages.findIndex((m) => m.role === 'system');
+    if (sys >= 0) messages[sys] = { role: 'system', content: `${messages[sys].content}\n/no_think` };
+    else messages.unshift({ role: 'system', content: '/no_think' });
+  }
   const maxTokens = Math.min(LIMITS.maxTokens, Math.max(16, Number(body.max_tokens) || 700));
   const temperature = Math.min(1.5, Math.max(0, Number.isFinite(body.temperature) ? body.temperature : 0.4));
   return { input: { messages, max_tokens: maxTokens, temperature }, stream: body.stream === true };
@@ -161,7 +163,7 @@ export default {
     } catch {
       return json(400, { error: { message: 'Invalid JSON' } }, headers);
     }
-    const checked = checkBody(body);
+    const checked = checkBody(body, env.MODEL);
     if (checked.error) return json(400, { error: { message: checked.error } }, headers);
 
     try {
@@ -174,6 +176,8 @@ export default {
       const content = (filter.push(resultText(result)) + filter.end()).trim();
       return json(200, { choices: [{ index: 0, message: { role: 'assistant', content } }] }, headers);
     } catch (e) {
+      // Only the error itself is logged, never what the user asked.
+      console.error(`Workers AI: ${String(e?.message ?? e).slice(0, 300)}`);
       if (isQuota(e)) return json(429, { error: { message: 'The free AI is used up for today.', code: 'daily' } }, headers);
       return json(502, { error: { message: 'The AI did not answer.', code: 'ai' } }, headers);
     }

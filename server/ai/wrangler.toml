@@ -10,8 +10,9 @@ compatibility_date = "2026-12-01"
 binding = "AI"
 
 [vars]
-# The model. Qwen3 knows Chinese, German, English and many more languages well.
-MODEL = "@cf/qwen/qwen3-30b-a3b-fp8"
+# The model (see the Workers AI model catalog; models are retired from time to time).
+# Mistral Small 3.1 knows Chinese, German, English and many more languages well.
+MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
 # Websites that may use this server (comma-separated). Add your own domain here.
 ALLOWED_ORIGINS = "https://m-106.github.io,http://localhost:5173,http://localhost:4173,tauri://localhost,http://tauri.localhost"
 
