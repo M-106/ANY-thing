@@ -10,13 +10,15 @@
   import BookOpen from '@lucide/svelte/icons/book-open';
   import X from '@lucide/svelte/icons/x';
   import Link2 from '@lucide/svelte/icons/link-2';
+  import FileText from '@lucide/svelte/icons/file-text';
   import { onDestroy } from 'svelte';
   import Button from '../lib/design/Button.svelte';
   import IconButton from '../lib/design/IconButton.svelte';
   import { isLanguageProject } from '../lib/bridge/types';
   import { messages } from '../lib/i18n/i18n.svelte';
   import { aiReady, loadAi } from '../lib/language/ai';
-  import { closeOcr, looksLikeNoise, ocrAvailable, readOnDevice, readWithAi, type OcrLine } from '../lib/language/ocr';
+  import { closeOcr, isPinyinLine, looksLikeNoise, ocrAvailable, readOnDevice, readWithAi, type OcrLine } from '../lib/language/ocr';
+  import { DOCUMENT_TYPES, MAX_PDF_PAGES, documentKind, readDocument } from '../lib/language/documents';
   import { projectLangs } from '../lib/language/project';
   import { current } from '../lib/stores/project.svelte';
   import { go } from '../lib/stores/router.svelte';
@@ -27,17 +29,23 @@
     en: {
       back: 'Back to project',
       title: 'From pictures',
-      intro: 'Screenshots or photos of vocabulary lists, chats or book pages: ANY-thing reads the text, you pick what you need.',
-      drop: 'Drop one or more pictures here (any size), paste a screenshot (Ctrl+V) or',
-      choose: 'Choose pictures',
-      remove: (n: number) => `Remove picture ${n}`,
-      readDevice: 'Read the text',
+      intro: 'Photos or screenshots of vocabulary lists, book pages or chats — or PDF, Word and text files: ANY-thing reads the text, you pick what you need.',
+      drop: 'Drop pictures or files here (any size; PDF, Word, TXT, CSV, subtitles), paste a screenshot (Ctrl+V) or',
+      choose: 'Choose pictures or files',
+      remove: (n: number) => `Remove file ${n}`,
+      readDevice: 'Read on this device',
       readAi: 'Read with the AI',
-      aiHint: 'For blurry photos: the pictures are sent to the AI you chose in Settings.',
-      deviceHint: 'Read on this device — the pictures stay here.',
+      aiHint: 'Recommended: the most exact, also for photos of book pages. The pictures are sent to the AI from Settings.',
+      deviceHint: 'Works offline and the pictures stay here — good for sharp screenshots, weaker for photos.',
+      readFiles: 'Take the text',
+      readingFile: (name: string) => `Reading “${name}”…`,
+      readingPage: (name: string, i: number, n: number) => `Reading “${name}”, page ${i} of ${n}…`,
+      waiting: (s: number) => `Many pictures at once — the AI needs a short break. Going on in ${s} s…`,
+      cut: (n: number) => `Only the first ${n} pages of the PDF were read.`,
+      notSupported: 'Only pictures, PDF, Word (.docx), text, Markdown, CSV and subtitle files can be read.',
       firstTime: 'The first time, the text recognition is downloaded once (about 4 MB).',
       preparing: (p: number) => `Getting the text recognition ready… ${p} %`,
-      reading: (i: number, n: number, p: number) => `Reading picture ${i} of ${n}… ${p} %`,
+      reading: (i: number, n: number) => `Reading picture ${i} of ${n}…`,
       readingAi: (i: number, n: number) => `The AI is reading picture ${i} of ${n}…`,
       cancel: 'Stop',
       nothing: 'No text found in the pictures. Try a sharper picture, or “Read with the AI”.',
@@ -54,24 +62,29 @@
       cardsHint: 'Each ticked line becomes a card. “Hund – 狗” or “狗 gǒu Hund” fill both sides; a single word is completed from the dictionary.',
       textHint: 'All ticked lines together become one text in Reading.',
       again: 'Other pictures',
-      notPicture: 'That is not a picture.',
-      tooMany: (n: number) => `At most ${n} pictures at once.`,
+      tooMany: (n: number) => `At most ${n} pictures or files at once.`,
       noTool: 'Reading pictures on the device is not part of this version. Use “Read with the AI”.',
     },
     de: {
       back: 'Zurück zum Projekt',
       title: 'Aus Bildern',
-      intro: 'Screenshots oder Fotos von Vokabellisten, Chats oder Buchseiten: ANY-thing liest den Text, du wählst aus, was du brauchst.',
-      drop: 'Ein oder mehrere Bilder hier ablegen (jede Größe), einen Screenshot einfügen (Strg+V) oder',
-      choose: 'Bilder wählen',
-      remove: (n) => `Bild ${n} entfernen`,
-      readDevice: 'Text erkennen',
+      intro: 'Fotos oder Screenshots von Vokabellisten, Buchseiten oder Chats – oder PDF-, Word- und Textdateien: ANY-thing liest den Text, du wählst aus, was du brauchst.',
+      drop: 'Bilder oder Dateien hier ablegen (jede Größe; PDF, Word, TXT, CSV, Untertitel), einen Screenshot einfügen (Strg+V) oder',
+      choose: 'Bilder oder Dateien wählen',
+      remove: (n) => `Datei ${n} entfernen`,
+      readDevice: 'Auf dem Gerät lesen',
       readAi: 'Mit KI lesen',
-      aiHint: 'Für unscharfe Fotos: Die Bilder werden an die KI aus den Einstellungen geschickt.',
-      deviceHint: 'Wird auf diesem Gerät gelesen – die Bilder bleiben hier.',
+      aiHint: 'Empfohlen: am genauesten, auch für Fotos von Buchseiten. Die Bilder werden an die KI aus den Einstellungen geschickt.',
+      deviceHint: 'Geht offline und die Bilder bleiben hier – gut für scharfe Screenshots, schwächer bei Fotos.',
+      readFiles: 'Text übernehmen',
+      readingFile: (name) => `„${name}“ wird gelesen…`,
+      readingPage: (name, i, n) => `„${name}“ wird gelesen, Seite ${i} von ${n}…`,
+      waiting: (s) => `Viele Bilder auf einmal – die KI braucht eine kurze Pause. Weiter in ${s} s…`,
+      cut: (n) => `Vom PDF wurden nur die ersten ${n} Seiten gelesen.`,
+      notSupported: 'Gelesen werden nur Bilder, PDF, Word (.docx), Text, Markdown, CSV und Untertitel.',
       firstTime: 'Beim ersten Mal wird die Texterkennung einmalig geladen (etwa 4 MB).',
       preparing: (p) => `Texterkennung wird vorbereitet… ${p} %`,
-      reading: (i, n, p) => `Bild ${i} von ${n} wird gelesen… ${p} %`,
+      reading: (i, n) => `Bild ${i} von ${n} wird gelesen…`,
       readingAi: (i, n) => `Die KI liest Bild ${i} von ${n}…`,
       cancel: 'Abbrechen',
       nothing: 'Auf den Bildern wurde kein Text gefunden. Versuche ein schärferes Bild oder „Mit KI lesen“.',
@@ -88,24 +101,29 @@
       cardsHint: 'Jede angehakte Zeile wird eine Karte. „Hund – 狗“ oder „狗 gǒu Hund“ füllen beide Seiten; ein einzelnes Wort ergänzt das Wörterbuch.',
       textHint: 'Alle angehakten Zeilen zusammen werden ein Text zum Lesen.',
       again: 'Andere Bilder',
-      notPicture: 'Das ist kein Bild.',
-      tooMany: (n) => `Höchstens ${n} Bilder auf einmal.`,
+      tooMany: (n) => `Höchstens ${n} Bilder oder Dateien auf einmal.`,
       noTool: 'Das Lesen von Bildern auf dem Gerät ist in dieser Version nicht dabei. Nutze „Mit KI lesen“.',
     },
     zh: {
       back: '返回项目',
       title: '从图片',
-      intro: '词汇表、聊天记录或书页的截图或照片：ANY-thing 识别文字，你来挑选需要的内容。',
-      drop: '把一张或多张图片拖到这里（大小不限）、粘贴截图（Ctrl+V），或',
-      choose: '选择图片',
-      remove: (n) => `移除第 ${n} 张图片`,
-      readDevice: '识别文字',
+      intro: '词汇表、书页或聊天记录的照片或截图——或 PDF、Word 和文本文件：ANY-thing 识别文字，你来挑选需要的内容。',
+      drop: '把图片或文件拖到这里（大小不限；PDF、Word、TXT、CSV、字幕）、粘贴截图（Ctrl+V），或',
+      choose: '选择图片或文件',
+      remove: (n) => `移除第 ${n} 个文件`,
+      readDevice: '在本设备上识别',
       readAi: '用 AI 识别',
-      aiHint: '适合模糊的照片：图片会发送给你在设置中选择的 AI。',
-      deviceHint: '在本设备上识别——图片不会离开设备。',
+      aiHint: '推荐：最准确，书页照片也能识别。图片会发送给设置中的 AI。',
+      deviceHint: '可离线使用，图片不离开设备——适合清晰的截图，照片效果较差。',
+      readFiles: '读取文字',
+      readingFile: (name) => `正在读取“${name}”…`,
+      readingPage: (name, i, n) => `正在读取“${name}”，第 ${i}/${n} 页…`,
+      waiting: (s) => `图片较多——AI 需要短暂休息。${s} 秒后继续…`,
+      cut: (n) => `PDF 只读取了前 ${n} 页。`,
+      notSupported: '只能读取图片、PDF、Word（.docx）、文本、Markdown、CSV 和字幕文件。',
       firstTime: '第一次使用时会下载文字识别（约 4 MB，仅需一次）。',
       preparing: (p) => `正在准备文字识别… ${p} %`,
-      reading: (i, n, p) => `正在识别第 ${i}/${n} 张图片… ${p} %`,
+      reading: (i, n) => `正在识别第 ${i}/${n} 张图片…`,
       readingAi: (i, n) => `AI 正在识别第 ${i}/${n} 张图片…`,
       cancel: '停止',
       nothing: '图片中没有找到文字。换一张更清晰的图片，或试试“用 AI 识别”。',
@@ -122,8 +140,7 @@
       cardsHint: '每个勾选的行变成一张卡片。“Hund – 狗”或“狗 gǒu Hund”会填好两面；单个词语由词典补全。',
       textHint: '所有勾选的行合在一起，成为一篇阅读文本。',
       again: '换图片',
-      notPicture: '这不是图片。',
-      tooMany: (n) => `一次最多 ${n} 张图片。`,
+      tooMany: (n) => `一次最多 ${n} 张图片或文件。`,
       noTool: '此版本不包含在设备上识别图片的功能。请使用“用 AI 识别”。',
     },
   });
@@ -138,7 +155,8 @@
 
   /** Pictures per round (each is made smaller inside, so any file size works). */
   const MAX_PICTURES = 50;
-  interface Picture { file: Blob; url: string }
+  /** A picture (with a preview) or a document (url is empty). */
+  interface Picture { key: number; file: Blob; url: string; name: string; doc: boolean }
   interface Item { key: number; text: string; use: boolean; picture: number; paragraph: boolean }
 
   let pictures = $state<Picture[]>([]);
@@ -152,18 +170,22 @@
   let input = $state<HTMLInputElement | null>(null);
 
   const picked = $derived(items.filter((x) => x.use && x.text.trim()));
+  const hasPictures = $derived(pictures.some((x) => !x.doc));
+  /** Scanned PDF pages are read with the AI when it is on, else on the device. */
+  const pageWithAi = $derived(aiOn || !ocrAvailable);
   const zh = (s: string) => /[\p{Script=Han}]/u.test(s);
 
   onDestroy(() => {
     stop?.abort();
     closeOcr();
-    for (const pic of pictures) URL.revokeObjectURL(pic.url);
+    for (const pic of pictures) if (pic.url) URL.revokeObjectURL(pic.url);
   });
 
-  function add(files: Iterable<Blob>) {
+  function add(files: Iterable<File>) {
     let skipped = false;
     for (const f of files) {
-      if (!f.type.startsWith('image/')) {
+      const image = f.type.startsWith('image/');
+      if (!image && !documentKind(f)) {
         skipped = true;
         continue;
       }
@@ -171,19 +193,19 @@
         toast(m.t.tooMany(MAX_PICTURES));
         break;
       }
-      pictures.push({ file: f, url: URL.createObjectURL(f) });
+      pictures.push({ key: nextKey++, file: f, url: image ? URL.createObjectURL(f) : '', name: f.name || m.t.picture(pictures.length + 1), doc: !image });
     }
-    if (skipped) toast(m.t.notPicture);
+    if (skipped) toast(m.t.notSupported);
     done = false;
   }
 
   function removePicture(i: number) {
-    URL.revokeObjectURL(pictures[i]!.url);
+    if (pictures[i]!.url) URL.revokeObjectURL(pictures[i]!.url);
     pictures.splice(i, 1);
   }
 
   function onPaste(e: ClipboardEvent) {
-    const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+    const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/') || documentKind(f));
     if (!files.length || busy) return;
     e.preventDefault();
     add(files);
@@ -203,20 +225,39 @@
     const out: Item[] = [];
     const langList = [langs.target, langs.user];
     try {
+      const usable = (t: string, confidence: number) =>
+        !looksLikeNoise(t, confidence) && !(language && (langs.target.startsWith('zh') || langs.user.startsWith('zh')) && isPinyinLine(t));
+      const readPicture = async (file: Blob, label: string, ai_: boolean): Promise<OcrLine[]> => {
+        if (ai_) {
+          status = label;
+          return readWithAi(ai, file, langList, signal, (sec) => (status = m.t.waiting(sec)));
+        }
+        status = m.t.preparing(0);
+        return readOnDevice(file, langList, (prog, stage) => {
+          const pct = Math.round(prog * 100);
+          status = stage === 'prepare' ? m.t.preparing(pct) : `${label} ${pct} %`;
+        });
+      };
       for (const [i, pic] of pictures.entries()) {
         if (signal.aborted) break;
-        let lines: OcrLine[];
-        if (withAi) {
-          status = m.t.readingAi(i + 1, pictures.length);
-          lines = await readWithAi(ai, pic.file, langList, signal);
+        let lines: OcrLine[] = [];
+        if (pic.doc) {
+          status = m.t.readingFile(pic.name);
+          const r = await readDocument(pic.file as File, (pg, of) => (status = m.t.readingPage(pic.name, pg, of)));
+          lines = r.lines.map((l) => ({ ...l, confidence: 100 }));
+          if (r.cut) toast(m.t.cut(MAX_PDF_PAGES));
+          for (const [k, page] of r.pages.entries()) {
+            if (signal.aborted) break;
+            const got = await readPicture(page, m.t.readingPage(pic.name, k + 1, r.pages.length), pageWithAi);
+            if (got[0]) got[0].paragraph = true;
+            lines.push(...got);
+          }
         } else {
-          status = m.t.preparing(0);
-          lines = await readOnDevice(pic.file, langList, (prog, stage) => {
-            const pct = Math.round(prog * 100);
-            status = stage === 'prepare' ? m.t.preparing(pct) : m.t.reading(i + 1, pictures.length, pct);
-          });
+          lines = await readPicture(pic.file, withAi ? m.t.readingAi(i + 1, pictures.length) : m.t.reading(i + 1, pictures.length), withAi);
         }
-        for (const l of lines) out.push({ key: nextKey++, text: l.text, use: !looksLikeNoise(l.text, l.confidence), picture: i, paragraph: l.paragraph });
+        // The noise filter is for text recognition on the device; the AI and files give clean text.
+        const exact = pic.doc || withAi;
+        for (const l of lines) out.push({ key: nextKey++, text: l.text, use: exact ? !!l.text.trim() : usable(l.text, l.confidence), picture: i, paragraph: l.paragraph });
       }
       if (!signal.aborted) {
         items = out;
@@ -289,7 +330,7 @@
   }
 
   function restart() {
-    for (const pic of pictures) URL.revokeObjectURL(pic.url);
+    for (const pic of pictures) if (pic.url) URL.revokeObjectURL(pic.url);
     pictures = [];
     items = [];
     done = false;
@@ -321,9 +362,13 @@
       >
         {#if pictures.length}
           <ul class="thumbs">
-            {#each pictures as pic, i (pic.url)}
+            {#each pictures as pic, i (pic.key)}
               <li>
-                <img src={pic.url} alt={m.t.picture(i + 1)} />
+                {#if pic.doc}
+                  <span class="file" title={pic.name}><FileText size={28} /><span>{pic.name}</span></span>
+                {:else}
+                  <img src={pic.url} alt={m.t.picture(i + 1)} />
+                {/if}
                 {#if !busy}<button type="button" class="x" aria-label={m.t.remove(i + 1)} onclick={() => removePicture(i)}><X size={14} /></button>{/if}
               </li>
             {/each}
@@ -335,7 +380,7 @@
           bind:this={input}
           class="visually-hidden"
           type="file"
-          accept="image/*"
+          accept="image/*,{DOCUMENT_TYPES}"
           multiple
           tabindex="-1"
           aria-hidden="true"
@@ -353,15 +398,19 @@
             <p class="status" aria-live="polite">{status}</p>
             <Button variant="ghost" onclick={() => stop?.abort()}>{m.t.cancel}</Button>
           {:else}
-            {#if ocrAvailable}
-              <Button variant="primary" size="l" block onclick={() => void read(false)}><ScanText size={18} /> {m.t.readDevice}</Button>
-              <p class="muted small center">{m.t.deviceHint} {m.t.firstTime}</p>
+            {#if !hasPictures}
+              <Button variant="primary" size="l" block onclick={() => void read(false)}><FileText size={18} /> {m.t.readFiles}</Button>
             {:else}
-              <p class="muted small center">{m.t.noTool}</p>
-            {/if}
-            {#if aiOn}
-              <Button variant={ocrAvailable ? 'secondary' : 'primary'} block onclick={() => void read(true)}><Sparkles size={18} /> {m.t.readAi}</Button>
-              <p class="muted small center">{m.t.aiHint}</p>
+              {#if aiOn}
+                <Button variant="primary" size="l" block onclick={() => void read(true)}><Sparkles size={18} /> {m.t.readAi}</Button>
+                <p class="muted small center">{m.t.aiHint}</p>
+              {/if}
+              {#if ocrAvailable}
+                <Button variant={aiOn ? 'secondary' : 'primary'} size={aiOn ? 'm' : 'l'} block onclick={() => void read(false)}><ScanText size={18} /> {m.t.readDevice}</Button>
+                <p class="muted small center">{m.t.deviceHint} {m.t.firstTime}</p>
+              {:else if !aiOn}
+                <p class="muted small center">{m.t.noTool}</p>
+              {/if}
             {/if}
           {/if}
         </div>
@@ -420,6 +469,8 @@
   .drop p { margin: 0; }
   .thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; }
   .thumbs li { position: relative; }
+  .file { width: 96px; height: 96px; border-radius: var(--radius-s); border: 1px solid var(--border); background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; color: var(--accent-500); }
+  .file span { font-size: .6875rem; color: var(--text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .thumbs img { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius-s); border: 1px solid var(--border); display: block; }
   .x { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; }
   .go { display: flex; flex-direction: column; gap: var(--space-2); align-items: stretch; }

@@ -159,6 +159,20 @@ export function render(packages, { dictionary = false, ocr = false } = {}) {
       readFileSync(path.join(core, 'LICENSE'), 'utf8').trim(),
       '',
     );
+    // pdf.js and its image decoders (ocr/pdf/), loaded when a PDF is opened.
+    const pdf = path.dirname(req.resolve('pdfjs-dist/package.json'));
+    const pdfVersion = JSON.parse(readFileSync(path.join(pdf, 'package.json'), 'utf8')).version;
+    for (const [title, file] of [
+      [`pdfjs-dist ${pdfVersion}  https://mozilla.github.io/pdf.js/`, 'LICENSE'],
+      ['pdf.js JBIG2 decoder (PDFium)', 'wasm/LICENSE_JBIG2'],
+      ['pdf.js JBIG2 decoder (Mozilla)', 'wasm/LICENSE_PDFJS_JBIG2'],
+      ['pdf.js JPEG 2000 decoder (OpenJPEG)', 'wasm/LICENSE_OPENJPEG'],
+      ['pdf.js JPEG 2000 decoder (Mozilla)', 'wasm/LICENSE_PDFJS_OPENJPEG'],
+      ['pdf.js colour profiles (qcms)', 'wasm/LICENSE_QCMS'],
+      ['pdf.js colour profiles (Mozilla)', 'wasm/LICENSE_PDFJS_QCMS'],
+    ]) {
+      lines.push('', '#'.repeat(80), title, '#'.repeat(80), '', readFileSync(path.join(pdf, file), 'utf8').trim(), '');
+    }
   }
   for (const [text, pkgs] of groups) {
     lines.push(

@@ -237,6 +237,9 @@ export interface ChatMessage {
 }
 
 /** POST to the chat API; turns HTTP and network errors into readable messages. */
+/** True for an error that means "too many questions right now" (try again in a moment). */
+export const isBusy = (err: unknown) => !!(err as { busy?: boolean } | null)?.busy;
+
 export async function request(settings: AiSettings, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
   if (!aiReady(settings)) throw new Error(errors.t.setup);
   const url = `${settings.baseUrl.trim().replace(/\/+$/, '')}/chat/completions`;
@@ -261,7 +264,12 @@ export async function request(settings: AiSettings, body: Record<string, unknown
       /* no JSON body */
     }
     const e = errors.t;
-    if (settings.provider === 'anything') throw new Error(code === 'daily' ? e.daily : code === 'busy' || res.status === 429 ? e.busy : e.down);
+    if (settings.provider === 'anything') {
+      const err = new Error(code === 'daily' ? e.daily : code === 'busy' || res.status === 429 ? e.busy : e.down);
+      // Busy for a moment (not used up for today): callers may wait and try again.
+      if (code !== 'daily' && (code === 'busy' || res.status === 429)) (err as Error & { busy?: boolean }).busy = true;
+      throw err;
+    }
     const hint = res.status === 401 || res.status === 403 ? ` ${e.key}` : res.status === 429 ? ` ${e.limit}` : '';
     throw new Error(`${e.status(res.status)}${hint}${detail ? ` (${detail.slice(0, 200)})` : ''}`);
   }

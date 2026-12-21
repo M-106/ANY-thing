@@ -21,6 +21,7 @@
     "comlink": "^4.4.2",
     "country-flag-emoji-polyfill": "^0.1.10",
     "idb-keyval": "^6.3.0",
+    "pdfjs-dist": "^6.5.438",
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {

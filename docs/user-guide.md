@@ -61,12 +61,14 @@ Texts in **Read** can go into decks too: pick the deck when pasting a text, or c
 
 The daily limit for new cards counts for the whole project, not per deck.
 
-## From pictures
+## From pictures and files
 
-On the project page, **From pictures → Read pictures**: choose screenshots or photos, drop them in, or paste a screenshot (Ctrl+V).
+On the project page, **From pictures → Read pictures**: choose photos, screenshots or files, drop them in, or paste a screenshot (Ctrl+V). Any number (up to 50 per round) and any size; big photos are made smaller inside.
 
-- **Read the text** reads them on the device with Tesseract. The first time it downloads the text recognition once (about 4 MB for Chinese and German); after that it works offline, and the pictures never leave the device.
-- **Read with the AI** is for blurry photos: the pictures go to the AI chosen in the settings (with the free ANY-thing AI they use the shared daily allowance).
+- **Read with the AI** (recommended when the AI is on) reads photos of book pages and screens best: page numbers, headers and pinyin above the characters are left out, vocabulary tables come back one entry per line ("word | meaning | pinyin | word type | examples", in whatever order the book prints them), running text comes back as paragraphs. Many pictures in a row: when the AI's limit per minute is reached, it waits by itself and goes on. The pictures use the shared daily allowance of the free ANY-thing AI.
+- **Read on this device** uses Tesseract, offline, pictures stay on the device (about 4 MB are downloaded the first time). Good for sharp screenshots; photos are enlarged and smoothed first, and pinyin lines, page numbers and recognition guesses start unticked.
+- **Files** are read exactly, no recognition needed: PDF (text PDFs directly; scanned pages are read like pictures, at most 60 pages), Word (.docx; tables become columns), .txt, Markdown, CSV/TSV (columns), subtitles (.srt, .vtt) and web pages (.html). Old .doc files: save them as .docx first.
+- Printed German lists are tidied for cards: "Autofabrik, die, -en" becomes "die Autofabrik", "lassen, lässt, ließ, hat gelassen" becomes "lassen", "ab-wechseln" becomes "abwechseln".
 - Tick the lines you want (symbols and stray letters start unticked). Tap the **link** between two lines to join them; **Enter** inside a line splits it; edit any line directly.
 - **Make cards** sends the lines to *Many at once*: "Hund – 狗" or "狗 gǒu Hund" fill both sides (pinyin without tone marks is recognised via the dictionary), a single word is completed from the dictionary, words already in the project are skipped. **Read as a text** opens them in *Read*.
 

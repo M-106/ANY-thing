@@ -5,7 +5,8 @@
 // the user picks "Read with the AI".
 
 import type { Worker as OcrWorker } from 'tesseract.js';
-import { request, type AiSettings } from './ai';
+import { isBusy, request, type AiSettings } from './ai';
+import { isPinyinWord, isSyllable } from '../util/bulk';
 
 /** Message for a picture the browser cannot open (in the app language). */
 function unreadable(): string {
@@ -50,12 +51,59 @@ export function cleanLine(text: string): string {
   return s.trim();
 }
 
-/** True when a line is only noise (symbols, a lone letter), so it starts unticked. */
+const PINYIN_VOWEL = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/;
+
+
+/**
+ * A line of pinyin printed above or below the characters (children's books), also when
+ * text recognition lost or misread the tone marks: at least 3 syllables, most of them real.
+ */
+export function isPinyinLine(text: string): boolean {
+  if (new RegExp(HAN, 'u').test(text)) return false;
+  const words = text.split(/[\s,.;:!?"“”'‘’]+/).filter((w) => /\p{L}/u.test(w));
+  if (!words.length) return false;
+  if (words.length < 3) return words.every((w) => PINYIN_VOWEL.test(w) && isSyllable(w));
+  return words.filter(isSyllable).length / words.length >= 0.6;
+}
+
+/**
+ * True when a line is only noise, so it starts unticked: symbols, a lone letter,
+ * text recognition guessing (bars, "I", "l" and "1" everywhere, many one-letter pieces),
+ * or low confidence.
+ */
 export function looksLikeNoise(text: string, confidence = 100): boolean {
   const letters = text.replace(/[^\p{L}\p{N}]/gu, '');
   if (!letters) return true;
-  if (letters.length === 1 && !new RegExp(HAN, 'u').test(letters)) return true;
-  return confidence < 35;
+  const han = new RegExp(HAN, 'gu');
+  const hanCount = (text.match(han) ?? []).length;
+  if (letters.length === 1 && !hanCount) return true;
+  // Only numbers (page numbers).
+  if (!/\p{L}/u.test(text)) return true;
+  // Chinese read from lines and boxes: only 一 or one character, nothing else readable.
+  // 一 in a row or standing alone is what table lines turn into.
+  const withoutLines = text.replace(/一{2,}/g, ' ').replace(/(^|\s)一(?=\s|$)/g, ' ');
+  const realHan = (withoutLines.match(new RegExp(HAN, 'gu')) ?? []).length;
+  const word = (w: string) => w.length >= 3 && /[aeiouäöüyéèà]/.test(w) && w === w.toLowerCase() || /^[A-ZÄÖÜ][a-zäöüß]{2,}/.test(w);
+  const latinWords = text.split(/[^\p{Script=Latin}]+/u).filter(word);
+  if (hanCount && !latinWords.length && (realHan === 0 || (realHan === 1 && /\p{Script=Latin}/u.test(withoutLines)))) return true;
+  // Latin text needs at least one real word (not only capitals and pieces like "N Mi INN").
+  if (!hanCount && !latinWords.length) return true;
+  // Page and section labels ("Seite 105", "Page 3", "第 7 页").
+  if (/^(?:seite|page|s\.)\s*\d+\b/i.test(text.trim()) || /^第\s*\d+\s*[页頁课]/.test(text.trim())) return true;
+  // A clean word or phrase is kept even when the recogniser was unsure about it.
+  const clean = /^[\p{L}\p{N}\s,.;:()'’!?/-]+$/u.test(text) && (hanCount >= 2 || /[aeiouäöüyàáâèéêìíîòóôùúû]/i.test(text));
+  if (confidence < (clean ? 25 : 45)) return true;
+  if (/[|¦‖]/.test(text)) return true;
+  const words = text.split(/\s+/).filter(Boolean);
+  if (!hanCount) {
+    const tiny = words.filter((w) => w.replace(/[^\p{L}]/gu, '').length <= 1).length;
+    if (words.length >= 3 && tiny / words.length > 0.4) return true;
+    const odd = (text.match(/[Il1!()[\]{}<>~_=\\/]/g) ?? []).length;
+    if (odd / text.length > 0.25) return true;
+    // Long "words" without vowels are guesses ("Wnnnwww").
+    if (words.some((w) => w.length >= 6 && !/[aeiouäöüyàáâèéêìíîòóôùúû]/i.test(w))) return true;
+  }
+  return false;
 }
 
 export interface OcrLine {
@@ -66,14 +114,43 @@ export interface OcrLine {
   paragraph: boolean;
 }
 
+type RecWord = { text: string; confidence: number };
+type RecLine = { text: string; confidence: number; words?: RecWord[] };
+
+/** Words the recogniser was unsure about are left out (they are mostly guesses). */
+function lineText(l: RecLine): string {
+  if (!l.words?.length) return tidy(l.text);
+  // Real-looking words (a vowel, or two Chinese characters) may be a little less sure.
+  const real = (t: string) => (/^[\p{L}][\p{L}.,;:()-]{2,}$/u.test(t) && /[aeiouäöüy]/i.test(t)) || new RegExp(`${HAN}{2,}`, 'u').test(t);
+  const keep = l.words.filter((w) => /[\p{L}\p{N}]/u.test(w.text) && w.confidence >= (real(w.text) ? 25 : 45));
+  return tidy(keep.map((w) => w.text).join(' '));
+}
+
+/**
+ * Removes what the recogniser makes of table lines, shadows and the other language:
+ * pieces of only I, l, 1 or bars, and single Chinese characters standing alone in a
+ * line of Latin text ("N 中 Autofabrik, die, -en 机" → "N Autofabrik, die, -en").
+ */
+export function tidy(text: string): string {
+  let words = text.split(/\s+/).filter((w) => w && !/^[Il|1!¦‖]+[.,]?$/.test(w));
+  const latin = words.join('').replace(/[^\p{Script=Latin}]/gu, '').length;
+  const han = new RegExp(`^${HAN}$`, 'u');
+  const hanWords = words.filter((w) => new RegExp(HAN, 'u').test(w));
+  if (latin >= 5 && hanWords.length && hanWords.every((w) => han.test(w))) {
+    // A character at the start or before its pinyin is the word of a vocabulary line ("狗 gǒu Hund").
+    words = words.filter((w, i) => !han.test(w) || i === 0 || isPinyinWord(words[i + 1] ?? ''));
+  }
+  return words.join(' ');
+}
+
 /** Lines of a recognition result, cleaned, empty ones dropped. */
-export function linesOf(blocks: { paragraphs: { lines: { text: string; confidence: number }[] }[] }[] | null): OcrLine[] {
+export function linesOf(blocks: { paragraphs: { lines: RecLine[] }[] }[] | null): OcrLine[] {
   const out: OcrLine[] = [];
   for (const b of blocks ?? []) {
     for (const p of b.paragraphs) {
       let first = true;
       for (const l of p.lines) {
-        const text = cleanLine(l.text);
+        const text = cleanLine(lineText(l));
         if (!text) continue;
         out.push({ text, confidence: Math.round(l.confidence), paragraph: first && out.length > 0 });
         first = false;
@@ -145,6 +222,10 @@ async function getWorker(langs: string[]): Promise<OcrWorker> {
       gzip: false,
       workerBlobURL: false,
       logger: (m: { status: string; progress: number }) => report?.(m.progress, m.status),
+    }).then(async (w) => {
+      // One block of rows: table rows stay one line instead of one line per column.
+      await w.setParameters({ tessedit_pageseg_mode: '6' as never, preserve_interword_spaces: '1' });
+      return w;
     }),
   );
   worker.catch(() => {
@@ -165,12 +246,39 @@ export async function readOnDevice(
   report = (p, status) => onProgress(p, status.startsWith('recogniz') ? 'read' : 'prepare');
   try {
     const w = await getWorker(ocrLangs(langs));
-    const picture = await shrink(image, 2400);
+    const picture = await prepare(image);
     const { data } = await w.recognize(picture, {}, { blocks: true, text: false });
     return linesOf(data.blocks as Parameters<typeof linesOf>[0]);
   } finally {
     report = null;
   }
+}
+
+/**
+ * A photo made easy to read: enlarged (Tesseract reads text best when letters are about
+ * 30 px high; small photos are doubled), at most 3200 px on the long side, grey and
+ * slightly smoothed (photos of screens have stripes). Tested with photos of book pages
+ * and screens: thresholding to black and white made the results worse, so it is left to
+ * Tesseract.
+ */
+async function prepare(image: Blob): Promise<Blob> {
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(image);
+  } catch {
+    throw new Error(unreadable());
+  }
+  const scale = Math.min(2, 3200 / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale);
+  const h = Math.round(bmp.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext('2d')!;
+  g.filter = 'grayscale(1) blur(1.2px)';
+  g.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(unreadable()))), 'image/png'));
 }
 
 /** Frees the engine (it holds tens of MB) when the picture tool closes. */
@@ -207,26 +315,44 @@ export async function pictureForAi(image: Blob, limit = AI_PICTURE_CHARS): Promi
 }
 
 export function readPrompt(langs: string[]): string {
-  return (
-    `Copy all text in this picture exactly as written (${langs.join(', ')}). ` +
-    'One line of the picture per line of your answer; an empty line between separate blocks or columns. ' +
-    'Keep Chinese characters as they are (simplified), no translation, no pinyin unless it is in the picture, ' +
-    'no explanations, no Markdown.'
-  );
+  return [
+    `Read the text in this picture (languages: ${langs.join(', ')}). It may be a photo of a book page or a screen: ignore stripes, shadows, fingers and the neighbouring page.`,
+    'Leave out page numbers, running headers and footers, book titles in the margin, buttons and menus of apps, and lesson or exercise numbers like "2.", "3b" or "Seite 105".',
+    'If it is a vocabulary list or table: one entry per line, the parts separated by " | " in this order: word | meaning | pronunciation | word type | examples. Leave out parts the picture does not have (keep the order). Keep the word as printed (with its article, plural or verb forms if shown).',
+    'If it is running text (a story, article, dialogue, chat): write the text only, as normal paragraphs (no line breaks inside a sentence, an empty line between paragraphs). Leave out pinyin printed above or below Chinese characters.',
+    'Copy exactly, do not translate or correct. Chinese stays in the characters printed. No explanations, no Markdown, no numbering.',
+  ].join('\n');
 }
 
 /** Reads the text in a picture with the AI (OpenAI-style picture input). */
-export async function readWithAi(settings: AiSettings, image: Blob, langs: string[], signal?: AbortSignal): Promise<OcrLine[]> {
+export async function readWithAi(
+  settings: AiSettings,
+  image: Blob,
+  langs: string[],
+  signal?: AbortSignal,
+  onWait?: (seconds: number) => void,
+): Promise<OcrLine[]> {
   const url = await pictureForAi(image);
-  const res = await request(
-    settings,
-    {
-      temperature: 0,
-      max_tokens: 2000,
-      messages: [{ role: 'user', content: [{ type: 'text', text: readPrompt(langs) }, { type: 'image_url', image_url: { url } }] }],
-    },
-    signal,
-  );
+  const body = {
+    temperature: 0,
+    max_tokens: 2048,
+    messages: [{ role: 'user', content: [{ type: 'text', text: readPrompt(langs) }, { type: 'image_url', image_url: { url } }] }],
+  };
+  let res: Response;
+  // Many pictures in a row can hit the AI's limit per minute: wait and go on by itself.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await request(settings, body, signal);
+      break;
+    } catch (err) {
+      if (!isBusy(err) || attempt >= 6 || signal?.aborted) throw err;
+      for (let s = 15; s > 0; s--) {
+        onWait?.(s);
+        await new Promise((r) => setTimeout(r, 1000));
+        if (signal?.aborted) throw err;
+      }
+    }
+  }
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   return linesFromText(data.choices?.[0]?.message?.content ?? '');
 }

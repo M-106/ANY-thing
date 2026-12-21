@@ -22,6 +22,24 @@ async function pastePicture(page: Page, lines: string[]) {
   }, lines);
 }
 
+test('picture tool: files are read exactly (CSV, subtitles)', async ({ page }) => {
+  const errors = trackErrors(page);
+  await createProject(page, 'Dateien', 'language');
+  await page.goto(`./#/p/${projectId(page)}/scan`);
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['Hund;狗\nKatze;猫\n'], 'liste.csv', { type: 'text/csv' }));
+    dt.items.add(new File(['1\n00:00:01,000 --> 00:00:02,000\n<i>你好！</i>\n'], 'film.srt', { type: '' }));
+    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt }));
+  });
+  await expect(page.getByText('liste.csv').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Take the text' }).click();
+  const lines = page.locator('.line input[type=text]');
+  await expect(lines).toHaveCount(3);
+  expect(await lines.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(['Hund | 狗', 'Katze | 猫', '你好！']);
+  expect(errors).toEqual([]);
+});
+
 test('picture tool: paste a screenshot, pick lines, make cards', async ({ page }) => {
   const errors = trackErrors(page);
   await createProject(page, 'Bilder', 'language');
@@ -31,7 +49,7 @@ test('picture tool: paste a screenshot, pick lines, make cards', async ({ page }
 
   await pastePicture(page, ['Hund - dog', 'Katze - cat', '~~']);
   await expect(page.getByRole('img', { name: 'Picture 1' })).toBeVisible();
-  const read = page.getByRole('button', { name: 'Read the text' });
+  const read = page.getByRole('button', { name: 'Read on this device' });
   test.skip(!(await read.isVisible()), 'picture tool files not built (node scripts/build-ocr.mjs)');
   await read.click();
 

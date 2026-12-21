@@ -133,7 +133,8 @@ The **logic** (what a project is, how it is saved, when a card comes back) is wr
 | Build | `app/vite.config.ts` | Vite | fast dev server; also adds the CSP, the service worker and `licenses.txt` at build time | webpack, esbuild, Parcel |
 | Storage | `lib/storage/` | OPFS, File System Access API, IndexedDB | real files in the browser without a server; IndexedDB for small fast writes (journal, library) | `localStorage` for tiny data, SQLite-in-WASM, a cloud backend |
 | Offline | `app/src/pwa/` | a hand-written service worker | small and exactly as much as needed | Workbox |
-| Text in pictures | `scripts/build-ocr.mjs`, `lib/language/ocr.ts`, `routes/Scan.svelte` | Tesseract (tesseract.js, WebAssembly) with the tessdata_fast models, loaded on first use | free, offline, pictures stay on the device | a cloud OCR API, or only the AI |
+| Text in pictures | `scripts/build-ocr.mjs`, `lib/language/ocr.ts`, `routes/Scan.svelte` | the AI (picture input) by default; Tesseract (tesseract.js, WebAssembly) with the tessdata_fast models on the device, loaded on first use | the AI reads photos of book pages far better; Tesseract is free, offline, pictures stay on the device | a cloud OCR API |
+| PDF and Word files | `lib/language/documents.ts` | pdf.js (Mozilla) loaded when a PDF is opened; Word read with the browser's own unzip (DecompressionStream) | exact text without recognition; nothing extra for Word | pdf-lib, mammoth |
 | Dictionary | `scripts/build-dict.mjs`, `lib/language/` | HanDeDict + CC-CEDICT (simplified Chinese only) + Wiktionary nouns, converted to JSON | free, offline, no API key | an online dictionary API |
 | Texts in 3 languages | `lib/i18n/` | a tiny `messages({en, de, zh})` helper | texts stay next to their component, no extra tooling | i18next, Paraglide, FormatJS |
 | Native app | `src-tauri/` | Tauri 2 | wraps the same web app, small installs, Rust on both sides | Capacitor, Electron (desktop), React Native, Qt |

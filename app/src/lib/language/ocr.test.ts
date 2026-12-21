@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanLine, linesFromText, linesOf, looksLikeNoise, ocrLangs, readPrompt } from './ocr';
+import {cleanLine, linesFromText, linesOf, looksLikeNoise, ocrLangs, readPrompt, isPinyinLine, tidy } from './ocr';
 
 describe('picture tool text', () => {
   it('picks the language models of the project, Chinese first', () => {
@@ -19,6 +19,24 @@ describe('picture tool text', () => {
     expect(looksLikeNoise('狗')).toBe(false);
     expect(looksLikeNoise('Hund', 20)).toBe(true);
     expect(looksLikeNoise('Hund', 90)).toBe(false);
+  });
+  it('marks what text recognition makes of photos as noise', () => {
+    for (const t of ['N Mi INN ‚DO R, MINI', '一一一', '上 JM', 'Seite 105', '82', 'I I I']) expect(looksLikeNoise(t, 90), t).toBe(true);
+    for (const t of ['Wanderung, die, -en', 'im Freien', '狗', '一个', 'gegenseitig']) expect(looksLikeNoise(t, 90), t).toBe(false);
+    expect(looksLikeNoise('gegenseitig', 35)).toBe(false);
+  });
+  it('finds pinyin lines, also without tone marks', () => {
+    expect(isPinyinLine('láng hé xiǎo yáng')).toBe(true);
+    expect(isPinyinLine('ji yong dao he biön ha shui 5')).toBe(true);
+    expect(isPinyinLine('chao si zhöu kön le Kar rör pao do')).toBe(true);
+    expect(isPinyinLine('Der Hund schläft im Garten')).toBe(false);
+    expect(isPinyinLine('seit wann')).toBe(false);
+    expect(isPinyinLine('一只小羊')).toBe(false);
+  });
+  it('removes stray pieces from recognised lines', () => {
+    expect(tidy('N 中 Autofabrik, die, -en 机')).toBe('N Autofabrik, die, -en');
+    expect(tidy('I | Hund ll')).toBe('Hund');
+    expect(tidy('狗 gǒu Hund')).toBe('狗 gǒu Hund');
   });
   it('turns a recognition result into lines with paragraphs', () => {
     const lines = linesOf([

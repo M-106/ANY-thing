@@ -21,7 +21,7 @@ Versions are pinned in `rust-toolchain.toml` (stable + `wasm32-unknown-unknown`)
 | `.\test.cmd` | every check CI runs, in the same order (below) |
 | `pnpm dev` | dev server at http://localhost:5173 |
 | `pnpm wasm` | builds `crates/anything-wasm` into `app/src/lib/core-wasm/` (again after every Rust change) |
-| `pnpm ocr` | copies the Tesseract engine into `app/public/ocr/` and downloads the language models chi_sim, deu, eng once into `dict-src/ocr/` (optional; without it the picture tool offers only "Read with the AI") |
+| `pnpm ocr` | copies the Tesseract engine and pdf.js into `app/public/ocr/` and downloads the language models chi_sim, deu, eng once into `dict-src/ocr/` (optional; without it the picture tool offers only "Read with the AI") |
 | `pnpm dict` | downloads HanDeDict, CC-CEDICT and german-nouns once into `dict-src/` and builds `app/public/dict/` (optional; language projects work without it) |
 | `pnpm build` | WASM + production build into `app/dist` |
 | `pnpm preview` | serves `app/dist` at http://localhost:4173 |
