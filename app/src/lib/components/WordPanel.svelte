@@ -9,6 +9,8 @@
   import Flame from '@lucide/svelte/icons/flame';
   import Plus from '@lucide/svelte/icons/plus';
   import Sparkles from '@lucide/svelte/icons/sparkles';
+  import Bot from '@lucide/svelte/icons/bot';
+  import { askInChat } from '../stores/chat.svelte';
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import X from '@lucide/svelte/icons/x';
   import Button from '../design/Button.svelte';
@@ -71,6 +73,8 @@
       makeCard: 'Make card',
       asking: 'Asking…',
       explain: 'Explain in context',
+      askChat: 'Ask in the chat',
+      chatQ: (w: string, s: string) => (s && s !== w ? `Explain the word "${w}" in this sentence: ${s}` : `Explain the word "${w}" with examples.`),
       setupAi: 'Set up the AI helper',
       aiTitle: 'AI explanation',
       canBeWrong: '(can be wrong)',
@@ -118,6 +122,8 @@
       makeCard: 'Karte erstellen',
       asking: 'Frage…',
       explain: 'Im Zusammenhang erklären',
+      askChat: 'Im Chat fragen',
+      chatQ: (w, s) => (s && s !== w ? `Erkläre mir das Wort „${w}“ in diesem Satz: ${s}` : `Erkläre mir das Wort „${w}“ mit Beispielen.`),
       setupAi: 'KI-Helfer einrichten',
       aiTitle: 'KI-Erklärung',
       canBeWrong: '(kann falsch sein)',
@@ -164,6 +170,8 @@
       makeCard: '制作卡片',
       asking: '正在询问…',
       explain: '结合上下文解释',
+      askChat: '在聊天中提问',
+      chatQ: (w, s) => (s && s !== w ? `请解释这个句子中的“${w}”：${s}` : `请举例解释“${w}”。`),
       setupAi: '设置 AI 助手',
       aiTitle: 'AI 解释',
       canBeWrong: '（可能有误）',
@@ -236,13 +244,13 @@
   // German verbs: base form, simple past and participle. Irregular verbs are known without
   // the dictionary; regular ones once the dictionary confirms the infinitive is a verb.
   const verb = $derived(
-    zh
+    zh || !/^de/i.test(lang)
       ? null
       : verbOf(word, (inf) => !!result?.entries.some((e) => e.senses.some((s) => s.pos.includes('V') && germanKeys(s.text).includes(inf)))),
   );
 
   // German nouns: article, genitive and plural (German Wiktionary data).
-  const noun = $derived(zh ? null : (result?.noun ?? null));
+  const noun = $derived(zh || !/^de/i.test(lang) ? null : (result?.noun ?? null));
   const nounLine = $derived(
     noun ? [`${ARTICLE[noun.gender]} ${noun.lemma}`, noun.genitive ? `${noun.gender === 'f' ? 'der' : 'des'} ${noun.genitive}` : '', noun.plural && noun.plural !== '—' ? `die ${noun.plural}` : ''].filter(Boolean).join(', ') : '',
   );
@@ -497,6 +505,7 @@
     {/if}
     {#if aiReady(aiSettings)}
       <Button size="s" onclick={askAi} disabled={aiBusy}><Sparkles size={16} /> {aiBusy ? m.t.asking : m.t.explain}</Button>
+      <Button size="s" variant="ghost" onclick={() => askInChat(m.t.chatQ(word, sentence))}><Bot size={16} /> {m.t.askChat}</Button>
     {:else}
       <a class="small muted setup" href="#/settings#ai">{m.t.setupAi}</a>
     {/if}

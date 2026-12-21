@@ -19,6 +19,8 @@
 //   pinyin with tone marks, syllables separated by spaces
 //   senses [[text, pos, [[zh, de], ...]], ...] (German; pos = comma-separated codes)
 //   en     English meanings joined by "; " (only for words without German meanings)
+// and zh-en-1.json / zh-en-2.json, the same format with English senses (from CC-CEDICT)
+// for English ↔ Chinese projects; each file says which language its senses are in (gloss).
 //   uses   how often the word occurs in all example sentences (a rough frequency)
 
 import { createReadStream, existsSync } from 'node:fs';
@@ -244,6 +246,7 @@ async function main() {
   }
 
   let ced = 0;
+  const english = []; // every CC-CEDICT word, for English ↔ Chinese projects
   // Old and variant forms of characters (鎭 for 镇, 戶 for 户): not modern simplified Chinese.
   const variants = new Set();
   const proper = new Set(); // characters with a meaning of their own in some line
@@ -258,40 +261,45 @@ async function main() {
       if (defs.every((d) => /^(old |archaic |ancient |Japanese )?variant of|^old form of/i.test(d))) variants.add(simp);
       else proper.add(simp);
     }
-    if (covered.has(simp)) continue;
     if (!defs.length || isVariantOnly(defs)) continue;
     // Keep the download small: skip names (capitalised pinyin) and long rare compounds.
     if (/^[A-Z]/.test(pin) || [...simp].length > 4) continue;
+    const enDefs = defs.filter((d) => !/^(old |archaic |ancient )?variant of|^see also|^see /i.test(d)).slice(0, 6).map((d) => d.replace(/^CL:/, 'measure word: '));
+    if (enDefs.length) english.push([simp, trad === simp ? '' : trad, marks(pin), enDefs.map((d) => [d, '', []]), '']);
+    if (covered.has(simp)) continue;
     entries.push([simp, trad === simp ? '' : trad, marks(pin), [], defs.slice(0, 3).join('; ')]);
     ced++;
   }
 
   // Drop words written with variant characters.
   for (const c of proper) variants.delete(c);
-  for (let i = entries.length - 1; i >= 0; i--) if ([...entries[i][0]].some((c) => variants.has(c))) entries.splice(i, 1);
+  const t2s = traditionalMap(pairs);
+  for (const list of [entries, english]) {
+  for (let i = list.length - 1; i >= 0; i--) if ([...list[i][0]].some((c) => variants.has(c))) list.splice(i, 1);
 
   // Simplified Chinese only, also inside German and English meanings and examples.
   // A headword written in traditional characters is converted (or dropped when the
   // simplified word is listed anyway).
-  const t2s = traditionalMap(pairs);
-  const heads = new Set(entries.map((e) => e[0]));
-  for (let k = entries.length - 1; k >= 0; k--) {
-    const e = entries[k];
+  const entries_ = list;
+  const heads = new Set(entries_.map((e) => e[0]));
+  for (let k = entries_.length - 1; k >= 0; k--) {
+    const e = entries_[k];
     if (![...e[0]].some((c) => t2s.has(c))) continue;
     const simp = [...e[0]].map((c) => t2s.get(c) ?? c).join('');
-    if (heads.has(simp)) entries.splice(k, 1);
+    if (heads.has(simp) && list === entries) entries_.splice(k, 1);
     else {
       e[1] ||= e[0];
       e[0] = simp;
       heads.add(simp);
     }
   }
-  for (const e of entries) {
+  for (const e of entries_) {
     for (const sense of e[3]) {
       sense[0] = simplify(sense[0], t2s);
       sense[2] = sense[2].map(([zh, de]) => [simplify(zh, t2s), de]);
     }
     e[4] = simplify(e[4], t2s);
+  }
   }
 
   // Articles and plurals for the nouns that appear in the German meanings.
@@ -323,6 +331,7 @@ async function main() {
     }
   }
   for (const e of entries) e.push(uses.get(e[0]) ?? 0);
+  for (const e of english) e.push(uses.get(e[0]) ?? 0);
 
   entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const built = new Date().toISOString();
@@ -333,8 +342,17 @@ async function main() {
   const parts = [entries.filter(common), entries.filter((e) => !common(e))];
   const out = join(outDir, 'zh-de-1.json');
   for (const [i, e] of parts.entries()) {
-    await writeFile(join(outDir, `zh-de-${i + 1}.json`), JSON.stringify({ v: 1, built, sources, part: i + 1, e }));
+    await writeFile(join(outDir, `zh-de-${i + 1}.json`), JSON.stringify({ v: 1, built, sources, gloss: 'de', part: i + 1, e }));
   }
+  // English ↔ Chinese: CC-CEDICT only.
+  english.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const enSources = sources.filter((x) => x.name.startsWith('CC-CEDICT'));
+  const enCommon = (e) => e[5] > 0 || [...e[0]].length <= 2;
+  const enParts = [english.filter(enCommon), english.filter((e) => !enCommon(e))];
+  for (const [i, e] of enParts.entries()) {
+    await writeFile(join(outDir, `zh-en-${i + 1}.json`), JSON.stringify({ v: 1, built, sources: enSources, gloss: 'en', part: i + 1, e }));
+  }
+  console.log(`English: ${english.length} entries; part 1: ${enParts[0].length}, part 2: ${enParts[1].length}`);
   await rm(join(outDir, 'zh-de.json'), { force: true });
   await writeFile(
     join(outDir, 'LICENSE.txt'),
@@ -346,7 +364,8 @@ async function main() {
       'Changes: entries merged, pinyin converted to tone marks, word types and examples',
       'extracted, entries without German meanings taken from CC-CEDICT (English),',
       'Chinese text converted to simplified characters; de-nouns.json keeps gender, plural',
-      'and genitive of the nouns used in the meanings.',
+      'and genitive of the nouns used in the meanings; zh-en-*.json holds the English',
+      'meanings of CC-CEDICT (names, variants and words over four characters left out).',
       'The derived data is shared under the same licence (CC BY-SA).',
       '',
     ].join('\n'),

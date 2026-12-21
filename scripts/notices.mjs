@@ -125,7 +125,7 @@ export function render(packages, { dictionary = false } = {}) {
     lines.push(
       '',
       '################################################################################',
-      'Dictionary data (dict/zh-de-1.json, dict/zh-de-2.json, dict/de-nouns.json)',
+      'Dictionary data (dict/zh-de-*.json, dict/zh-en-*.json, dict/de-nouns.json)',
       '################################################################################',
       '',
       'Derived from HanDeDict (https://handedict.zydeo.net/), licensed under',

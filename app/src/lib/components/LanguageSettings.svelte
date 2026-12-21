@@ -23,14 +23,18 @@
       loadNow: (mb: number) => `Load now (${mb} MB)`,
       dictFrom: 'Chinese ↔ German from',
       dictAnd: 'and',
-      dictEnglish: '(CC BY-SA 4.0, English, for words HanDeDict lacks);',
+      dictEnglish: '(CC BY-SA 4.0, English: for words HanDeDict lacks and for English ↔ Chinese projects);',
       dictNouns: 'articles and plurals of German nouns from',
       dictWiki: '(German Wiktionary, CC BY-SA 4.0).',
       dictStored: 'Downloaded once, then stored in this browser.',
       aiTitle: 'AI helper',
       optional: '(optional)',
       aiIntro:
-        'Adds “Explain in context” to the reader. You need a key from an AI service — many have a free tier. The key is stored only in this browser. When you ask, the word and its sentence are sent to the service you choose; nothing else is.',
+        'Adds the chat (“Ask AI”) and “Explain in context” to the reader. Use a key from an AI service — many have a free tier — or a free model on this computer. The key is stored only in this browser. Only what you ask is sent to the service you choose.',
+      keyOptional: 'not needed on this computer',
+      localHelp: 'Free and private: install Ollama, download a model (e.g. “ollama pull qwen2.5:3b”) and allow this website once by starting Ollama with:',
+      localLm: 'LM Studio: start its server and use http://localhost:1234/v1 as the address.',
+      localAsk: 'Your browser may ask whether this page may use devices in your local network – allow it.',
       service: 'Service',
       apiAddress: 'API address (OpenAI-compatible)',
       model: 'Model',
@@ -62,14 +66,18 @@
       loadNow: (mb) => `Jetzt laden (${mb} MB)`,
       dictFrom: 'Chinesisch ↔ Deutsch aus',
       dictAnd: 'und',
-      dictEnglish: '(CC BY-SA 4.0, Englisch, für Wörter, die in HanDeDict fehlen);',
+      dictEnglish: '(CC BY-SA 4.0, Englisch: für Wörter, die in HanDeDict fehlen, und für Projekte Englisch ↔ Chinesisch);',
       dictNouns: 'Artikel und Mehrzahl deutscher Nomen aus',
       dictWiki: '(deutsches Wiktionary, CC BY-SA 4.0).',
       dictStored: 'Wird einmal heruntergeladen und dann in diesem Browser gespeichert.',
       aiTitle: 'KI-Helfer',
       optional: '(optional)',
       aiIntro:
-        'Fügt beim Lesen „Im Zusammenhang erklären“ hinzu. Du brauchst einen Schlüssel von einem KI-Dienst – viele haben ein kostenloses Kontingent. Der Schlüssel wird nur in diesem Browser gespeichert. Wenn du fragst, werden das Wort und sein Satz an den gewählten Dienst geschickt – sonst nichts.',
+        'Fügt den Chat („KI fragen“) und beim Lesen „Im Zusammenhang erklären“ hinzu. Nutze einen Schlüssel von einem KI-Dienst – viele haben ein kostenloses Kontingent – oder ein kostenloses Modell auf diesem Computer. Der Schlüssel wird nur in diesem Browser gespeichert. Es wird nur das an den gewählten Dienst geschickt, was du fragst.',
+      keyOptional: 'auf diesem Computer nicht nötig',
+      localHelp: 'Kostenlos und privat: Installiere Ollama, lade ein Modell (z. B. „ollama pull qwen2.5:3b“) und erlaube diese Website einmal, indem du Ollama so startest:',
+      localLm: 'LM Studio: Starte dort den Server und trage http://localhost:1234/v1 als Adresse ein.',
+      localAsk: 'Dein Browser fragt eventuell, ob diese Seite Geräte im lokalen Netzwerk nutzen darf – erlaube es.',
       service: 'Dienst',
       apiAddress: 'API-Adresse (OpenAI-kompatibel)',
       model: 'Modell',
@@ -101,14 +109,18 @@
       loadNow: (mb) => `立即加载（${mb} MB）`,
       dictFrom: '中文 ↔ 德语词典来自',
       dictAnd: '和',
-      dictEnglish: '（CC BY-SA 4.0，英语，用于 HanDeDict 缺少的词）；',
+      dictEnglish: '（CC BY-SA 4.0，英语：用于 HanDeDict 缺少的词以及英语 ↔ 中文项目）；',
       dictNouns: '德语名词的冠词和复数来自',
       dictWiki: '（德语维基词典，CC BY-SA 4.0）。',
       dictStored: '只需下载一次，之后保存在此浏览器中。',
       aiTitle: 'AI 助手',
       optional: '（可选）',
       aiIntro:
-        '为阅读添加“结合上下文解释”功能。你需要一个 AI 服务的密钥——很多服务有免费额度。密钥只保存在此浏览器中。提问时，只会把词语和所在句子发送给你选择的服务，不会发送其他内容。',
+        '添加聊天（“问 AI”）以及阅读中的“结合上下文解释”。可以使用 AI 服务的密钥（很多服务有免费额度），也可以使用本机上的免费模型。密钥只保存在此浏览器中。只有你提问的内容会发送给你选择的服务。',
+      keyOptional: '本机无需密钥',
+      localHelp: '免费且私密：安装 Ollama，下载一个模型（例如 “ollama pull qwen2.5:3b”），并用以下方式启动 Ollama，允许本网站访问一次：',
+      localLm: 'LM Studio：启动它的服务器，并把地址设为 http://localhost:1234/v1。',
+      localAsk: '浏览器可能会询问本页面能否访问本地网络中的设备——请允许。',
       service: '服务',
       apiAddress: 'API 地址（兼容 OpenAI）',
       model: '模型',
@@ -144,7 +156,7 @@
 
   function save() {
     saveAi(ai);
-    toast(ai.key.trim() ? m.t.saved : m.t.off, { kind: 'success' });
+    toast(aiReady(ai) ? m.t.saved : m.t.off, { kind: 'success' });
   }
 
   async function test() {
@@ -201,13 +213,21 @@
       {#each Object.entries(AI_PROVIDERS) as [v, prov] (v)}<option value={v}>{providerLabel(v, prov.label)}</option>{/each}
     </select>
   </label>
-  {#if ai.provider === 'custom'}
+  {#if ai.provider === 'custom' || ai.provider === 'local'}
     <label>{m.t.apiAddress} <input type="url" bind:value={ai.baseUrl} placeholder="https://…/v1" /></label>
+  {/if}
+  {#if ai.provider === 'local'}
+    <div class="local small">
+      <p>{m.t.localHelp}</p>
+      <code>macOS / Linux: OLLAMA_ORIGINS={location.origin} ollama serve</code>
+      <code>Windows: setx OLLAMA_ORIGINS {location.origin}</code>
+      <p class="muted">{m.t.localLm} {m.t.localAsk}</p>
+    </div>
   {/if}
   <label>{m.t.model}
     <input type="text" bind:value={ai.model} placeholder={ai.provider === 'openrouter' ? m.t.modelFreePh : m.t.modelPh} />
   </label>
-  <label>{m.t.apiKey}
+  <label>{m.t.apiKey}{#if ai.provider === 'local'} <span class="muted small">({m.t.keyOptional})</span>{/if}
     <span class="keyrow">
       <input type={showKey ? 'text' : 'password'} bind:value={ai.key} autocomplete="off" spellcheck="false" placeholder={m.t.keyPh} />
       <Button size="s" variant="ghost" onclick={() => (showKey = !showKey)}>{showKey ? m.t.hide : m.t.show}</Button>
@@ -227,6 +247,9 @@
   .label { font-weight: 550; }
   label { display: flex; flex-direction: column; gap: 6px; font-weight: 550; font-size: .875rem; }
   .keyrow { display: flex; gap: var(--space-2); }
+  .local { display: flex; flex-direction: column; gap: 6px; padding: var(--space-3); border-radius: var(--radius-m); background: var(--surface-2); }
+  .local p { margin: 0; }
+  .local code { font-family: var(--font-mono); font-size: .8125rem; user-select: all; overflow-wrap: anywhere; }
   .keyrow input { flex: 1; font-family: var(--font-mono); }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .small { font-size: .8125rem; font-weight: 450; }

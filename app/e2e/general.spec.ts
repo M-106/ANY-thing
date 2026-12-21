@@ -127,3 +127,34 @@ test('a card can be skipped without a rating and shown again with ←', async ({
   await expect(page.getByText('0 reviews')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('many cards at once: a pasted list, doubles skipped, one undo', async ({ page }) => {
+  const errors = trackErrors(page);
+  await createProject(page, 'Hauptstädte', 'general');
+  const id = projectId(page);
+  await page.getByRole('link', { name: 'Add many at once' }).click();
+  await expect(page).toHaveURL(/#\/p\/\w+\/add\/many$/);
+  await page.getByRole('textbox', { name: 'Add many at once' }).fill('Frankreich – Paris\nItalien = Rom\n\nSpanien\tMadrid\nFrankreich – Paris');
+  // The same line twice counts once.
+  await expect(page.getByText('3 will be added · 1 already there')).toBeVisible();
+  await page.getByRole('button', { name: 'Add 3' }).click();
+  await expect(page).toHaveURL(new RegExp(`#/p/${id}$`));
+  // "Basic" makes one card per line.
+  await expect(page.getByText('3 cards')).toBeVisible();
+
+  // A second paste: the lines already in the project are skipped.
+  await page.goto(`./#/p/${id}/add/many`);
+  await page.getByRole('textbox', { name: 'Add many at once' }).fill('Italien = Rom\nPortugal = Lissabon');
+  await expect(page.getByText('1 will be added · 1 already there')).toBeVisible();
+  await page.getByRole('button', { name: 'Add 1' }).click();
+  await expect(page.getByText('4 cards')).toBeVisible();
+
+  // Undo takes the whole list back.
+  await page.goto(`./#/p/${id}/add/many`);
+  await page.getByRole('textbox', { name: 'Add many at once' }).fill('Polen = Warschau\nÖsterreich = Wien');
+  await page.getByRole('button', { name: 'Add 2' }).click();
+  await expect(page.getByText('6 cards')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(page.getByText('4 cards')).toBeVisible();
+  expect(errors).toEqual([]);
+});

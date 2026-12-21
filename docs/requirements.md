@@ -42,6 +42,7 @@ Principles: your data in your files · free because nothing runs on a server · 
 | F-NOTE-11 | Image occlusion | C | ○ |
 | F-NOTE-12 | Math (KaTeX) | S | ○ |
 | F-NOTE-13 | Decks inside a project: study one, several or all; move, rename, delete (keep or delete cards) | M | ✅ |
+| F-NOTE-14 | Add many at once: paste a list (dash, =, tab, "word 汉字"), words without meaning completed from the dictionary, doubles skipped, one undo step | M | ✅ |
 
 ## Review
 
@@ -107,6 +108,8 @@ Details in [storage.md](storage.md).
 | F-LANG-03 | Copy one, selected or all words as text, Markdown or TSV | M | ✅ |
 | F-LANG-04 | Mark words (*to learn* / *difficult* / *known*) with a note, highlighted everywhere; *Make card* | M | ✅ |
 | F-LANG-05 | Word list with filters; optional AI "Explain in context" with the user's own key | M / C | ✅ |
+| F-LANG-06 | English ↔ Chinese dictionary (CC-CEDICT), chosen by the project's language pair; English word forms (dogs, went, studying) | M | ✅ |
+| F-AI-01 | AI chat about the app and the words being learned; own key (Gemini, OpenRouter, any OpenAI-compatible API) or a local model (Ollama, LM Studio); streamed answers, safe Markdown; in-browser model not built in (1–2 GB download) | C | ✅ |
 
 ## Self-hosting
 

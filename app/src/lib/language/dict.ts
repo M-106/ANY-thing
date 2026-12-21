@@ -2,6 +2,7 @@
 // Chinese ↔ German dictionary (F-LANG-02), built by scripts/build-dict.mjs from HanDeDict
 // and CC-CEDICT. Pure logic: the dictionary worker loads the data and calls this.
 
+import { englishForms } from './english';
 import { infinitiveOf } from './german';
 import { germanForms, hasHan, isChinese, tokenize, type Token } from './segment';
 
@@ -12,6 +13,8 @@ export interface DictData {
   v: number;
   built: string;
   sources: { name: string; license: string; home: string }[];
+  /** Language of the meanings: German (default) or English. */
+  gloss?: 'de' | 'en';
   e: RawEntry[];
 }
 
@@ -77,6 +80,20 @@ function weight(r: RawEntry): number {
 }
 
 /** German glosses usable as lookup keys: "sich etw. ansehen (V)" → "ansehen". */
+/** Lookup keys of an English meaning: "to learn; to study" → learn, study. */
+export function englishKeys(text: string): string[] {
+  const keys: string[] = [];
+  for (const part of text.replace(/\([^)]*\)/g, ' ').split(/[;,]/)) {
+    const k = part
+      .replace(/\b(to|a|an|the|sb|sth|one's|oneself|sb's|sth's)\b/gi, ' ')
+      .replace(/[!?.…"]/g, ' ')
+      .trim()
+      .toLowerCase();
+    if (k && !k.includes(' ') && k.length <= 30 && !/\p{Script=Han}/u.test(k)) keys.push(k);
+  }
+  return keys;
+}
+
 export function germanKeys(text: string): string[] {
   const keys: string[] = [];
   // Parentheses first: "(um das Subjekt, die Zeit … zu betonen)" holds no glosses.
@@ -104,7 +121,11 @@ export class Dictionary {
   private readonly nounForms = new Map<string, string>();
   private maxLen = 1;
 
+  /** Language of the meanings (German or English). */
+  readonly gloss: 'de' | 'en';
+
   constructor(data: DictData) {
+    this.gloss = data.gloss ?? 'de';
     this.raw = [];
     this.built = data.built;
     this.sources = data.sources;
@@ -188,14 +209,17 @@ export class Dictionary {
     // Sure forms: the noun's lemma (Häusern → Haus) and an irregular verb's infinitive
     // (ging → gehen). Guessed forms (endings cut off) only when the word itself is not
     // listed: otherwise "heute" would also find "Heu" and "Bett" "beten".
-    const sure = [this.noun(word)?.lemma.toLowerCase(), infinitiveOf(w)].filter((f): f is string => !!f);
-    const forms = [...new Set(idx.has(w) ? [w, ...sure] : [...sure, ...germanForms(word)])].filter((f) => idx.has(f)).slice(0, 2);
-    const capital = /^\p{Lu}/u.test(word.trim());
+    const en = this.gloss === 'en';
+    const sure = en ? [] : [this.noun(word)?.lemma.toLowerCase(), infinitiveOf(w)].filter((f): f is string => !!f);
+    const guessed = en ? englishForms(w) : germanForms(word);
+    const forms = [...new Set(idx.has(w) ? [w, ...sure] : [...sure, ...guessed])].filter((f) => idx.has(f)).slice(0, 2);
+    // German nouns are capitalised; English capitals say nothing about the word type.
+    const capital = !en && /^\p{Lu}/u.test(word.trim());
     const best = new Map<number, number>();
     forms.forEach((form, fi) => {
       for (const { i, s, p } of idx.get(form)!) {
         // Capitalised words are nouns: prefer noun meanings, and the other way round.
-        const fit = capital ? (p & 1 ? 15 : -10) : p & 2 ? 10 : p & 1 ? -10 : 0;
+        const fit = en ? 0 : capital ? (p & 1 ? 15 : -10) : p & 2 ? 10 : p & 1 ? -10 : 0;
         const score = s + fit - fi * 5;
         best.set(i, Math.max(best.get(i) ?? -Infinity, score));
       }
@@ -211,7 +235,7 @@ export class Dictionary {
     for (let i = 0; i < this.raw.length; i++) {
       const r = this.raw[i]!;
       r[3].forEach((sense, si) => {
-        const keys = germanKeys(sense[0]);
+        const keys = this.gloss === 'en' ? englishKeys(sense[0]) : germanKeys(sense[0]);
         const glosses = sense[0].replace(/\([^)]*\)/g, ' ').split(/[;,]/).filter((g) => g.trim()).length;
         const len = [...r[0]].length;
         const pos = sense[1].split(',');
@@ -254,7 +278,7 @@ export class Dictionary {
       return { query: word, found: entries.length ? word : '', entries, parts };
     }
     const { found, entries } = this.de(word);
-    return { query: word, found, entries, parts: [], noun: this.noun(word) };
+    return { query: word, found, entries, parts: [], noun: this.gloss === 'de' ? this.noun(word) : null };
   }
 
   tokenize(text: string, lang: string): Token[] {

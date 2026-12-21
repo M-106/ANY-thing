@@ -18,6 +18,7 @@ How to work with ANY-thing. The same help is inside the app under **Help** (in E
 1. **New project** → choose *A language* or *Anything else*, give it a name and an icon.
 2. Choose where to save it. **In this browser** (recommended) is the simplest. You can move the project later.
 3. **Add word** (or **Add card**): fill in the first two fields — fields marked *optional*, such as pronunciation, can stay empty. After each one, choose *Add another* or *Done*. In a language project you can also paste a text (**Read**) and tap words.
+   **Many at once** takes a whole list, one per line: `Hund – 狗`, `Hund = 狗 = gǒu`, `狗 Hund`, or tab-separated columns from Excel, Google Sheets or Anki. In language projects a line with only the word is completed from the dictionary (meaning, pinyin, examples). Words already in the project are skipped; one *Undo* takes the whole list back.
 4. Press **Study now**. Show the answer, then rate yourself:
 
 | Button | Key | Means | Next time |
@@ -87,9 +88,18 @@ Progress travels with the file. Automatic syncing between devices is planned ([r
 
 Installed, ANY-thing opens in its own window, works offline, and updates itself (it asks before reloading).
 
+## Ask AI (optional)
+
+**Ask AI** in the menu is a chat for questions about the app or about what you learn (words, grammar, example sentences); it knows which project is open. In the reader, **Ask in the chat** sends the tapped word and its sentence there. Set it up under *Settings → Language tools → AI helper*:
+
+- **Your own key** for an OpenAI-compatible service — Google Gemini and OpenRouter have free tiers.
+- **On this computer** with [Ollama](https://ollama.com) or LM Studio: free and private. Download a small model (`ollama pull qwen2.5:3b`) and allow the ANY-thing website once (`OLLAMA_ORIGINS=<address of the app>`; the settings show the exact command). The browser may ask whether the page may use your local network.
+
+The chat stays in the browser tab (gone when it closes). Answers can be wrong. A model that runs inside the browser itself is not built in: it would mean a download of 1–2 GB and a recent graphics chip.
+
 ## Privacy
 
-There is no account, no tracking and no ANY-thing server. Projects stay on your device or in files you choose. The only network requests are the app's own files and, if you turn it on, the AI helper calling the service you configured.
+There is no account, no tracking and no ANY-thing server. Projects stay on your device or in files you choose. The only network requests are the app's own files and, if you turn it on, the AI helper calling the service you configured (or the model on your own computer).
 
 ## Settings at a glance
 

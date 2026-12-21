@@ -7,6 +7,7 @@
   import Download from '@lucide/svelte/icons/download';
   import SettingsIcon from '@lucide/svelte/icons/settings';
   import CircleHelp from '@lucide/svelte/icons/circle-help';
+  import Bot from '@lucide/svelte/icons/bot';
   import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
   import flagFont from 'country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2?url';
   import { messages } from './lib/i18n/i18n.svelte';
@@ -39,9 +40,9 @@
   polyfillCountryFlagEmojis('Twemoji Country Flags', flagFont);
 
   const m = messages({
-    en: { main: 'Main', home: 'ANY-thing home', library: 'Library', projects: 'Projects', newProject: 'New project', install: 'Install app', help: 'Help', settings: 'Settings', tabHome: 'Home', addCards: 'Add cards' },
-    de: { main: 'Hauptmenü', home: 'ANY-thing Startseite', library: 'Bibliothek', projects: 'Projekte', newProject: 'Neues Projekt', install: 'App installieren', help: 'Hilfe', settings: 'Einstellungen', tabHome: 'Start', addCards: 'Karten hinzufügen' },
-    zh: { main: '主菜单', home: 'ANY-thing 首页', library: '资料库', projects: '项目', newProject: '新建项目', install: '安装应用', help: '帮助', settings: '设置', tabHome: '首页', addCards: '添加卡片' },
+    en: { main: 'Main', home: 'ANY-thing home', library: 'Library', projects: 'Projects', newProject: 'New project', install: 'Install app', help: 'Help', settings: 'Settings', tabHome: 'Home', addCards: 'Add cards', chat: 'Ask AI' },
+    de: { main: 'Hauptmenü', home: 'ANY-thing Startseite', library: 'Bibliothek', projects: 'Projekte', newProject: 'Neues Projekt', install: 'App installieren', help: 'Hilfe', settings: 'Einstellungen', tabHome: 'Start', addCards: 'Karten hinzufügen', chat: 'KI fragen' },
+    zh: { main: '主菜单', home: 'ANY-thing 首页', library: '资料库', projects: '项目', newProject: '新建项目', install: '安装应用', help: '帮助', settings: '设置', tabHome: '首页', addCards: '添加卡片', chat: '问 AI' },
   });
   // After the list is loaded: add back project files the list lost, and ask the browser
   // to keep our storage (Safari may otherwise clear it after a week without use).
@@ -109,6 +110,7 @@
       {#if pwa.canPrompt && !pwa.installed}
         <button type="button" class="nav install" onclick={() => void install()}><Download size={20} /> <span>{m.t.install}</span></button>
       {/if}
+      <a class="nav" class:active={route.name === 'chat'} href="#/chat"><Bot size={20} /> <span>{m.t.chat}</span></a>
       <a class="nav" class:active={route.name === 'help'} href="#/help"><CircleHelp size={20} /> <span>{m.t.help}</span></a>
       <a class="nav" class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={20} /> <span>{m.t.settings}</span></a>
     </nav>
@@ -116,7 +118,7 @@
 
   <main class:fullscreen>
     <!-- Phones have no sidebar: the brand sits on top of the main screens. -->
-    {#if !fullscreen && (route.name === 'library' || route.name === 'new' || route.name === 'settings' || route.name === 'help')}
+    {#if !fullscreen && (route.name === 'library' || route.name === 'new' || route.name === 'settings' || route.name === 'help' || route.name === 'chat')}
       <header class="mobile-brand"><a href="#/" aria-label={m.t.home}><Logo size={30} /></a></header>
     {/if}
     {#await ready then}
@@ -132,6 +134,11 @@
         <Review id={route.id} />
       {:else if route.name === 'add'}
         <AddNote id={route.id} />
+      {:else if route.name === 'chat'}
+        {#await import('./routes/Chat.svelte') then mod}<mod.default />{/await}
+      {:else if route.name === 'addMany'}
+        <!-- Loaded on demand: keeps the first download small. -->
+        {#await import('./routes/AddMany.svelte') then mod}<mod.default id={route.id} />{/await}
       {:else if route.name === 'edit'}
         {#key route.noteId}<AddNote id={route.id} noteId={route.noteId} />{/key}
       {:else if route.name === 'read'}
@@ -156,6 +163,7 @@
     <nav class="tabbar glass" aria-label={m.t.main}>
       <a class:active={route.name === 'library' || route.name === 'project' || route.name === 'read' || route.name === 'readText' || route.name === 'words'} href="#/"><House size={22} /><span>{m.t.tabHome}</span></a>
       <a class="add" href={addHref} aria-label={m.t.addCards}><Plus size={26} /></a>
+      <a class:active={route.name === 'chat'} href="#/chat"><Bot size={22} /><span>{m.t.chat}</span></a>
       <a class:active={route.name === 'settings'} href="#/settings"><SettingsIcon size={22} /><span>{m.t.settings}</span></a>
     </nav>
   {/if}

@@ -4,6 +4,7 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Check from '@lucide/svelte/icons/check';
   import Plus from '@lucide/svelte/icons/plus';
+  import ListPlus from '@lucide/svelte/icons/list-plus';
   import Button from '../lib/design/Button.svelte';
   import IconButton from '../lib/design/IconButton.svelte';
   import Kbd from '../lib/design/Kbd.svelte';
@@ -30,6 +31,7 @@
       optional: 'optional',
       newDeck: 'New deck', newDeckName: 'Name of the new deck', newDeckPh: 'e.g. Lesson 1', create: 'Create', cancel: 'Cancel',
       deckCreated: (n: string) => `Deck "${n}" created`,
+      many: 'Add many at once',
       askTitle: (n: number) => (n === 1 ? 'Added — 1 card' : `Added — ${n} cards`),
       askText: 'Do you want to add another one, or are you done?',
       anotherWord: 'Add another word', anotherCard: 'Add another card', finished: 'Done, back to the overview',
@@ -62,6 +64,7 @@
       optional: 'optional',
       newDeck: 'Neuer Stapel', newDeckName: 'Name des neuen Stapels', newDeckPh: 'z. B. Lektion 1', create: 'Anlegen', cancel: 'Abbrechen',
       deckCreated: (n) => `Stapel „${n}“ angelegt`,
+      many: 'Mehrere auf einmal',
       askTitle: (n) => (n === 1 ? 'Hinzugefügt – 1 Karte' : `Hinzugefügt – ${n} Karten`),
       askText: 'Möchtest du noch eins hinzufügen oder bist du fertig?',
       anotherWord: 'Noch ein Wort hinzufügen', anotherCard: 'Noch eine Karte hinzufügen', finished: 'Fertig, zurück zur Übersicht',
@@ -94,6 +97,7 @@
       optional: '可选',
       newDeck: '新建卡组', newDeckName: '新卡组名称', newDeckPh: '例如：第 1 课', create: '创建', cancel: '取消',
       deckCreated: (n) => `已新建卡组“${n}”`,
+      many: '批量添加',
       askTitle: (n) => `已添加 · ${n} 张卡片`,
       askText: '还要再添加一个，还是完成了？',
       anotherWord: '再添加一个词语', anotherCard: '再添加一张卡片', finished: '完成，返回概览',
@@ -277,6 +281,7 @@
       <IconButton label={m.t.back} href="#/p/{id}"><ChevronLeft /></IconButton>
       <h1>{editing ? (language ? m.t.editWord : m.t.editCard) : language ? m.t.addWord : m.t.addCard}</h1>
       <span class="muted proj">{p.manifest.icon} {p.manifest.name}</span>
+      {#if !editing && !p.readOnly}<Button size="s" variant="ghost" href="#/p/{id}/add/many"><ListPlus size={16} /> {m.t.many}</Button>{/if}
     </header>
 
     <div class="layout">

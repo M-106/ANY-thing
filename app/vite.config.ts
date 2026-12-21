@@ -136,22 +136,27 @@ function licenses(): Plugin {
 }
 
 /** The dictionary parts (common words first) with their size, for progress. */
-function dictParts(): { file: string; bytes: number }[] {
-  const parts: { file: string; bytes: number }[] = [];
-  for (const file of ['zh-de-1.json', 'zh-de-2.json']) {
-    try {
-      parts.push({ file, bytes: statSync(path.resolve(import.meta.dirname, 'public/dict', file)).size });
-    } catch {
-      /* not built */
+/** Dictionary parts per language pair (zh-de: HanDeDict, zh-en: CC-CEDICT). */
+function dictParts(): Record<string, { file: string; bytes: number }[]> {
+  const out: Record<string, { file: string; bytes: number }[]> = {};
+  for (const pair of ['zh-de', 'zh-en']) {
+    const parts: { file: string; bytes: number }[] = [];
+    for (const file of [`${pair}-1.json`, `${pair}-2.json`]) {
+      try {
+        parts.push({ file, bytes: statSync(path.resolve(import.meta.dirname, 'public/dict', file)).size });
+      } catch {
+        /* not built */
+      }
     }
+    if (parts.length) out[pair] = parts;
   }
-  return parts;
+  return out;
 }
 
 /** Changes when the dictionary changes: its URLs carry it, so caches refresh. */
 function dictVersion(): string {
   const h = createHash('sha256');
-  const parts = dictParts();
+  const parts = Object.values(dictParts()).flat();
   for (const p of parts) h.update(readFileSync(path.resolve(import.meta.dirname, 'public/dict', p.file)));
   try {
     h.update(readFileSync(path.resolve(import.meta.dirname, 'public/dict/de-nouns.json')));

@@ -13,9 +13,11 @@ ANY-thing is a flashcard app with spaced repetition, in the spirit of Anki. It r
 
 ## What it does
 
-- **Two kinds of project.** *A language* adds a reader: paste Chinese or German text, tap any word for pinyin, meaning, word type and examples, mark words and turn them into cards. *Anything else* gives classic front/back cards.
+- **Two kinds of project.** *A language* adds a reader: paste Chinese, German or English text, tap any word for pinyin, meaning, word type and examples (German: articles and all verb tenses), mark words and turn them into cards. Offline dictionaries for Chinese ↔ German and Chinese ↔ English. *Anything else* gives classic front/back cards.
+- **Add many at once.** Paste a list, one per line; in language projects the word alone is enough, the dictionary fills in the rest.
 - **Smart reviews.** FSRS scheduling (the algorithm modern Anki uses), Again / Hard / Good / Easy, optional typed answers with a character diff and pinyin support.
 - **Decks.** Split a project into decks (e.g. "Lesson 1", "Lesson 2") and study one, several or all.
+- **Ask AI (optional).** A chat about the app and your words, with your own key (free tiers exist) or a free model on your own computer (Ollama, LM Studio).
 - **Safe by design.** Autosave, crash journal, automatic backups, undo. Projects live in the browser or in files you choose, and can be moved, exported and shared.
 - **For everyone.** English, German and Chinese interface, light and dark mode, phone and desktop, installable and offline.
 

@@ -12,6 +12,7 @@
   import BookOpen from '@lucide/svelte/icons/book-open';
   import Bookmark from '@lucide/svelte/icons/bookmark';
   import Layers from '@lucide/svelte/icons/layers';
+  import ListPlus from '@lucide/svelte/icons/list-plus';
   import Lightbulb from '@lucide/svelte/icons/lightbulb';
   import Button from '../lib/design/Button.svelte';
   import IconButton from '../lib/design/IconButton.svelte';
@@ -91,7 +92,7 @@
       reviews: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
       streak: (n: number) => `${n}-day streak`,
       notesLang: 'Vocabulary', notesGeneral: 'Flashcards',
-      addWord: 'Add word', addCard: 'Add card',
+      addWord: 'Add word', addCard: 'Add card', addMany: 'Many at once',
       addFirstWords: 'Add your first words',
       filterNotes: 'Filter',
       filterPlaceholder: 'Search…',
@@ -173,7 +174,7 @@
       reviews: (n) => (n === 1 ? '1 Wiederholung' : `${n} Wiederholungen`),
       streak: (n) => (n === 1 ? '1 Tag in Folge' : `${n} Tage in Folge`),
       notesLang: 'Vokabeln', notesGeneral: 'Karteikarten',
-      addWord: 'Wort hinzufügen', addCard: 'Karte hinzufügen',
+      addWord: 'Wort hinzufügen', addCard: 'Karte hinzufügen', addMany: 'Mehrere auf einmal',
       addFirstWords: 'Erste Wörter hinzufügen',
       filterNotes: 'Filtern',
       filterPlaceholder: 'Suchen …',
@@ -255,7 +256,7 @@
       reviews: (n) => `${n} 次复习`,
       streak: (n) => `连续 ${n} 天`,
       notesLang: '词汇', notesGeneral: '抽认卡',
-      addWord: '添加词语', addCard: '添加卡片',
+      addWord: '添加词语', addCard: '添加卡片', addMany: '批量添加',
       addFirstWords: '添加第一批词语',
       filterNotes: '筛选',
       filterPlaceholder: '搜索…',
@@ -307,7 +308,10 @@
     return coversPair(l.target, l.user);
   });
   $effect(() => {
-    if (dictUseful) void loadDictionary();
+    if (dictUseful && p) {
+      const l = projectLangs(p.manifest);
+      void loadDictionary({ langs: [l.target, l.user] });
+    }
   });
 
   $effect(() => {
@@ -536,7 +540,10 @@
     <div class="notes panel">
       <div class="notes-head">
         <h2>{language ? m.t.notesLang : m.t.notesGeneral}</h2>
-        <Button variant="primary" size="s" href="#/p/{id}/add"><Plus size={16} /> {language ? m.t.addWord : m.t.addCard}</Button>
+        <div class="add-btns">
+          {#if !p.readOnly}<Button variant="ghost" size="s" href="#/p/{id}/add/many"><ListPlus size={16} /> {m.t.addMany}</Button>{/if}
+          <Button variant="primary" size="s" href="#/p/{id}/add"><Plus size={16} /> {language ? m.t.addWord : m.t.addCard}</Button>
+        </div>
       </div>
       {#if p.decks.length && notes.length && !p.readOnly}
         <div class="move-row">
@@ -620,6 +627,7 @@
 {/if}
 
 <style>
+  .add-btns { display: flex; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
   .dict { margin: var(--space-2) 0 0; }
   .lang { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
   @media (max-width: 480px) { .lang { grid-template-columns: 1fr; } }

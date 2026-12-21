@@ -88,6 +88,13 @@ pub enum Command {
         #[serde(default)]
         deck: Option<String>,
     },
+    /// Several notes in one step (one undo removes them all); all or nothing.
+    AddNotes {
+        notes: Vec<NewNote>,
+        /// Deck id for every note (`None` or empty: in no deck).
+        #[serde(default)]
+        deck: Option<String>,
+    },
     UpdateNote {
         id: String,
         fields: BTreeMap<String, String>,
@@ -278,6 +285,16 @@ struct DeckData {
     touched: Vec<String>,
 }
 
+/// One note of [`Command::AddNotes`].
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewNote {
+    pub note_type: String,
+    pub fields: BTreeMap<String, String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
 #[derive(Clone, Debug)]
 enum Undo {
     Answer {
@@ -287,6 +304,9 @@ enum Undo {
     },
     AddNote {
         note_id: String,
+    },
+    AddNotes {
+        note_ids: Vec<String>,
     },
     UpdateNote {
         note: Note,
@@ -702,6 +722,7 @@ impl ProjectSession {
                 tags,
                 deck,
             } => self.add_note(&note_type, &fields, &tags, deck.as_deref(), now),
+            Command::AddNotes { notes, deck } => self.add_notes(&notes, deck.as_deref(), now),
             Command::UpdateNote { id, fields, tags } => self.update_note(&id, &fields, &tags, now),
             Command::DeleteNote { id } => self.delete_note(&id, now),
             Command::UpdateMeta {
@@ -1012,6 +1033,46 @@ impl ProjectSession {
                 .map(|n| n.id.as_str())
                 .collect(),
         )
+    }
+
+    /// Adds every note, or none of them when one is invalid (checked first).
+    fn add_notes(
+        &mut self,
+        notes: &[NewNote],
+        deck: Option<&str>,
+        now: i64,
+    ) -> Result<Applied, SessionError> {
+        if notes.is_empty() {
+            return Err(SessionError::Invalid("There is nothing to add.".into()));
+        }
+        if notes.len() > 5000 {
+            return Err(SessionError::Invalid("At most 5000 notes at once.".into()));
+        }
+        self.valid_deck(deck)?;
+        for (i, n) in notes.iter().enumerate() {
+            let nt = self.note_type_of(&n.note_type)?;
+            let fields = Self::clean_fields(nt, &n.fields);
+            if Self::templates_with_content(nt, &fields).is_empty() {
+                return Err(SessionError::Invalid(format!(
+                    "Line {} would not create any card. Fill in the first field.",
+                    i + 1
+                )));
+            }
+        }
+        let mut ids = Vec::new();
+        let mut note_ids = Vec::with_capacity(notes.len());
+        for n in notes {
+            let a = self.add_note(&n.note_type, &n.fields, &n.tags, deck, now)?;
+            // One undo step for the whole list instead of one per note.
+            self.undo.pop();
+            note_ids.push(a.ids[0].clone());
+            ids.extend(a.ids);
+        }
+        self.push_undo(Undo::AddNotes { note_ids });
+        Ok(Applied {
+            ids,
+            ..Applied::default()
+        })
     }
 
     fn add_note(
@@ -1510,6 +1571,14 @@ impl ProjectSession {
             Undo::AddNote { note_id } => {
                 self.project.notes.retain(|n| n.id != note_id);
                 self.project.cards.retain(|c| c.note != note_id);
+            }
+            Undo::AddNotes { note_ids } => {
+                let ids: std::collections::HashSet<&str> =
+                    note_ids.iter().map(String::as_str).collect();
+                self.project.notes.retain(|n| !ids.contains(n.id.as_str()));
+                self.project
+                    .cards
+                    .retain(|c| !ids.contains(c.note.as_str()));
             }
             Undo::UpdateNote {
                 mut note,
@@ -2834,5 +2903,41 @@ mod tests {
             s3.project().manifest.counts.extra.get("texts"),
             Some(&serde_json::json!(3))
         );
+    }
+
+    #[test]
+    fn add_notes_adds_all_in_one_undo_step() {
+        let mut s = session();
+        let nt = s.project().project.note_types[0].clone();
+        let note = |a: &str, b: &str| NewNote {
+            note_type: nt.id.clone(),
+            fields: BTreeMap::from([
+                (nt.fields[0].id.clone(), a.to_string()),
+                (nt.fields[1].id.clone(), b.to_string()),
+            ]),
+            tags: vec![],
+        };
+        let before = s.project().notes.len();
+        s.apply(
+            Command::AddNotes {
+                notes: vec![note("Hund", "狗"), note("Katze", "猫")],
+                deck: None,
+            },
+            NOW,
+        )
+        .unwrap();
+        assert_eq!(s.project().notes.len(), before + 2);
+        // An empty first field anywhere: nothing is added.
+        let err = s.apply(
+            Command::AddNotes {
+                notes: vec![note("Haus", "房子"), note("", "")],
+                deck: None,
+            },
+            NOW,
+        );
+        assert!(err.is_err());
+        assert_eq!(s.project().notes.len(), before + 2);
+        assert!(s.undo(NOW + 1));
+        assert_eq!(s.project().notes.len(), before);
     }
 }

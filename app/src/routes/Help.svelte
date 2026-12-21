@@ -19,6 +19,7 @@
         { id: 'start', title: 'Getting started in one minute', body: [
           '<ol><li><strong>Create a project</strong> under <em>New project</em>. Choose <em>A language</em> (with reader and dictionary) or <em>Anything else</em> (classic front/back cards).</li><li><strong>Fill it.</strong> Language: open <em>Read</em>, paste a text and tap words. General: <em>Add cards</em> with a front and a back.</li><li><strong>Study a few minutes every day.</strong> <em>Study</em> shows the cards that are due. You say how well you knew each one, and ANY-thing plans when you see it again.</li></ol>',
           'Not sure where to save? Take <em>In this browser</em> — you can change it later.',
+          '<strong>Many at once:</strong> <em>Many at once</em> (next to <em>Add word</em>) takes a whole list, one per line — like <em>Hund – 狗</em>, or tab-separated from Excel or Anki. In language projects you can type just the word: the meaning comes from the dictionary. Doubles are skipped, and one <em>Undo</em> takes the whole list back.',
         ] },
         { id: 'language', title: 'Language projects: Read and Words', body: [
           '<strong>Read</strong> is your reading room: paste any text — an article, a chat message, song lyrics. Every word becomes tappable and shows its meaning, pronunciation (pinyin), word type and examples, and can be read aloud.',
@@ -58,7 +59,7 @@
           'ANY-thing is a web app: open it once and install it with <em>Install app</em> (or in Safari: Share → <em>Add to Home Screen</em>). It then has its own icon, works without internet and updates itself. Instructions for every device are in <em>Settings → Install the app</em>.',
         ] },
         { id: 'ai', title: 'The optional AI helper', body: [
-          'In language projects, <em>Explain in context</em> asks an AI service about a word in its sentence. It is off until you enter your own key in the settings (for example a free Gemini or OpenRouter key). Only the word and its sentence are sent, directly to the service you chose.',
+          '<em>Ask AI</em> (in the menu) is a chat for questions about the app or about what you learn; in the reader, <em>Explain in context</em> and <em>Ask in the chat</em> ask about a word in its sentence. Both are off until you set them up in the settings: with your own key (Gemini and OpenRouter have free tiers) or with a free model on your own computer (Ollama or LM Studio — private, nothing leaves the device). Only what you ask is sent, directly to the service you chose. Answers can be wrong.',
         ] },
         { id: 'terms', title: 'Words used in the app', body: [
           '<dl><dt>Project</dt><dd>Everything about one topic, saved as one <code>.anything</code> file.</dd><dt>Word / flashcard</dt><dd>What you enter, e.g. a word with its translation. One word makes two cards (e.g. German → Chinese and Chinese → German).</dd><dt>Card</dt><dd>One question with its answer, as shown when studying.</dd><dt>Due</dt><dd>A card that should be reviewed today.</dd><dt>Interval</dt><dd>The time until a card comes back. It grows each time you remember it.</dd><dt>Export</dt><dd>Save a copy of a project as a file.</dd></dl>',
@@ -73,6 +74,7 @@
         { id: 'start', title: 'Der Start in einer Minute', body: [
           '<ol><li><strong>Projekt erstellen</strong> unter <em>Neues Projekt</em>. Wähle <em>Eine Sprache</em> (mit Lesen und Wörterbuch) oder <em>Etwas anderes</em> (klassische Karten mit Vorder- und Rückseite).</li><li><strong>Füllen.</strong> Sprache: Öffne <em>Lesen</em>, füge einen Text ein und tippe auf Wörter. Sonst: <em>Karten hinzufügen</em> mit Vorder- und Rückseite.</li><li><strong>Jeden Tag ein paar Minuten lernen.</strong> <em>Lernen</em> zeigt die fälligen Karten. Du sagst, wie gut du jede wusstest, und ANY-thing plant, wann sie wiederkommt.</li></ol>',
           'Unsicher, wo du speichern sollst? Nimm <em>In diesem Browser</em> – du kannst es später ändern.',
+          '<strong>Viele auf einmal:</strong> <em>Mehrere auf einmal</em> (neben <em>Wort hinzufügen</em>) nimmt eine ganze Liste, eine Zeile pro Eintrag – z. B. <em>Hund – 狗</em> oder mit Tabs getrennt aus Excel oder Anki. In Sprachprojekten reicht das Wort allein: Die Bedeutung kommt aus dem Wörterbuch. Doppelte werden übersprungen, und ein <em>Rückgängig</em> nimmt die ganze Liste zurück.',
         ] },
         { id: 'language', title: 'Sprachprojekte: Lesen und Wörter', body: [
           '<strong>Lesen</strong> ist dein Leseraum: Füge irgendeinen Text ein – einen Artikel, eine Chatnachricht, einen Songtext. Jedes Wort wird antippbar und zeigt Bedeutung, Aussprache (Pinyin), Wortart und Beispiele und kann vorgelesen werden.',
@@ -112,7 +114,7 @@
           'ANY-thing ist eine Web-App: Öffne sie einmal und installiere sie mit <em>App installieren</em> (in Safari: Teilen → <em>Zum Home-Bildschirm</em>). Dann hat sie ihr eigenes Symbol, funktioniert ohne Internet und aktualisiert sich selbst. Anleitungen für jedes Gerät findest du unter <em>Einstellungen → App installieren</em>.',
         ] },
         { id: 'ai', title: 'Der optionale KI-Helfer', body: [
-          'In Sprachprojekten fragt <em>Im Zusammenhang erklären</em> einen KI-Dienst nach einem Wort in seinem Satz. Das ist aus, bis du in den Einstellungen deinen eigenen Schlüssel einträgst (z. B. einen kostenlosen von Gemini oder OpenRouter). Gesendet werden nur das Wort und sein Satz, direkt an den Dienst, den du gewählt hast.',
+          '<em>KI fragen</em> (im Menü) ist ein Chat für Fragen zur App oder zu dem, was du lernst; beim Lesen fragen <em>Im Zusammenhang erklären</em> und <em>Im Chat fragen</em> nach einem Wort in seinem Satz. Beides ist aus, bis du es in den Einstellungen einrichtest: mit eigenem Schlüssel (Gemini und OpenRouter haben kostenlose Kontingente) oder mit einem kostenlosen Modell auf deinem Computer (Ollama oder LM Studio – privat, nichts verlässt das Gerät). Gesendet wird nur, was du fragst, direkt an den gewählten Dienst. Antworten können falsch sein.',
         ] },
         { id: 'terms', title: 'Begriffe in der App', body: [
           '<dl><dt>Projekt</dt><dd>Alles zu einem Thema, gespeichert als eine <code>.anything</code>-Datei.</dd><dt>Wort / Karteikarte</dt><dd>Was du eingibst, z. B. ein Wort mit Übersetzung. Aus einem Wort werden zwei Karten (z. B. Deutsch → Chinesisch und Chinesisch → Deutsch).</dd><dt>Karte</dt><dd>Eine Frage mit Antwort, so wie sie beim Lernen erscheint.</dd><dt>Fällig</dt><dd>Eine Karte, die heute wiederholt werden sollte.</dd><dt>Abstand</dt><dd>Die Zeit, bis eine Karte wiederkommt. Er wächst jedes Mal, wenn du sie weißt.</dd><dt>Exportieren</dt><dd>Eine Kopie eines Projekts als Datei speichern.</dd></dl>',
@@ -127,6 +129,7 @@
         { id: 'start', title: '一分钟上手', body: [
           '<ol><li>在<em>新建项目</em>中<strong>创建项目</strong>。选择<em>一门语言</em>（带阅读和词典）或<em>其他内容</em>（经典的正反面卡片）。</li><li><strong>添加内容。</strong>语言项目：打开<em>阅读</em>，粘贴文本并点击词语。其他项目：<em>添加卡片</em>，填写正面和背面。</li><li><strong>每天学习几分钟。</strong><em>学习</em>会显示待复习的卡片。你告诉应用自己记得多好，ANY-thing 会安排下次复习的时间。</li></ol>',
           '不确定保存在哪里？选<em>保存在此浏览器</em>就好——之后可以更改。',
+          '<strong>批量添加：</strong><em>批量添加</em>（在<em>添加词语</em>旁边）可以一次输入整个列表，每行一条——例如 <em>Hund – 狗</em>，或从 Excel、Anki 复制的制表符分隔列表。在语言项目中只写词语即可，释义会从词典补全。重复的会被跳过，一次<em>撤销</em>就能撤回整个列表。',
         ] },
         { id: 'language', title: '语言项目：阅读和词语', body: [
           '<strong>阅读</strong>是你的阅读室：粘贴任何文本——文章、聊天消息、歌词。每个词都可以点击，显示释义、发音（拼音）、词性和例句，还可以朗读。',
@@ -166,7 +169,7 @@
           'ANY-thing 是网页应用：打开一次后，用<em>安装应用</em>即可安装（Safari 中：分享 → <em>添加到主屏幕</em>）。安装后它有自己的图标，无需网络即可使用，并会自动更新。各设备的安装方法见<em>设置 → 安装应用</em>。',
         ] },
         { id: 'ai', title: '可选的 AI 助手', body: [
-          '在语言项目中，<em>结合上下文解释</em>会向 AI 服务询问某个词在句子中的意思。在你于设置中填入自己的密钥（例如 Gemini 或 OpenRouter 的免费密钥）之前，此功能是关闭的。只会把该词和它所在的句子直接发送给你选择的服务。',
+          '<em>问 AI</em>（在菜单中）是一个聊天，可以问关于应用或学习内容的问题；阅读时，<em>结合上下文解释</em>和<em>在聊天中提问</em>可以询问句子中的某个词。两者在设置中配置之前都是关闭的：可以用自己的密钥（Gemini 和 OpenRouter 有免费额度），也可以用你电脑上的免费模型（Ollama 或 LM Studio——私密，数据不离开设备）。只会把你提问的内容直接发送给你选择的服务。回答可能有误。',
         ] },
         { id: 'terms', title: '应用中的术语', body: [
           '<dl><dt>项目</dt><dd>一个主题的全部内容，保存为一个 <code>.anything</code> 文件。</dd><dt>词语 / 抽认卡</dt><dd>你输入的内容，例如一个词及其翻译。一个词语会生成两张卡片（例如 德语 → 汉语 和 汉语 → 德语）。</dd><dt>卡片</dt><dd>学习时显示的一个问题及其答案。</dd><dt>待复习</dt><dd>今天应该复习的卡片。</dd><dt>间隔</dt><dd>卡片再次出现前的时间。每次你记住它，间隔都会变长。</dd><dt>导出</dt><dd>把项目的副本保存为文件。</dd></dl>',

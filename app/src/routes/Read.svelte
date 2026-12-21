@@ -130,7 +130,7 @@
 
   // Start the dictionary download early, while the user pastes.
   $effect(() => {
-    if (p && isLanguageProject(p.manifest) && coversPair(langs.target, langs.user)) void loadDictionary();
+    if (p && isLanguageProject(p.manifest) && coversPair(langs.target, langs.user)) void loadDictionary({ langs: [langs.target, langs.user] });
   });
 
   async function pasteClipboard() {

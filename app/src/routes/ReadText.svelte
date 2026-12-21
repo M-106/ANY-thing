@@ -113,7 +113,7 @@
   });
 
   $effect(() => {
-    if (coversPair(langs.target, langs.user)) void loadDictionary();
+    if (coversPair(langs.target, langs.user)) void loadDictionary({ langs: [langs.target, langs.user] });
   });
 
   // Tokenize when the text arrives, and again once the dictionary is there (better Chinese words).

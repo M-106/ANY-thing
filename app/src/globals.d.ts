@@ -4,4 +4,4 @@
 /** Short hash of the dictionary parts in public/dict; empty when the dictionary was not built. */
 declare const __DICT_VERSION__: string;
 /** Dictionary parts (common words first) and their size in bytes. */
-declare const __DICT_PARTS__: { file: string; bytes: number }[];
+declare const __DICT_PARTS__: Record<string, { file: string; bytes: number }[]>;

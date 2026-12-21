@@ -1,14 +1,15 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Optional AI helper (F-LANG-05): "Explain in context" with the user's own key.
+// Optional AI helper (F-LANG-05, F-AI-01): "Explain in context" and the chat, with the
+// user's own key or a model running on their own computer (Ollama, LM Studio).
 //
 // Off until the user sets it up. Uses any OpenAI-compatible chat API (OpenRouter, Google
 // Gemini, a local server, …). The key stays in this browser only: it is never written to
-// project files, backups or exports. Only the word and its sentence are sent.
+// project files, backups or exports. Only what the user asks is sent.
 
 import { locale, messages } from '../i18n/i18n.svelte';
 
 export interface AiSettings {
-  provider: 'openrouter' | 'gemini' | 'custom';
+  provider: 'openrouter' | 'gemini' | 'local' | 'custom';
   baseUrl: string;
   model: string;
   key: string;
@@ -17,6 +18,8 @@ export interface AiSettings {
 const errors = messages({
   en: {
     other: 'Other (OpenAI-compatible)',
+    local: 'On this computer (Ollama, LM Studio)',
+    offline: 'No answer from the AI on this computer. Is Ollama or LM Studio running, and does it allow this website (see Settings)?',
     setup: 'Set up the AI helper in Settings first.',
     status: (s: number) => `The AI service answered ${s}.`,
     key: 'Check the API key.',
@@ -25,6 +28,8 @@ const errors = messages({
   },
   de: {
     other: 'Andere (OpenAI-kompatibel)',
+    local: 'Auf diesem Computer (Ollama, LM Studio)',
+    offline: 'Keine Antwort von der KI auf diesem Computer. Läuft Ollama oder LM Studio, und ist diese Website dort erlaubt (siehe Einstellungen)?',
     setup: 'Richte zuerst den KI-Helfer in den Einstellungen ein.',
     status: (s) => `Der KI-Dienst hat mit ${s} geantwortet.`,
     key: 'Prüf den API-Schlüssel.',
@@ -33,6 +38,8 @@ const errors = messages({
   },
   zh: {
     other: '其他（兼容 OpenAI）',
+    local: '本机（Ollama、LM Studio）',
+    offline: '本机 AI 没有回应。Ollama 或 LM Studio 是否在运行，并且允许本网站访问（见设置）？',
     setup: '请先在设置中配置 AI 助手。',
     status: (s) => `AI 服务返回了 ${s}。`,
     key: '请检查 API 密钥。',
@@ -53,6 +60,14 @@ export const AI_PROVIDERS: Record<AiSettings['provider'], { label: string; baseU
     baseUrl: 'https://openrouter.ai/api/v1',
     model: '',
     keyUrl: 'https://openrouter.ai/settings/keys',
+  },
+  local: {
+    get label() {
+      return errors.t.local;
+    },
+    baseUrl: 'http://localhost:11434/v1',
+    model: 'qwen2.5:3b',
+    keyUrl: 'https://ollama.com/download',
   },
   custom: {
     get label() {
@@ -78,12 +93,15 @@ export function loadAi(): AiSettings {
   return { provider: 'gemini', baseUrl: AI_PROVIDERS.gemini.baseUrl, model: AI_PROVIDERS.gemini.model, key: '' };
 }
 
+/** A model on this computer needs no key. */
+const isLocal = (s: AiSettings): boolean => s.provider === 'local' || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(s.baseUrl.trim());
+
 export function saveAi(s: AiSettings): void {
-  if (!s.key.trim()) localStorage.removeItem(KEY);
+  if (!s.key.trim() && !(s.provider === 'local' && s.baseUrl.trim())) localStorage.removeItem(KEY);
   else localStorage.setItem(KEY, JSON.stringify({ ...s, key: s.key.trim(), baseUrl: s.baseUrl.trim(), model: s.model.trim() }));
 }
 
-export const aiReady = (s: AiSettings): boolean => !!(s.key.trim() && s.baseUrl.trim() && s.model.trim());
+export const aiReady = (s: AiSettings): boolean => !!((s.key.trim() || isLocal(s)) && s.baseUrl.trim() && s.model.trim());
 
 export interface Explanation {
   /** Short explanation in the user's language. */
@@ -159,23 +177,24 @@ export function parseExplanation(text: string): Explanation {
   return { ...empty, explanation: text.trim() };
 }
 
-export async function explain(
-  settings: AiSettings,
-  o: { word?: string; sentence: string; lang: string; userLang: string },
-  signal?: AbortSignal,
-): Promise<Explanation> {
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+/** POST to the chat API; turns HTTP and network errors into readable messages. */
+async function request(settings: AiSettings, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
   if (!aiReady(settings)) throw new Error(errors.t.setup);
   const url = `${settings.baseUrl.trim().replace(/\/+$/, '')}/chat/completions`;
-  const res = await fetch(url, {
-    method: 'POST',
-    signal,
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${settings.key.trim()}` },
-    body: JSON.stringify({
-      model: settings.model.trim(),
-      temperature: 0.2,
-      messages: [{ role: 'user', content: buildPrompt(o) }],
-    }),
-  });
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (settings.key.trim()) headers.authorization = `Bearer ${settings.key.trim()}`;
+  let res: Response;
+  try {
+    res = await fetch(url, { method: 'POST', signal, headers, body: JSON.stringify({ model: settings.model.trim(), ...body }) });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw new Error(isLocal(settings) ? errors.t.offline : (e instanceof Error ? e.message : String(e)));
+  }
   if (!res.ok) {
     let detail = '';
     try {
@@ -188,8 +207,85 @@ export async function explain(
     const hint = res.status === 401 || res.status === 403 ? ` ${e.key}` : res.status === 429 ? ` ${e.limit}` : '';
     throw new Error(`${e.status(res.status)}${hint}${detail ? ` (${detail.slice(0, 200)})` : ''}`);
   }
+  return res;
+}
+
+export async function explain(
+  settings: AiSettings,
+  o: { word?: string; sentence: string; lang: string; userLang: string },
+  signal?: AbortSignal,
+): Promise<Explanation> {
+  const res = await request(settings, { temperature: 0.2, messages: [{ role: 'user', content: buildPrompt(o) }] }, signal);
   const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const content = j.choices?.[0]?.message?.content;
   if (!content) throw new Error(errors.t.empty);
   return parseExplanation(content);
+}
+
+/** Pieces of text in an OpenAI-style stream ("data: {...}" lines). */
+export function streamDeltas(chunk: string): string[] {
+  const out: string[] = [];
+  for (const line of chunk.split('\n')) {
+    const l = line.trim();
+    if (!l.startsWith('data:')) continue;
+    const data = l.slice(5).trim();
+    if (!data || data === '[DONE]') continue;
+    try {
+      const j = JSON.parse(data) as { choices?: { delta?: { content?: string }; message?: { content?: string } }[] };
+      const t = j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content;
+      if (t) out.push(t);
+    } catch {
+      /* incomplete line: ignored */
+    }
+  }
+  return out;
+}
+
+/** A chat answer, streamed: `onText` gets the whole answer so far after each piece. */
+export async function chat(settings: AiSettings, messages: ChatMessage[], onText: (text: string) => void, signal?: AbortSignal): Promise<string> {
+  const res = await request(settings, { temperature: 0.4, stream: true, messages }, signal);
+  let text = '';
+  if (!res.body || !(res.headers.get('content-type') ?? '').includes('event-stream')) {
+    // A service that ignores "stream": one JSON answer.
+    const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    text = j.choices?.[0]?.message?.content ?? '';
+    onText(text);
+  } else {
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const cut = buf.lastIndexOf('\n');
+      if (cut < 0) continue;
+      for (const t of streamDeltas(buf.slice(0, cut))) text += t;
+      buf = buf.slice(cut + 1);
+      onText(text);
+    }
+    for (const t of streamDeltas(buf)) text += t;
+    onText(text);
+  }
+  if (!text.trim()) throw new Error(errors.t.empty);
+  return text;
+}
+
+/** What the chat assistant knows about the app and the open project. */
+export function chatSystemPrompt(o: { projectName?: string; lang?: string; userLang?: string; language: boolean }): string {
+  const app = promptLangName(locale());
+  return [
+    'You are the friendly helper inside ANY-thing, a free flashcard and language-learning app that runs in the browser and keeps all data on the device.',
+    `Answer in ${app} unless the user writes in another language; be short, clear and encouraging. Use simple Markdown (bold, lists) only when it helps.`,
+    'How ANY-thing works: a project holds cards about one topic and is saved as one .anything file (in this browser or as a file). Projects can be split into decks.',
+    'Cards are added one by one ("Add word" / "Add card") or many at once (a pasted list, one per line). Studying shows cards when they are due (FSRS scheduling); the buttons Again, Hard, Good, Easy decide when a card comes back; → skips a card, U undoes.',
+    'Language projects also have Reading: paste a text, tap words to see pinyin, meaning, word type, German articles and verb forms, mark them and make cards from them; the Words page lists saved words and copies them (text, Markdown, tab-separated for Anki/Excel).',
+    'Settings: app language (English, German, Chinese), storage (move projects between browser and file, export, share), backups (automatic copies in the browser plus copies on the device with a weekly reminder), and this AI helper.',
+    'To move a project to another device: export the .anything file and open it there.',
+    o.projectName ? `The user has the project "${o.projectName}" open${o.language && o.lang ? `; they learn ${promptLangName(o.lang)} and speak ${promptLangName(o.userLang ?? '')}` : ''}.` : '',
+    'For Chinese words give pinyin with tone marks and use simplified characters only. When asked about words, give meaning, word type and one or two short example sentences with translation.',
+    'If you are not sure about something in the app, say so instead of inventing features.',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

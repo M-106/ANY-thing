@@ -162,6 +162,7 @@ export interface ProjectMeta {
 
 export type Command =
   | { type: 'addNote'; noteType: string; fields: Record<string, string>; tags: string[]; deck?: string | null }
+  | { type: 'addNotes'; notes: { noteType: string; fields: Record<string, string>; tags: string[] }[]; deck?: string | null }
   | { type: 'updateNote'; id: string; fields: Record<string, string>; tags: string[] }
   | { type: 'deleteNote'; id: string }
   | { type: 'updateMeta'; name?: string; description?: string; icon?: string; color?: string }

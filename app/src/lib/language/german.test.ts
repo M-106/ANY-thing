@@ -103,3 +103,29 @@ describe('German lookups in the dictionary', () => {
     expect(d.lookup('狗', 'zh-CN').entries[0]?.senses[0]?.text).toBe('der Hund');
   });
 });
+
+describe('English ↔ Chinese dictionary', () => {
+  const d = new Dictionary({
+    v: 1,
+    built: '',
+    sources: [],
+    gloss: 'en',
+    e: [
+      ['学习', '', 'xué xí', [['to learn; to study', '', []]], '', 13],
+      ['狗', '', 'gǒu', [['dog', '', []], ['measure word: 只 (zhī)', '', []]], '', 1],
+      ['去', '', 'qù', [['to go', '', []]], '', 30],
+      ['孩子', '', 'hái zi', [['child', '', []]], '', 9],
+    ],
+  });
+  it('finds Chinese words for English words and their forms', () => {
+    expect(d.lookup('study', 'en').entries[0]?.simp).toBe('学习');
+    expect(d.lookup('dogs', 'en').entries[0]?.simp).toBe('狗');
+    expect(d.lookup('went', 'en').entries[0]?.simp).toBe('去');
+    expect(d.lookup('Children', 'en').entries[0]?.simp).toBe('孩子');
+    expect(d.lookup('studying', 'en').entries[0]?.simp).toBe('学习');
+    expect(d.lookup('dog', 'en').noun).toBeNull();
+  });
+  it('shows English meanings for Chinese words', () => {
+    expect(d.lookup('狗', 'zh-CN').entries[0]?.senses[0]?.text).toBe('dog');
+  });
+});
