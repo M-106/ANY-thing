@@ -35,7 +35,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Chinese–German dictionary for language projects (HanDeDict + CC-CEDICT, CC BY-SA).
+      # Chinese–German dictionary for language projects (HanDeDict, CC-CEDICT, Wiktionary, word frequencies; CC BY-SA).
       - run: node scripts/build-dict.mjs
       # Picture tool: Tesseract engine and language models (Apache-2.0).
       - run: node scripts/build-ocr.mjs

@@ -26,7 +26,8 @@
       dictAnd: 'and',
       dictEnglish: '(CC BY-SA 4.0, English: for words HanDeDict lacks and for English ↔ Chinese projects);',
       dictNouns: 'articles and plurals of German nouns from',
-      dictWiki: '(German Wiktionary, CC BY-SA 4.0).',
+      dictWiki: '(German Wiktionary, CC BY-SA 4.0);',
+      dictOrder: 'translations and word frequencies from',
       dictStored: 'Downloaded once, then stored in this browser.',
       aiTitle: 'AI helper',
       optional: '(optional)',
@@ -75,7 +76,8 @@
       dictAnd: 'und',
       dictEnglish: '(CC BY-SA 4.0, Englisch: für Wörter, die in HanDeDict fehlen, und für Projekte Englisch ↔ Chinesisch);',
       dictNouns: 'Artikel und Mehrzahl deutscher Nomen aus',
-      dictWiki: '(deutsches Wiktionary, CC BY-SA 4.0).',
+      dictWiki: '(deutsches Wiktionary, CC BY-SA 4.0);',
+      dictOrder: 'Übersetzungen und Worthäufigkeiten aus',
       dictStored: 'Wird einmal heruntergeladen und dann in diesem Browser gespeichert.',
       aiTitle: 'KI-Helfer',
       optional: '(optional)',
@@ -124,7 +126,8 @@
       dictAnd: '和',
       dictEnglish: '（CC BY-SA 4.0，英语：用于 HanDeDict 缺少的词以及英语 ↔ 中文项目）；',
       dictNouns: '德语名词的冠词和复数来自',
-      dictWiki: '（德语维基词典，CC BY-SA 4.0）。',
+      dictWiki: '（德语维基词典，CC BY-SA 4.0）；',
+      dictOrder: '翻译和词频来自',
       dictStored: '只需下载一次，之后保存在此浏览器中。',
       aiTitle: 'AI 助手',
       optional: '（可选）',
@@ -237,6 +240,7 @@
     {m.t.dictFrom} <a href="https://handedict.zydeo.net/" target="_blank" rel="noopener">HanDeDict</a> (CC BY-SA 3.0)
     {m.t.dictAnd} <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict" target="_blank" rel="noopener">CC-CEDICT</a> {m.t.dictEnglish}
     {m.t.dictNouns} <a href="https://github.com/gambolputty/german-nouns" target="_blank" rel="noopener">german-nouns</a> {m.t.dictWiki}
+    {m.t.dictOrder} <a href="https://www.wikdict.com/" target="_blank" rel="noopener">WikDict</a> (Wiktionary) &amp; <a href="https://github.com/hermitdave/FrequencyWords" target="_blank" rel="noopener">FrequencyWords</a> (CC BY-SA 4.0).
     {m.t.dictStored}
   </p>
 </div>

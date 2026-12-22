@@ -135,7 +135,7 @@ The **logic** (what a project is, how it is saved, when a card comes back) is wr
 | Offline | `app/src/pwa/` | a hand-written service worker | small and exactly as much as needed | Workbox |
 | Text in pictures | `scripts/build-ocr.mjs`, `lib/language/ocr.ts`, `routes/Scan.svelte` | the AI (picture input) by default; Tesseract (tesseract.js, WebAssembly) with the tessdata_fast models on the device, loaded on first use | the AI reads photos of book pages far better; Tesseract is free, offline, pictures stay on the device | a cloud OCR API |
 | PDF and Word files | `lib/language/documents.ts` | pdf.js (Mozilla) loaded when a PDF is opened; Word read with the browser's own unzip (DecompressionStream) | exact text without recognition; nothing extra for Word | pdf-lib, mammoth |
-| Dictionary | `scripts/build-dict.mjs`, `lib/language/` | HanDeDict + CC-CEDICT (simplified Chinese only) + Wiktionary nouns, converted to JSON | free, offline, no API key | an online dictionary API |
+| Dictionary | `scripts/build-dict.mjs`, `lib/language/` | HanDeDict + CC-CEDICT (simplified Chinese only), ranked with Wiktionary translations and film-subtitle word frequencies, + Wiktionary nouns, converted to JSON | free, offline, no API key | an online dictionary API |
 | Texts in 3 languages | `lib/i18n/` | a tiny `messages({en, de, zh})` helper | texts stay next to their component, no extra tooling | i18next, Paraglide, FormatJS |
 | Native app | `src-tauri/` | Tauri 2 | wraps the same web app, small installs, Rust on both sides | Capacitor, Electron (desktop), React Native, Qt |
 | Tests | crates, `app/e2e` | `cargo test`, Vitest, Playwright | unit tests where the logic is, real-browser tests for the flows | C++: GoogleTest/Catch2; Jest; Cypress |

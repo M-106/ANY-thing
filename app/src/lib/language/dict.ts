@@ -1,8 +1,8 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// Chinese ↔ German dictionary (F-LANG-02), built by scripts/build-dict.mjs from HanDeDict
-// and CC-CEDICT. Pure logic: the dictionary worker loads the data and calls this.
+// Chinese ↔ German dictionary (F-LANG-02), built by scripts/build-dict.mjs from HanDeDict,
+// CC-CEDICT, Wiktionary translations and word frequencies. Pure logic: the dictionary worker loads the data and calls this.
 
-import { PREFERRED_ZH } from './preferred-de';
+import { PREFERRED_EN, PREFERRED_ZH } from './preferred-de';
 import { englishForms } from './english';
 import { infinitiveOf } from './german';
 import { germanForms, hasHan, isChinese, tokenize, type Token } from './segment';
@@ -17,6 +17,8 @@ export interface DictData {
   /** Language of the meanings: German (default) or English. */
   gloss?: 'de' | 'en';
   e: RawEntry[];
+  /** Wiktionary translations of German or English words: [word, [zh, weight 0–100, …]], best first. */
+  t?: [string, (string | number)[]][];
 }
 
 export interface Sense { text: string; pos: string[]; examples: { zh: string; de: string }[] }
@@ -72,10 +74,13 @@ function toEntry(r: RawEntry): Entry {
   };
 }
 
-/** Rough "how common" score: how often the word occurs in example sentences, plus
+/** How common the word is in everyday speech (film subtitles), logarithmic, 0–12. */
+const common = (r: RawEntry): number => Math.min(12, Math.log2(1 + (r[5] ?? 0)));
+
+/** "Most common reading" score: how common the word is, plus
  *  senses and examples of its own (common words have more of both in HanDeDict). */
 function weight(r: RawEntry): number {
-  let w = (r[3].length ? 100 : 0) + Math.log2(1 + (r[5] ?? 0)) * 40;
+  let w = (r[3].length ? 100 : 0) + common(r) * 40;
   for (const s of r[3]) w += 2 + s[2].length * 3;
   return w;
 }
@@ -121,6 +126,7 @@ export class Dictionary {
   /** Plural, dative plural and genitive → lemma (Häuser → Haus). */
   private readonly nounForms = new Map<string, string>();
   private maxLen = 1;
+  private readonly links = new Map<string, (string | number)[]>();
 
   /** Language of the meanings (German or English). */
   readonly gloss: 'de' | 'en';
@@ -131,6 +137,7 @@ export class Dictionary {
     this.built = data.built;
     this.sources = data.sources;
     this.size = 0;
+    for (const [w, list] of data.t ?? []) this.links.set(w, list);
     this.addEntries(data.e);
   }
 
@@ -213,10 +220,14 @@ export class Dictionary {
     const en = this.gloss === 'en';
     const sure = en ? [] : [this.noun(word)?.lemma.toLowerCase(), infinitiveOf(w)].filter((f): f is string => !!f);
     const guessed = en ? englishForms(w) : germanForms(word);
-    const forms = [...new Set(idx.has(w) ? [w, ...sure] : [...sure, ...guessed])].filter((f) => idx.has(f)).slice(0, 2);
+    // A word of its own in Wiktionary (weiß, the colour) is not taken for a form of another (wissen).
+    const itself = idx.has(w) && this.links.has(word.trim());
+    const forms = [...new Set(itself ? [w] : idx.has(w) ? [w, ...sure] : [...sure, ...guessed])].filter((f) => idx.has(f)).slice(0, 2);
     // German nouns are capitalised; English capitals say nothing about the word type.
     const capital = !en && /^\p{Lu}/u.test(word.trim());
     const best = new Map<number, number>();
+    const linkKey = this.linkKey(word.trim(), [...sure, ...(idx.has(w) ? [] : guessed)]);
+    const listed = linkKey ? this.links.get(linkKey)! : [];
     forms.forEach((form, fi) => {
       for (const { i, s, p } of idx.get(form)!) {
         // Capitalised words are nouns: prefer noun meanings, and the other way round.
@@ -225,9 +236,18 @@ export class Dictionary {
         best.set(i, Math.max(best.get(i) ?? -Infinity, score));
       }
     });
+    // Translations people wrote in Wiktionary count most, together with how common they are.
+    for (let k = 0; k < listed.length; k += 2) {
+      const i = this.index.get(listed[k] as string)?.[0];
+      if (i === undefined) continue;
+      const len = [...this.raw[i]![0]].length;
+      const own = common(this.raw[i]!) * 9 - (len === 1 ? 10 : 0);
+      best.set(i, Math.max(best.get(i) ?? -Infinity, own) + (listed[k + 1] as number));
+    }
     // Common words: the best Chinese words first (lists of HanDeDict often start with rare ones).
-    const prefKey = en ? undefined : [word.trim(), w, ...sure].find((k) => PREFERRED_ZH.has(k));
-    const prefs = prefKey ? PREFERRED_ZH.get(prefKey)! : [];
+    const preferred = en ? PREFERRED_EN : PREFERRED_ZH;
+    const prefKey = [word.trim(), w, ...sure].find((k) => preferred.has(k));
+    const prefs = prefKey ? preferred.get(prefKey)! : [];
     prefs.forEach((zh, r) => {
       const i = this.index.get(zh)?.[0];
       if (i !== undefined) best.set(i, 1000 - r * 10);
@@ -247,7 +267,14 @@ export class Dictionary {
       seen.add(head);
       return true;
     });
-    return { found: forms[0] ?? (prefs.length ? w : ''), entries: unique.slice(0, limit).map((i) => toEntry(this.raw[i]!)) };
+    return { found: forms[0] ?? (prefs.length || listed.length ? w : ''), entries: unique.slice(0, limit).map((i) => toEntry(this.raw[i]!)) };
+  }
+
+  /** The Wiktionary entry for a word as typed, else for its base form, else in the other case. */
+  private linkKey(word: string, forms: string[]): string | undefined {
+    const cap = (s: string) => s.charAt(0).toLocaleUpperCase('de') + s.slice(1);
+    const noun = this.noun(word)?.lemma;
+    return [word, noun, ...forms, word.toLowerCase(), cap(word.toLowerCase()), ...forms.map(cap)].find((k) => !!k && this.links.has(k));
   }
 
   /** Built on first use: only German texts need it. */
@@ -267,12 +294,12 @@ export class Dictionary {
           // examples), early senses and two-character words rank higher; single
           // characters (友, 今) usually are parts of words (朋友, 今天).
           const s =
-            Math.log2(1 + (r[5] ?? 0)) * 18 +
+            common(r) * 9 +
             (glosses === 1 ? 25 : glosses <= 3 ? 12 : 0) +
             Math.min(3, sense[2].length) * 3 -
             si * 15 -
             ki * 6 -
-            (len === 1 ? 18 : Math.max(0, len - 2) * 6);
+            (len === 1 ? 10 : Math.max(0, len - 2) * 6);
           const list = scored.get(k);
           if (list) {
             const seen = list.find((x) => x.i === i);
@@ -308,6 +335,19 @@ export class Dictionary {
   }
 }
 
+/** The first few meanings of a sense: "rein, sauber, ordentlich, …" → short enough for a card. */
+function short(text: string, max = 3): string {
+  const parts = [''];
+  let depth = 0;
+  for (const c of text) {
+    if (c === '(') depth++;
+    if (c === ')') depth = Math.max(0, depth - 1);
+    if (!depth && (c === ',' || c === ';')) parts.push('');
+    else parts[parts.length - 1] += c;
+  }
+  return parts.length <= max ? text : parts.slice(0, max).map((p) => p.trim()).join(', ');
+}
+
 /** Fields for a word-list entry, taken from a lookup. */
 export function summarize(l: Lookup, lang: string): { pron: string; pos: string; meaning: string; examples: string[] } {
   const e = l.entries;
@@ -315,7 +355,7 @@ export function summarize(l: Lookup, lang: string): { pron: string; pos: string;
   if (isChinese(lang) || hasHan(l.query)) {
     const first = e[0]!;
     const pos = [...new Set(first.senses.flatMap((s) => s.pos).filter(isWordType).map(posLabel))].join(', ');
-    const meaning = first.senses.length ? first.senses.slice(0, 3).map((s) => s.text).join(' / ') : first.en;
+    const meaning = first.senses.length ? first.senses.slice(0, 3).map((s) => short(s.text)).join(' / ') : first.en;
     const examples = first.senses.flatMap((s) => s.examples).slice(0, 2).map((x) => `${x.zh} — ${x.de}`);
     return { pron: first.pinyin, pos, meaning, examples };
   }

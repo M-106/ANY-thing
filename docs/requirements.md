@@ -105,7 +105,7 @@ Details in [storage.md](storage.md).
 | Id | Requirement | Prio | Status |
 |---|---|---|---|
 | F-LANG-01 | Reader: paste Chinese or German text (≤ 200 000 characters, language detected); every word tappable; 500+ characters ready in < 500 ms | M | ✅ |
-| F-LANG-02 | Word details: pinyin, word type, German meaning, examples, the sentence, read aloud; German verb forms (base form, simple past, participle, all tenses), noun article/genitive/plural, simplified Chinese only; offline dictionary loaded in two parts (common words first) | M | ✅ |
+| F-LANG-02 | Word details: pinyin, word type, German meaning, examples, the sentence, read aloud; German verb forms (base form, simple past, participle, all tenses), noun article/genitive/plural, simplified Chinese only; the usual translation first (Wiktionary translations, word frequencies and a hand-checked list of common words); offline dictionary loaded in two parts (common words first) | M | ✅ |
 | F-LANG-03 | Copy one, selected or all words as text, Markdown or TSV | M | ✅ |
 | F-LANG-04 | Mark words (*to learn* / *difficult* / *known*) with a note, highlighted everywhere; *Make card* | M | ✅ |
 | F-LANG-05 | Word list with filters; optional AI "Explain in context" with the user's own key | M / C | ✅ |

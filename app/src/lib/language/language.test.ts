@@ -4,6 +4,7 @@ import { prefs } from '../stores/prefs.svelte';
 import { buildPrompt, explain, langName, parseExplanation, type AiSettings } from './ai';
 import { formatWords } from './copy';
 import { Dictionary, germanKeys, summarize, type DictData } from './dict';
+import { PREFERRED_EN, PREFERRED_ZH } from './preferred-de';
 import { detectLang, germanForms, maxMatch, mergeKnown, sentenceAt, tokenize } from './segment';
 import { posName, posText } from './wordtype';
 
@@ -129,6 +130,42 @@ describe('dictionary', () => {
     expect(s).toEqual({ pron: 'xué sheng', pos: 'Noun', meaning: 'Schüler; Student', examples: ['好学生 — guter Schüler'] });
     expect(summarize(dict.lookup('咖啡因', 'zh-CN'), 'zh-CN').meaning).toBe('caffeine');
     expect(summarize(dict.lookup('Haus', 'de'), 'de').meaning).toBe('房子 (fáng zi)');
+  });
+
+  // Made-up numbers; words that are not in the hand-checked list.
+  const ranked = new Dictionary({
+    v: 1,
+    built: 'test',
+    sources: [],
+    e: [
+      ['手套', '', 'shǒu tào', [['Fausthandschuh', 'S', []]], '', 300],
+      ['拳套', '', 'quán tào', [['Handschuh', 'S', []]], '', 0],
+      ['罕词', '', 'hǎn cí', [['Laterne', 'S', []]], '', 0],
+      ['灯笼', '', 'dēng lóng', [['Laterne', 'S', []]], '', 200],
+      ['白净', '', 'bái jìng', [['rein, sauber, ordentlich (sehr), blank, hell', 'Adj', []]], '', 5],
+    ],
+    t: [['Handschuh', ['手套', 100]]],
+  });
+
+  it('prefers translations from Wiktionary and common words', () => {
+    // The meanings of 手套 do not even contain "Handschuh": the link finds it.
+    expect(ranked.lookup('Handschuh', 'de').entries.map((e) => e.simp)).toEqual(['手套', '拳套']);
+    expect(ranked.lookup('handschuh', 'de').entries[0]?.simp).toBe('手套');
+    expect(ranked.lookup('Laterne', 'de').entries[0]?.simp).toBe('灯笼');
+  });
+
+  it('keeps at most three meanings per sense on a card', () => {
+    expect(summarize(ranked.lookup('白净', 'zh-CN'), 'zh-CN').meaning).toBe('rein, sauber, ordentlich (sehr)');
+  });
+
+  it('has Chinese words for every preferred word', () => {
+    for (const map of [PREFERRED_ZH, PREFERRED_EN]) {
+      expect(map.size).toBeGreaterThan(250);
+      for (const [key, zh] of map) {
+        expect(zh.length, key).toBeGreaterThan(0);
+        for (const w of zh) expect(w, key).toMatch(/^\p{Script=Han}+$/u);
+      }
+    }
   });
 });
 

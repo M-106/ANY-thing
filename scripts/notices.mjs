@@ -5,7 +5,7 @@
 //   dependencies of anything-wasm for wasm32 only).
 // - npm packages whose code ends up in the bundle (the Vite plugin in app/vite.config.ts
 //   passes the package folders it saw).
-// - The dictionary data (HanDeDict, CC-CEDICT, german-nouns), when it is part of the build.
+// - The dictionary data (HanDeDict, CC-CEDICT, german-nouns, WikDict, FrequencyWords), when it is part of the build.
 //
 // The build writes the result to dist/licenses.txt, linked from Settings.
 // Usage on its own: node scripts/notices.mjs [out-file]   (Rust crates only, for a quick look)
@@ -141,6 +141,12 @@ export function render(packages, { dictionary = false, ocr = false } = {}) {
       'german-nouns (https://github.com/gambolputty/german-nouns), compiled from the German',
       'Wiktionary (https://de.wiktionary.org/), licensed under Creative Commons',
       'Attribution-ShareAlike 4.0. Changes: only the nouns used in the dictionary are kept.',
+      '',
+      'Translations from Wiktionary via WikDict (https://www.wikdict.com/) and word frequencies',
+      'from FrequencyWords (https://github.com/hermitdave/FrequencyWords, film subtitles of',
+      'OpenSubtitles.org), both licensed under Creative Commons Attribution-ShareAlike 4.0, are',
+      'used to order the words and meanings and to add missing translations. Changes: only words',
+      'of the dictionary are kept, Chinese converted to simplified characters, scores rescaled.',
       '',
     );
   }
