@@ -60,6 +60,43 @@ export function maxMatch(run: string, has: Has, maxLen = 8): string[] {
   return out;
 }
 
+/** The same from the end of the run: usually better for Chinese (不|知道, not 不知|道). */
+function maxMatchBack(run: string, has: Has, maxLen = 8): string[] {
+  const chars = [...run];
+  const out: string[] = [];
+  let i = chars.length;
+  while (i > 0) {
+    let len = Math.min(maxLen, i);
+    while (len > 1 && !has(chars.slice(i - len, i).join(''))) len--;
+    out.unshift(chars.slice(i - len, i).join(''));
+    i -= len;
+  }
+  return out;
+}
+
+/** Split unknown hanzi into known words: the way with fewer pieces, then fewer single characters. */
+export function splitUnknown(run: string, has: Has): string[] {
+  const a = maxMatch(run, has);
+  const b = maxMatchBack(run, has);
+  const single = (x: string[]) => x.filter((w) => [...w].length === 1).length;
+  if (a.length !== b.length) return a.length < b.length ? a : b;
+  return single(a) < single(b) ? a : b;
+}
+
+/**
+ * Text with a space between every hanzi (copied from some apps, PDFs and pictures): the
+ * spaces are left out, otherwise no word could be recognised. Texts with spaces between
+ * whole words stay as they are.
+ */
+export function unspaceHan(text: string): string {
+  // No lookbehind here: older Safari versions do not know it.
+  const spaced = text.match(/\p{Script=Han}[ \u00a0\u3000]+(?=\p{Script=Han})/gu)?.length ?? 0;
+  if (!spaced) return text;
+  const joined = text.match(/\p{Script=Han}(?=\p{Script=Han})/gu)?.length ?? 0;
+  if (spaced <= joined * 2) return text;
+  return text.replace(/([\p{Script=Han}，。！？、；：])[ \u00a0\u3000]+(?=[\p{Script=Han}，。！？、；：])/gu, '$1');
+}
+
 const segmenters = new Map<string, Intl.Segmenter>();
 
 function segmenter(lang: string, granularity: 'word' | 'sentence'): Intl.Segmenter | null {
@@ -84,7 +121,7 @@ export function tokenize(text: string, lang: string, has?: Has): Token[] {
     // Split a hanzi segment the dictionary does not know into known pieces.
     if (has && HAN_ONLY.test(t) && [...t].length > 1 && !has(t)) {
       let at = i;
-      for (const part of maxMatch(t, has)) {
+      for (const part of splitUnknown(t, has)) {
         push(part, at, true);
         at += part.length;
       }
@@ -99,7 +136,7 @@ export function tokenize(text: string, lang: string, has?: Has): Token[] {
       if (m[1]) {
         if (has) {
           let at = i;
-          for (const part of maxMatch(m[1], has)) {
+          for (const part of splitUnknown(m[1], has)) {
             push(part, at, true);
             at += part.length;
           }
@@ -121,7 +158,8 @@ export function tokenize(text: string, lang: string, has?: Has): Token[] {
     if (s.isWordLike) refine(s.segment, s.index);
     else push(s.segment, s.index, false);
   }
-  return has && zh ? mergeKnown(out, has) : out;
+  // Hanzi can stand in a German or English text too.
+  return has && (zh || hasHan(text)) ? mergeKnown(out, has) : out;
 }
 
 /**
@@ -160,10 +198,21 @@ export function mergeKnown(tokens: Token[], has: Has, maxLen = 8): Token[] {
 
 /** The sentence around offset `at` (for context examples). */
 export function sentenceAt(text: string, at: number, lang: string): string {
+  const s = sentenceSpan(text, at, lang);
+  return tidy(text.slice(s.from, s.to));
+}
+
+/** Where the sentence around offset `at` begins and ends (without spaces around it). */
+export function sentenceSpan(text: string, at: number, lang: string): { from: number; to: number } {
+  const trimmed = (from: number, to: number) => {
+    while (from < to && /\s/.test(text[from]!)) from++;
+    while (to > from && /\s/.test(text[to - 1]!)) to--;
+    return { from, to };
+  };
   const seg = segmenter(isChinese(lang) ? 'zh' : lang, 'sentence');
   if (seg) {
     for (const s of seg.segment(text)) {
-      if (at >= s.index && at < s.index + s.segment.length) return tidy(s.segment);
+      if (at >= s.index && at < s.index + s.segment.length) return trimmed(s.index, s.index + s.segment.length);
     }
   }
   // Fallback: between sentence marks.
@@ -172,7 +221,7 @@ export function sentenceAt(text: string, at: number, lang: string): string {
   while (a > 0 && !ends.test(text[a - 1]!)) a--;
   let b = at;
   while (b < text.length && !ends.test(text[b]!)) b++;
-  return tidy(text.slice(a, Math.min(text.length, b + 1)));
+  return trimmed(a, Math.min(text.length, b + 1));
 }
 
 function tidy(s: string): string {

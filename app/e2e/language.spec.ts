@@ -115,3 +115,53 @@ test('adding a word fills in the translation by itself', async ({ page }) => {
   await expect(page.locator('#f-f_trans')).toHaveValue('my own');
   expect(errors).toEqual([]);
 });
+
+test('several words, single characters and whole sentences can be saved from a text', async ({ page }) => {
+  await createProject(page, 'Auswahl', 'language');
+  const id = projectId(page);
+  await page.locator('#body').fill(TEXT);
+  await page.getByRole('button', { name: 'Read it' }).click();
+  await expect(page).toHaveURL(/\/read\/\w+$/);
+  const words = page.locator('article .w');
+  const heading = page.locator('aside h2');
+  await words.filter({ hasText: /^学习$/ }).first().click();
+  await expect(heading).toHaveText('学习');
+
+  // One word more, back again, then one character less.
+  await page.getByRole('button', { name: 'Add the word after' }).click();
+  await expect(heading).toHaveText('学习汉语');
+  await page.getByRole('button', { name: 'One less' }).click();
+  await page.getByRole('button', { name: 'One less' }).click();
+  await expect(heading).toHaveText('学');
+  await expect(page.locator('article .part')).toHaveText('学');
+  await page.getByRole('button', { name: 'Add the word after' }).click();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(heading).toHaveText('学习汉语');
+  await page.locator('aside').getByRole('button', { name: 'To learn' }).click();
+  await expect(page.locator('article .w.s-learn')).toHaveCount(2);
+
+  // The whole sentence becomes a card.
+  await page.getByRole('button', { name: 'Whole sentence' }).click();
+  await expect(heading).toHaveText('我每天早上七点起床，然后去图书馆学习汉语。');
+  await page.locator('aside').getByRole('button', { name: 'Make card' }).click();
+  await expect(page.locator('aside').getByRole('link', { name: /Card made/ })).toBeVisible();
+
+  // Tapping a word inside offers what was saved with it.
+  await words.filter({ hasText: /^汉语$/ }).first().click();
+  await expect(heading).toHaveText('汉语');
+  await page.locator('.around').getByRole('button', { name: '学习汉语', exact: true }).click();
+  await expect(heading).toHaveText('学习汉语');
+
+  // Dragging across the text with the mouse.
+  const a = (await words.filter({ hasText: /^朋友$/ }).first().boundingBox())!;
+  const b = (await words.filter({ hasText: /^喜欢$/ }).first().boundingBox())!;
+  await page.mouse.move(a.x + 1, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width - 1, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(heading).toHaveText('朋友也喜欢');
+
+  await page.goto(`./#/p/${id}/words`);
+  await expect(page.getByRole('button', { name: /^学习汉语/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^我每天早上七点起床，然后去图书馆学习汉语。/ })).toBeVisible();
+});

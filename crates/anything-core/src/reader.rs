@@ -16,8 +16,9 @@ pub const WORDS_ENTRY: &str = "x-reader/words.jsonl";
 
 /// Longest text the reader accepts (characters).
 pub const MAX_TEXT_CHARS: usize = 200_000;
-/// Longest word, note or meaning stored for a word (characters).
-pub const MAX_WORD_CHARS: usize = 64;
+/// Longest word, phrase or sentence in the word list (characters).
+pub const MAX_WORD_CHARS: usize = 300;
+/// Longest note or meaning stored for a word (characters).
 pub const MAX_NOTE_CHARS: usize = 4_000;
 pub const MAX_EXAMPLES: usize = 5;
 

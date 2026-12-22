@@ -4,6 +4,10 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Bookmark from '@lucide/svelte/icons/bookmark';
   import Pencil from '@lucide/svelte/icons/pencil';
+  import ArrowLeftToLine from '@lucide/svelte/icons/arrow-left-to-line';
+  import ArrowRightToLine from '@lucide/svelte/icons/arrow-right-to-line';
+  import Minus from '@lucide/svelte/icons/minus';
+  import TextSelect from '@lucide/svelte/icons/text-select';
   import Volume2 from '@lucide/svelte/icons/volume-2';
   import Square from '@lucide/svelte/icons/square';
   import Button from '../lib/design/Button.svelte';
@@ -14,7 +18,8 @@
   import { langName } from '../lib/language/ai';
   import { coversPair, dictionary, dictPercent, loadDictionary, tokenize } from '../lib/language/dictionary.svelte';
   import { projectLangs, wordKey } from '../lib/language/project';
-  import { sentenceAt, type Token } from '../lib/language/segment';
+  import { isChinese, sentenceAt, sentenceSpan, unspaceHan, type Token } from '../lib/language/segment';
+  import { findPhrases, grow, isWholeWord, shrink, snap, spanText, wordsIn, type Span } from '../lib/language/selection';
   import { canSpeak, speech, stopSpeaking, toggleSpeak } from '../lib/language/speech.svelte';
   import { onDestroy } from 'svelte';
   onDestroy(stopSpeaking);
@@ -38,8 +43,14 @@
       noDict: 'No dictionary on this site',
       dictFailed: 'Dictionary failed — retry',
       bodyLabel: 'Text — tap a word, or use the arrow keys',
-      tapHint: 'Tap a word for its meaning',
-      keysHint: ' · ← → move between words',
+      tapHint: 'Tap a word for its meaning. For several words or a sentence, drag across the text (on a phone: press and hold).',
+      keysHint: ' · ← → move between words, Shift + → selects more',
+      selection: 'Change the selection',
+      before: 'Add the word before',
+      after: 'Add the word after',
+      less: 'One less',
+      whole: 'Whole sentence',
+      savedHere: 'Saved with this word:',
       deckLabel: 'Deck of this text',
       noDeck: 'No deck',
       moved: (d: string) => `Moved to “${d}”`,
@@ -61,12 +72,18 @@
       noDict: 'Kein Wörterbuch auf dieser Seite',
       dictFailed: 'Wörterbuch fehlgeschlagen – nochmal versuchen',
       bodyLabel: 'Text – tippe auf ein Wort oder nutze die Pfeiltasten',
-      tapHint: 'Tippe auf ein Wort, um die Bedeutung zu sehen',
+      tapHint: 'Tippe auf ein Wort, um die Bedeutung zu sehen. Für mehrere Wörter oder einen Satz: über den Text ziehen (am Handy: gedrückt halten).',
+      selection: 'Auswahl ändern',
+      before: 'Wort davor dazunehmen',
+      after: 'Wort danach dazunehmen',
+      less: 'Eins weniger',
+      whole: 'Ganzer Satz',
+      savedHere: 'Gespeichert mit diesem Wort:',
       deckLabel: 'Stapel dieses Textes',
       noDeck: 'Ohne Stapel',
       moved: (d) => `In „${d}“ verschoben`,
       undo: 'Rückgängig',
-      keysHint: ' · ← → zwischen Wörtern wechseln',
+      keysHint: ' · ← → zwischen Wörtern wechseln, Umschalt + → wählt mehr aus',
       langs: { zh: 'Chinesisch', de: 'Deutsch', en: 'Englisch' },
     },
     zh: {
@@ -84,12 +101,18 @@
       noDict: '此网站没有词典',
       dictFailed: '词典加载失败——重试',
       bodyLabel: '文本——点击词语，或使用方向键',
-      tapHint: '点击词语查看释义',
+      tapHint: '点击词语查看释义。要选多个词或整句，请在文本上拖动（手机上长按）。',
+      selection: '调整所选内容',
+      before: '加上前一个词',
+      after: '加上后一个词',
+      less: '减少一个',
+      whole: '整句',
+      savedHere: '含此词的已保存内容：',
       deckLabel: '此文本所在的卡组',
       noDeck: '未分组',
       moved: (d) => `已移到“${d}”`,
       undo: '撤销',
-      keysHint: ' · ← → 在词语间移动',
+      keysHint: ' · ← → 在词语间移动，Shift + → 多选',
       langs: { zh: '中文', de: '德语', en: '英语' },
     },
   });
@@ -104,7 +127,11 @@
   let missing = $state(false);
   let tokens = $state<Token[]>([]);
   let words = $state<Word[]>([]);
-  let selected = $state<number | null>(null);
+  /** What is selected: a stretch of the text, from one hanzi to a sentence. */
+  let selected = $state<Span | null>(null);
+  /** The selection was made with the phone's own handles, which stay on the text. */
+  let handles = $state(false);
+  let touch = false;
   let bodyEl = $state<HTMLElement | null>(null);
   const speaking = $derived(speech.key === 'text');
   let editing = $state(false);
@@ -112,6 +139,8 @@
   /** Deck of the text, kept up to date (moving and undo change it). */
   let textDeck = $state<string | null>(null);
 
+  /** The text as shown: without the spaces some sources put between all hanzi. */
+  const body = $derived(text ? unspaceHan(text.body) : '');
   const lang = $derived(text?.lang || langs.target);
   const userLang = $derived(lang === langs.user ? langs.target : langs.user);
 
@@ -140,20 +169,26 @@
     const t = text;
     void (dictionary.status === 'ready');
     if (!t) return;
-    void tokenize(t.body, t.lang || langs.target).then((tk) => {
+    void tokenize(body, t.lang || langs.target).then((tk) => {
       if (t !== text) return;
       // Keep the selection on the same place in the text: the token list changes when
       // the dictionary arrives (words are joined), so the old index would point elsewhere.
-      const at = selected !== null ? tokens[selected]?.i : undefined;
+      const one = selected && !handles && isWholeWord(tokens, selected) ? selected.from : null;
       tokens = tk;
-      if (at !== undefined) {
-        const j = tk.findIndex((x) => x.w && x.i <= at && at < x.i + x.t.length);
-        selected = j >= 0 ? j : null;
+      if (one !== null) {
+        const x = tk.find((k) => k.w && k.i <= one && one < k.i + k.t.length);
+        selected = x ? { from: x.i, to: x.i + x.t.length } : null;
       }
     });
   });
 
   const byKey = $derived(new Map(words.filter((w) => sameBase(w.lang, lang)).map((w) => [wordKey(w.word, lang), w])));
+  /** Saved phrases and sentences, wherever they stand in this text. */
+  const phrases = $derived.by(() => {
+    const single = new Set(tokens.filter((t) => t.w).map((t) => wordKey(t.t, lang)));
+    const list = [...byKey].filter(([k]) => !single.has(k)).map(([, w]) => w.word);
+    return findPhrases(body, tokens, list, isChinese(lang)).map((s) => ({ ...s, word: byKey.get(wordKey(s.phrase, lang))! }));
+  });
   const counts = $derived.by(() => {
     const c = { learn: 0, hard: 0 };
     const seen = new Set<string>();
@@ -161,6 +196,12 @@
       if (!t.w) continue;
       const w = byKey.get(wordKey(t.t, lang));
       if (!w || seen.has(w.word)) continue;
+      seen.add(w.word);
+      if (w.status === 'learn') c.learn++;
+      else if (w.status === 'hard') c.hard++;
+    }
+    for (const { word: w } of phrases) {
+      if (seen.has(w.word)) continue;
       seen.add(w.word);
       if (w.status === 'learn') c.learn++;
       else if (w.status === 'hard') c.hard++;
@@ -207,37 +248,139 @@
     const el = bodyEl;
     const marks = byKey;
     if (!el) return;
+    // Words inside a saved phrase carry its mark, unless they are marked themselves.
+    const inPhrase = new Map<number, string>();
+    for (const s of phrases) if (s.word.status) for (const k of wordsIn(tokens, s)) inPhrase.set(k, s.word.status);
     for (const span of el.querySelectorAll<HTMLElement>('.w')) {
       const t = tokens[Number(span.dataset.i)];
-      const st = t ? marks.get(wordKey(t.t, lang))?.status : undefined;
+      const st = (t ? marks.get(wordKey(t.t, lang))?.status : undefined) || inPhrase.get(Number(span.dataset.i));
       for (const m of MARKS) span.classList.toggle(`s-${m}`, st === m);
     }
   });
 
-  // Mark the selected word without re-rendering the text.
+  // Paint the selection without re-rendering the text. A word that is only partly selected
+  // is split into two or three pieces for as long as it is.
+  let painted: HTMLElement[] = [];
   $effect(() => {
     void paragraphs;
     const el = bodyEl;
     if (!el) return;
-    el.querySelector('.w.sel')?.classList.remove('sel');
-    if (selected !== null) el.querySelector(`[data-i="${selected}"]`)?.classList.add('sel');
+    for (const w of painted) {
+      w.classList.remove('sel');
+      const t = tokens[Number(w.dataset.i)];
+      if (w.firstElementChild && t) w.textContent = t.t;
+    }
+    painted = [];
+    if (!selected) return;
+    for (const k of wordsIn(tokens, selected)) {
+      const w = el.querySelector<HTMLElement>(`[data-i="${k}"]`);
+      const t = tokens[k]!;
+      if (!w) continue;
+      const a = Math.max(0, selected.from - t.i);
+      const b = Math.min(t.t.length, selected.to - t.i);
+      if (a === 0 && b === t.t.length) w.classList.add('sel');
+      else if (!handles) {
+        const part = document.createElement('span');
+        part.className = 'part';
+        part.textContent = t.t.slice(a, b);
+        w.replaceChildren(t.t.slice(0, a), part, t.t.slice(b));
+      } else continue;
+      painted.push(w);
+    }
   });
 
-  const sel = $derived(selected !== null ? tokens[selected] : undefined);
-  const sentence = $derived(sel && text ? sentenceAt(text.body, sel.i, lang) : '');
+  const sel = $derived(selected ? spanText(body, selected) : '');
+  const selWords = $derived(selected ? wordsIn(tokens, selected) : []);
+  const pieces = $derived(selected && !isWholeWord(tokens, selected) ? selWords.map((k) => tokens[k]!).map((t) => t.t.slice(Math.max(0, selected!.from - t.i), selected!.to - t.i)) : []);
+  const sentence = $derived(selected && text ? sentenceAt(body, selected.from, lang) : '');
+  const more = $derived(selected ? { before: grow(tokens, selected, 'before'), after: grow(tokens, selected, 'after'), less: shrink(tokens, selected), whole: wholeSentence(selected) } : null);
+  /** Saved phrases around the selected word: one tap selects them again. */
+  const around = $derived(
+    selected
+      ? phrases.filter((s, i) => s.from <= selected!.from && s.to >= selected!.to && spanText(body, s) !== sel && phrases.findIndex((o) => o.phrase === s.phrase && o.from <= selected!.from && o.to >= selected!.to) === i)
+      : [],
+  );
+
+  function wholeSentence(s: Span): Span | null {
+    const x = sentenceSpan(body, s.from, lang);
+    const w = snap(tokens, x);
+    // Keep the full stop, if everything fits.
+    const out = w && x.to - x.from <= 300 ? x : w;
+    return out && (out.from !== s.from || out.to !== s.to) ? out : null;
+  }
+
+  /** Select a stretch of the text; the browser's own selection is not needed any more. */
+  function choose(s: Span | null) {
+    if (!s) return;
+    handles = false;
+    window.getSelection()?.removeAllRanges();
+    selected = s;
+  }
+
+  const spanOf = (k: number): Span => ({ from: tokens[k]!.i, to: tokens[k]!.i + tokens[k]!.t.length });
 
   function pick(e: MouseEvent) {
+    // The end of a drag also is a click: the dragged selection counts.
+    if (!window.getSelection()?.isCollapsed) return;
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
     if (!el) return;
-    selected = Number(el.dataset.i);
+    const s = spanOf(Number(el.dataset.i));
+    choose(e.shiftKey && selected ? (snap(tokens, { from: Math.min(s.from, selected.from), to: Math.max(s.to, selected.to) }) ?? s) : s);
+  }
+
+  /** Offset in the text of one end of the browser's selection. */
+  function offsetOf(node: Node, offset: number, side: 'from' | 'to'): number | null {
+    const el = node instanceof HTMLElement ? node : node.parentElement;
+    const w = el?.closest<HTMLElement>('[data-i]');
+    if (w) {
+      const r = document.createRange();
+      r.setStart(w, 0);
+      r.setEnd(node, offset);
+      return (tokens[Number(w.dataset.i)]?.i ?? 0) + r.toString().length;
+    }
+    // Between words (or at the edge of a paragraph): the next word, or the one before.
+    const here = document.createRange();
+    here.setStart(node, offset);
+    const p = el?.closest('p') ?? bodyEl!.children[Math.min(offset, bodyEl!.children.length - 1)];
+    const list = [...(p?.querySelectorAll<HTMLElement>('.w') ?? [])];
+    if (side === 'from') {
+      const next = list.find((x) => here.comparePoint(x, 0) >= 0) ?? p?.nextElementSibling?.querySelector<HTMLElement>('.w');
+      return next ? spanOf(Number(next.dataset.i)).from : null;
+    }
+    const before = list.filter((x) => here.comparePoint(x, x.childNodes.length) <= 0).pop() ?? [...(p?.previousElementSibling?.querySelectorAll<HTMLElement>('.w') ?? [])].pop();
+    return before ? spanOf(Number(before.dataset.i)).to : null;
+  }
+
+  /** Text selected by dragging, double click or the phone's handles. */
+  function takeSelection() {
+    const s = window.getSelection();
+    if (!s || s.isCollapsed || !s.rangeCount || !bodyEl) return;
+    const r = s.getRangeAt(0);
+    if (!bodyEl.contains(r.startContainer)) return;
+    const from = offsetOf(r.startContainer, r.startOffset, 'from');
+    const to = bodyEl.contains(r.endContainer) ? offsetOf(r.endContainer, r.endOffset, 'to') : body.length;
+    const span = from !== null && to !== null ? snap(tokens, { from, to }) : null;
+    if (!span) return;
+    if (touch) {
+      // Keep the handles: the user may still move them.
+      handles = true;
+      if (span.from !== selected?.from || span.to !== selected?.to) selected = span;
+    } else choose(span);
+  }
+
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(settle));
+  function onSelection() {
+    clearTimeout(settle);
+    if (touch) settle = setTimeout(takeSelection, 350);
   }
 
   function move(dir: 1 | -1) {
-    let i = selected ?? (dir === 1 ? -1 : tokens.length);
+    let i = selected ? (dir === 1 ? (selWords[selWords.length - 1] ?? -1) : (selWords[0] ?? tokens.length)) : dir === 1 ? -1 : tokens.length;
     do i += dir;
     while (i >= 0 && i < tokens.length && !tokens[i]!.w);
     if (i >= 0 && i < tokens.length) {
-      selected = i;
+      choose(spanOf(i));
       bodyEl?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' });
     }
   }
@@ -249,12 +392,15 @@
       return;
     }
     if (target.closest('textarea, input, select')) return;
-    if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
+    if (e.shiftKey && selected && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      choose(e.key === 'ArrowRight' ? (more?.after ?? null) : (more?.less ?? null));
+    } else if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
   }
 
   function listen() {
-    if (text) toggleSpeak('text', text.body.slice(0, 20000), lang, { rate: 0.95 });
+    if (text) toggleSpeak('text', body.slice(0, 20000), lang, { rate: 0.95 });
   }
 
   async function moveTo(deck: string) {
@@ -281,7 +427,8 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={onKey} onpointerdown={(e) => (touch = e.pointerType !== 'mouse')} onmouseup={() => { if (!touch) setTimeout(takeSelection); }} />
+<svelte:document onselectionchange={onSelection} />
 
 {#if p}
   <section class="page" class:open={sel} style:--project={p.manifest.color}>
@@ -331,19 +478,30 @@
       {/if}
     </div>
 
-    {#if sel && text}
+    {#if selected && sel && text}
       <div class="side">
         <!-- Bottom sheet on phones, side panel on wide screens. -->
         <div class="sheet glass">
-          {#key sel.t}
+          <div class="selbar" role="group" aria-label={m.t.selection}>
+            <IconButton label={m.t.before} disabled={!more?.before} onclick={() => choose(more?.before ?? null)}><ArrowLeftToLine size={18} /></IconButton>
+            <IconButton label={m.t.less} disabled={!more?.less} onclick={() => choose(more?.less ?? null)}><Minus size={18} /></IconButton>
+            <IconButton label={m.t.after} disabled={!more?.after} onclick={() => choose(more?.after ?? null)}><ArrowRightToLine size={18} /></IconButton>
+            <span class="spacer"></span>
+            <Button size="s" disabled={!more?.whole} onclick={() => choose(more?.whole ?? null)}><TextSelect size={16} /> {m.t.whole}</Button>
+          </div>
+          {#if around.length}
+            <div class="around"><span class="muted small">{m.t.savedHere}</span>{#each around as s (s.phrase)}<button type="button" {lang} onclick={() => choose({ from: s.from, to: s.to })}>{s.phrase}</button>{/each}</div>
+          {/if}
+          {#key sel}
             <WordPanel
-              word={sel.t}
+              word={sel}
+              {pieces}
               {lang}
               {userLang}
               {sentence}
               source={text.id}
               deck={textDeck}
-              saved={byKey.get(wordKey(sel.t, lang))}
+              saved={byKey.get(wordKey(sel, lang))}
               onclose={() => (selected = null)}
             />
           {/key}
@@ -374,6 +532,10 @@
   .body :global(.s-learn), .lg.s-learn { background: color-mix(in srgb, var(--accent-500) 20%, transparent); box-shadow: inset 0 -2px 0 var(--accent-500); }
   .body :global(.s-hard), .lg.s-hard { background: color-mix(in srgb, var(--again) 18%, transparent); box-shadow: inset 0 -2px 0 var(--again); }
   .body :global(.w.sel) { background: var(--accent-500); color: white; box-shadow: none; }
+  .body :global(.part) { background: var(--accent-500); color: white; border-radius: 5px; }
+  .selbar { display: flex; align-items: center; gap: 2px; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1; background: var(--surface); }
+  .around { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: var(--space-2) var(--space-4) 0; }
+  .around button { font: inherit; font-family: var(--font-card); font-size: .9375rem; text-align: left; padding: 3px 10px; border-radius: var(--radius-s); border: 1px solid var(--border); background: var(--surface-2); color: inherit; cursor: pointer; }
   .small { font-size: .8125rem; }
   .center { text-align: center; }
   .link { background: none; border: 0; padding: 0; color: var(--accent-500); text-decoration: underline; cursor: pointer; font: inherit; }

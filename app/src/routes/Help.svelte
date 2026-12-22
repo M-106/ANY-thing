@@ -24,6 +24,7 @@
         ] },
         { id: 'language', title: 'Language projects: Read and Words', body: [
           '<strong>Read</strong> is your reading room: paste any text — an article, a chat message, song lyrics. Every word becomes tappable and shows its meaning, pronunciation (pinyin), word type and examples, and can be read aloud.',
+          '<strong>Phrases and sentences:</strong> drag across the text (on a phone: press and hold, then move the handles), or tap a word and use the arrows at the top of its details to add the word before or after; <em>Whole sentence</em> takes the sentence. In Chinese you can also pick single characters. Whatever you select can be translated, marked and made into a card.',
           'Mark words as <em>To learn</em>, <em>Difficult</em> or <em>Known</em>, and add your own note. Marked words are highlighted in all your texts.',
           '<strong>Words</strong> lists every marked word. Filter by status or text, copy them (plain text, Markdown, or tab-separated for Anki and Excel), or press <em>Make card</em> to study a word.',
           '<strong>Reading adds cards too:</strong> in a word’s details, <em>Make card</em> turns it into a flashcard in the chosen deck — with meaning, pronunciation and the sentence from your text. It then comes up when you study, like any word you added by hand.',
@@ -87,6 +88,7 @@
         ] },
         { id: 'language', title: 'Sprachprojekte: Lesen und Wörter', body: [
           '<strong>Lesen</strong> ist dein Leseraum: Füge irgendeinen Text ein – einen Artikel, eine Chatnachricht, einen Songtext. Jedes Wort wird antippbar und zeigt Bedeutung, Aussprache (Pinyin), Wortart und Beispiele und kann vorgelesen werden.',
+          '<strong>Wortgruppen und Sätze:</strong> Ziehe über den Text (am Handy: gedrückt halten und die Griffe verschieben) oder tippe auf ein Wort und nimm oben in den Details mit den Pfeilen das Wort davor oder danach dazu; <em>Ganzer Satz</em> nimmt den Satz. Im Chinesischen kannst du auch einzelne Zeichen auswählen. Alles, was du auswählst, lässt sich übersetzen, markieren und als Karte speichern.',
           'Markiere Wörter als <em>Zu lernen</em>, <em>Schwierig</em> oder <em>Kann ich</em> und schreib dir eine Notiz dazu. Markierte Wörter werden in all deinen Texten hervorgehoben.',
           '<strong>Wörter</strong> listet alle markierten Wörter. Filtere nach Status oder Text, kopiere sie (Text, Markdown oder mit Tabs getrennt für Anki und Excel) oder drücke <em>Karte erstellen</em>, um ein Wort zu lernen.',
           '<strong>Lesen fügt auch Karten hinzu:</strong> In den Wortdetails macht <em>Karte erstellen</em> das Wort zu einer Karteikarte im gewählten Stapel – mit Bedeutung, Aussprache und dem Satz aus deinem Text. Sie kommt dann beim Lernen dran, wie jedes Wort, das du von Hand hinzufügst.',
@@ -150,6 +152,7 @@
         ] },
         { id: 'language', title: '语言项目：阅读和词语', body: [
           '<strong>阅读</strong>是你的阅读室：粘贴任何文本——文章、聊天消息、歌词。每个词都可以点击，显示释义、发音（拼音）、词性和例句，还可以朗读。',
+          '<strong>词组和句子：</strong>在文本上拖动（手机上长按后移动手柄），或点击一个词，用详情上方的箭头加上前一个或后一个词；<em>整句</em>会选中整个句子。中文也可以只选单个汉字。所选内容都可以翻译、标记并制作成卡片。',
           '把词语标记为<em>要学</em>、<em>困难</em>或<em>已掌握</em>，并添加自己的备注。标记过的词语会在你所有的文本中高亮显示。',
           '<strong>词语</strong>列出所有标记过的词。可按状态或文本筛选、复制（纯文本、Markdown，或用于 Anki 和 Excel 的制表符分隔格式），或点击<em>制作卡片</em>来学习某个词。',
           '<strong>阅读也能添加卡片：</strong>在词语详情中点<em>制作卡片</em>，这个词就会成为所选卡组中的一张卡片——带有释义、发音和你文本中的句子。学习时它会像手动添加的词语一样出现。',

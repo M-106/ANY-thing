@@ -13,7 +13,7 @@
   import { langName } from '../lib/language/ai';
   import { coversPair, DICT_DOWNLOAD_MB, dictionary, dictPercent, loadDictionary } from '../lib/language/dictionary.svelte';
   import { projectLangs } from '../lib/language/project';
-  import { detectLang } from '../lib/language/segment';
+  import { detectLang, unspaceHan } from '../lib/language/segment';
   import { apply, current, undo } from '../lib/stores/project.svelte';
   import { deckForNewNotes } from '../lib/stores/decks.svelte';
   import { takeHandOff } from '../lib/stores/handoff';
@@ -184,7 +184,7 @@
     if (!body.trim() || busy) return;
     busy = true;
     try {
-      const res = await apply({ type: 'addText', title, lang, body, deck: knownDeck(deck) ? deck : null });
+      const res = await apply({ type: 'addText', title, lang, body: unspaceHan(body), deck: knownDeck(deck) ? deck : null });
       body = '';
       title = '';
       langChoice = null;

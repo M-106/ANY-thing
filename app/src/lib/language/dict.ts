@@ -343,7 +343,7 @@ export class Dictionary {
   }
 
   tokenize(text: string, lang: string): Token[] {
-    return tokenize(text, lang, isChinese(lang) ? this.has : undefined);
+    return tokenize(text, lang, isChinese(lang) || hasHan(text) ? this.has : undefined);
   }
 }
 

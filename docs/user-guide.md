@@ -41,7 +41,8 @@ Each button shows the next interval, and rating a card brings the next one. Be h
 
 - **Read:** paste any Chinese or German text. Every word becomes tappable and shows pinyin, word type, German meaning, examples, the sentence from your text, and a speaker button.
 - **Mark** words as *to learn*, *difficult* or *known* and, if you like, add a note (optional). Marked words stay highlighted in every text.
-- **Make card** turns a word into a flashcard (both directions) in the chosen deck, with meaning, pronunciation and the sentence from your text. So reading is another way to add words: they come up when you study, like words added by hand.
+- **Phrases, sentences, single characters:** drag across the text (on a phone: press and hold, then move the handles), or tap a word and use the bar above its details: add the word before or after, one less, or *Whole sentence*. On a keyboard, **Shift + → / ←** does the same. A selection of up to 300 characters can be translated, marked, noted and made into a card like a word; below the translation, *Word by word* explains its parts from the dictionary. Tap a word inside a saved phrase to get back to the phrase.
+- **Make card** turns a word or selection into a flashcard (both directions) in the chosen deck, with meaning, pronunciation and the sentence from your text. So reading is another way to add words: they come up when you study, like words added by hand.
 - **German verbs** show base form, simple past and past participle (*gehen · ging · ist gegangen*), also for forms like *ging* or *aufgestanden*. **All tenses** shows every person in Präsens, Präteritum, Perfekt, Plusquamperfekt and Futur I. Irregular verbs work without the dictionary.
 - **German nouns** show article, genitive and plural (*der Hund, des Hundes, die Hunde*; data from the German Wiktionary), also when you tap a plural like *Häusern*. In Chinese words, German noun meanings carry their article (狗 → *der Hund*). Cards made from verbs and nouns include these forms.
 - **Chinese is simplified only:** traditional characters in the dictionary are converted or left out.
@@ -120,7 +121,7 @@ The chat stays in the browser tab (gone when it closes). Answers can be wrong. A
 
 ## Privacy
 
-There is no account and no tracking. Projects stay on your device or in files you choose. The only network requests are the app's own files and the AI helper: when you ask something (chat, *Explain*, tapping a word in a language without dictionary), that word, sentence or message goes to the service chosen in the settings — by default the free ANY-thing AI on Cloudflare, which stores nothing. Turn the AI off and nothing is sent.
+There is no account and no tracking. Projects stay on your device or in files you choose. The only network requests are the app's own files and the AI helper: when you ask something (chat, *Explain*, tapping a word in a language without dictionary, selecting a phrase or sentence while reading), that word, sentence or message goes to the service chosen in the settings — by default the free ANY-thing AI on Cloudflare, which stores nothing. Turn the AI off and nothing is sent.
 
 ## Settings at a glance
 

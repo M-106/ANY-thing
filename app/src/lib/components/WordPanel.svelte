@@ -26,10 +26,10 @@
   import { coversPair, dictionary, dictPercent, loadDictionary, lookup } from '../language/dictionary.svelte';
   import { parseDetails, wordDetails } from '../language/wordforms';
   import WordForms from './WordForms.svelte';
-  import { aiWordInfo, translateQuick, type WordInfo } from '../language/wordinfo';
+  import { aiTranslate, aiWordInfo, translateQuick, type WordInfo } from '../language/wordinfo';
   import { untrack } from 'svelte';
-  import { detailedFields } from '../language/autofill';
-  import { languageNoteType, STATUS_LABELS, toInput } from '../language/project';
+  import { detailedFields, isSingleWord } from '../language/autofill';
+  import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../language/project';
   import { germanForms, isChinese } from '../language/segment';
   import type { Entry } from '../language/dict';
   import { canSpeak, speech, stopSpeaking, toggleSpeak } from '../language/speech.svelte';
@@ -94,6 +94,10 @@
       quote: (s: string) => `“${s}”`,
       saveToList: 'Save to word list',
       posSep: ', ',
+      phraseDetails: 'Details of your selection',
+      markPhrase: 'Mark this selection',
+      wordByWord: 'Word by word',
+      phraseNoAi: 'Turn on the AI helper in Settings to get a translation of the whole selection. You can also save it and add the meaning yourself.',
     },
     de: {
       cardCreated: 'Karte erstellt – sie kommt beim nächsten Lernen dran.',
@@ -147,6 +151,10 @@
       quote: (s) => `„${s}“`,
       saveToList: 'In Wortliste speichern',
       posSep: ', ',
+      phraseDetails: 'Details deiner Auswahl',
+      markPhrase: 'Diese Auswahl markieren',
+      wordByWord: 'Wort für Wort',
+      phraseNoAi: 'Schalte in den Einstellungen den KI-Helfer ein, dann erscheint hier die Übersetzung der ganzen Auswahl. Du kannst sie auch speichern und die Bedeutung selbst eintragen.',
     },
     zh: {
       cardCreated: '卡片已制作——下次学习时会出现。',
@@ -199,11 +207,16 @@
       quote: (s) => `“${s}”`,
       saveToList: '保存到词语列表',
       posSep: '、',
+      phraseDetails: '所选内容详情',
+      markPhrase: '标记所选内容',
+      wordByWord: '逐词释义',
+      phraseNoAi: '在设置中开启 AI 助手后，这里会显示所选内容的翻译。你也可以先保存，再自己填写释义。',
     },
   });
 
   let {
     word,
+    pieces = [],
     lang,
     userLang,
     sentence = '',
@@ -212,7 +225,10 @@
     saved,
     onclose,
   }: {
+    /** A word, or any stretch of the text: a phrase or a whole sentence. */
     word: string;
+    /** The words in it, if it is more than one. */
+    pieces?: string[];
     lang: string;
     userLang: string;
     sentence?: string;
@@ -242,9 +258,14 @@
   const zh = $derived(isChinese(lang));
   const nt = $derived(p ? languageNoteType(p.noteTypes) : undefined);
 
+  /** More than one word ("der Hund" still counts as one: its article is left out for the lookup). */
+  const phrase = $derived(pieces.length > 1 && (zh || !isSingleWord(word, lang)));
+  const query = $derived(pieces.length > 1 && !phrase ? pieces[pieces.length - 1]! : word);
+
   // Look the word up whenever it (or the dictionary) changes.
   $effect(() => {
     const w = word;
+    const q = query;
     const l = lang;
     void dictionary.status;
     void dictionary.full;
@@ -256,7 +277,7 @@
     quick = '';
     infoError = '';
     infoFor = '';
-    void lookup(w, l).then((r) => {
+    void lookup(q, l).then((r) => {
       if (w === word) result = r;
     });
   });
@@ -268,22 +289,64 @@
   /** No offline dictionary helps with this word: ask the browser's translator and the AI. */
   const covered = $derived(coversPair(lang, userLang));
   const needInfo = $derived(
-    !covered || dictionary.status === 'missing' || dictionary.status === 'error' || (dictionary.status === 'ready' && !!result && !result.entries.length && !result.parts.length),
+    (phrase && !(dictionary.status === 'ready' && !!result?.entries.length && zh)) || !covered || dictionary.status === 'missing' || dictionary.status === 'error' || (dictionary.status === 'ready' && !!result && !result.entries.length && !result.parts.length),
   );
 
-  function loadInfo(w: string, l: string) {
+  // Word by word: what the dictionary says about each word of a phrase.
+  let glosses = $state<{ word: string; pron: string; meaning: string }[]>([]);
+  $effect(() => {
+    const list = phrase ? pieces.slice(0, 60) : [];
+    const l = lang;
+    void dictionary.status;
+    void dictionary.full;
+    let live = true;
+    void Promise.all(
+      list.map(async (w) => {
+        const r = await lookup(w, l);
+        const s = r?.entries.length ? summarize(r, l) : null;
+        return { word: w, pron: s?.pron ?? '', meaning: s?.meaning ?? '' };
+      }),
+    ).then((g) => {
+      if (live) glosses = g.some((x) => x.meaning) ? g : [];
+    });
+    return () => { live = false; };
+  });
+  /** Each word once, in the order of the text. */
+  const glossList = $derived(glosses.filter((g, i) => glosses.findIndex((x) => x.word === g.word) === i));
+
+  let gone = false;
+  onDestroy(() => { gone = true; });
+  /** While a selection is still being changed, nothing is asked. */
+  const PHRASE_WAIT = 700;
+
+  /** A phrase: translated as a whole (browser first, then the AI). */
+  async function phraseInfo(w: string, l: string): Promise<WordInfo | null> {
+    const t = await aiTranslate(aiSettings, w, l, userLang, undefined, sentence.includes(w) && sentence !== w ? sentence : '');
+    return t ? { meaning: t.translation, pron: t.pron, pos: '', examples: [], forms: [] } : null;
+  }
+
+  function loadInfo(w: string, l: string, wait = 0) {
     if (infoFor === `${l}:${w}`) return;
     infoFor = `${l}:${w}`;
     infoRun = (async () => {
-      const mine = () => infoFor === `${l}:${w}`;
+      const mine = () => !gone && infoFor === `${l}:${w}`;
+      if (wait) {
+        infoBusy = aiReady(aiSettings);
+        await new Promise((r) => setTimeout(r, wait));
+        if (!mine()) return;
+      }
       void translateQuick(w, l, userLang).then((t) => {
         if (mine()) quick = t;
       });
       if (!aiReady(aiSettings)) return;
       infoBusy = true;
       try {
-        const r = await aiWordInfo(aiSettings, { word: w, lang: l, userLang, sentence });
-        if (mine()) info = r;
+        const r = phrase ? await phraseInfo(w, l) : await aiWordInfo(aiSettings, { word: w, lang: l, userLang, sentence });
+        if (mine()) {
+          info = r;
+          // Marked before the translation was there: add it to the saved entry.
+          if (r?.meaning && status && !base().meaning) void save({ meaning: r.meaning, pron: base().pron || fromInfo().pron });
+        }
       } catch (e) {
         if (mine()) infoError = errorMessage(e);
       } finally {
@@ -295,14 +358,14 @@
   $effect(() => {
     const w = word;
     const l = lang;
-    if (needInfo) untrack(() => loadInfo(w, l));
+    if (needInfo) untrack(() => loadInfo(w, l, phrase ? PHRASE_WAIT : 0));
   });
 
   const first = $derived(result?.entries[0]);
-  const pron = $derived(saved?.pron || (zh ? (first?.pinyin ?? '') : '') || (needInfo ? (info?.pron ?? '') : ''));
+  const pron = $derived(saved?.pron || (zh ? (first?.pinyin ?? '') : '') || (needInfo ? fromInfo().pron : ''));
   // Word types only (Noun, Verb …); subject tags such as "Lit" or "Med" are left out.
   // For a German word, show the meanings that contain it (家 has many others).
-  const forms = $derived(zh ? [] : germanForms(word));
+  const forms = $derived(zh ? [] : germanForms(query));
   function senses(e: Entry) {
     if (zh) return e.senses.slice(0, 6);
     const hit = e.senses.filter((s) => forms.some((f) => s.text.toLowerCase().includes(f)));
@@ -312,20 +375,20 @@
   // German verbs: base form, simple past and participle. Irregular verbs are known without
   // the dictionary; regular ones once the dictionary confirms the infinitive is a verb.
   const verb = $derived(
-    zh || !/^de/i.test(lang)
+    zh || phrase || !/^de/i.test(lang)
       ? null
-      : verbOf(word, (inf) => !!result?.entries.some((e) => e.senses.some((s) => s.pos.includes('V') && germanKeys(s.text).includes(inf)))),
+      : verbOf(query, (inf) => !!result?.entries.some((e) => e.senses.some((s) => s.pos.includes('V') && germanKeys(s.text).includes(inf)))),
   );
 
   // German nouns: article, genitive and plural (German Wiktionary data).
-  const noun = $derived(zh || !/^de/i.test(lang) ? null : (result?.noun ?? null));
+  const noun = $derived(zh || phrase || !/^de/i.test(lang) ? null : (result?.noun ?? null));
   /** Comparison of adjectives, measure words, English forms: what the boxes above do not show. */
   let extra = $state<string[]>([]);
   $effect(() => {
     const w = word;
     const r = result;
     extra = [];
-    if (!r?.entries.length || verb || noun) return;
+    if (!r?.entries.length || verb || noun || phrase) return;
     const s = summarize(r, lang);
     void wordDetails({ word: w, lang, other: userLang, meaning: s.meaning, pos: s.pos }).then((d) => {
       if (w === word) extra = d.forms;
@@ -356,7 +419,7 @@
     if (local) return { ...local, examples: [...local.examples] };
     if (saved) return toInput(saved);
     const s = needInfo ? fromInfo() : result ? summarize(result, lang) : { pron: '', pos: '', meaning: '', examples: [] };
-    const examples = sentence && !s.examples.some((e) => e.startsWith(sentence)) ? [sentence, ...s.examples] : s.examples;
+    const examples = sentence && sentence !== word && !s.examples.some((e) => e.startsWith(sentence)) ? [sentence, ...s.examples] : s.examples;
     return { word, lang, status: '', note: '', ...s, examples: examples.slice(0, 3), source, noteId: null };
   }
 
@@ -364,6 +427,10 @@
   const dictMeaning = $derived(needInfo ? fromInfo().meaning : result ? summarize(result, lang).meaning : '');
 
   function fromInfo(): { pron: string; pos: string; meaning: string; examples: string[] } {
+    // Pinyin of a Chinese phrase: from the AI, or put together from its words. (For a German
+    // phrase the AI's pinyin belongs to the translation, not to the phrase.)
+    const known = glosses.length === pieces.length && glosses.every((g) => g.pron) ? glosses.map((g) => g.pron).join(' ') : '';
+    if (phrase) return { pron: zh ? info?.pron || known : '', pos: '', meaning: info?.meaning || quick, examples: [] };
     return { pron: info?.pron ?? '', pos: info?.pos ?? '', meaning: info?.meaning || quick, examples: info?.examples ?? [] };
   }
 
@@ -400,6 +467,17 @@
     void save({ note });
   }
 
+  /** Card fields; a German phrase with a Chinese translation goes on the card with its pinyin. */
+  async function fieldsOf(w: WordInput): Promise<Record<string, string>> {
+    if (!nt) return {};
+    if (!phrase) return detailedFields(nt, { ...w, note, forms: needInfo ? (info?.forms ?? []) : [] }, userLang);
+    if (!zh && isChinese(userLang) && w.meaning) {
+      const pinyin = info?.meaning === w.meaning ? info.pron : '';
+      return cardFields(nt, { ...w, word: w.meaning, lang: userLang, pron: pinyin, meaning: w.word, note });
+    }
+    return cardFields(nt, { ...w, note });
+  }
+
   async function makeCard() {
     if (!p || !nt || busy || noteId) return;
     busy = true;
@@ -408,12 +486,12 @@
       // The card should carry the meaning: wait for the dictionary if it is still loading.
       if (dictionary.status === 'loading') {
         await loadDictionary();
-        const r = await lookup(word, lang);
+        const r = await lookup(query, lang);
         if (r) result = r;
       }
       if (needInfo) await infoRun;
       const w = base();
-      const res = await apply({ type: 'addNote', noteType: nt.id, fields: await detailedFields(nt, { ...w, note, forms: needInfo ? (info?.forms ?? []) : [] }, userLang), tags: ['reader'], deck: (deck && p.decks.some((d) => d.id === deck) ? deck : deckForNewNotes(p.projectId, p.decks)) || null });
+      const res = await apply({ type: 'addNote', noteType: nt.id, fields: await fieldsOf(w), tags: ['reader'], deck: (deck && p.decks.some((d) => d.id === deck) ? deck : deckForNewNotes(p.projectId, p.decks)) || null });
       await save({ noteId: res.ids[0], status: w.status || 'learn', note }, m.t.cardCreated);
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
@@ -437,7 +515,7 @@
     aiBusy = true;
     aiError = '';
     try {
-      ai = await explain(aiSettings, { word, sentence: sentence || word, lang, userLang }, aiAbort.signal);
+      ai = await explain(aiSettings, { word: word === sentence ? undefined : word, sentence: sentence || word, lang, userLang }, aiAbort.signal);
     } catch (e) {
       if ((e as DOMException)?.name !== 'AbortError') aiError = errorMessage(e);
     } finally {
@@ -452,7 +530,7 @@
     void save(
       {
         status: w.status || 'learn',
-        meaning: w.meaning || ai.meaning,
+        meaning: w.meaning || ai.meaning || (word === sentence ? ai.translation : ''),
         pos: w.pos || ai.pos,
         examples,
         note: note || '',
@@ -463,10 +541,10 @@
 
 </script>
 
-<aside class="panel" aria-label={m.t.details}>
+<aside class="panel" aria-label={phrase ? m.t.phraseDetails : m.t.details}>
   <header>
     <div class="headword">
-      <h2 class="word" lang={lang}>{word}</h2>
+      <h2 class="word" class:long={[...word].length > 12} lang={lang}>{word}</h2>
       {#if pron}<span class="pron">{pron}</span>{/if}
     </div>
     <div class="tools">
@@ -510,7 +588,7 @@
   {/if}
   {#if extraDetails}<WordForms details={extraDetails} />{/if}
 
-  <div class="status" role="group" aria-label={m.t.markWord}>
+  <div class="status" role="group" aria-label={phrase ? m.t.markPhrase : m.t.markWord}>
     <button type="button" class="st learn" class:on={status === 'learn'} aria-pressed={status === 'learn'} onclick={() => setStatus('learn')}><Bookmark size={16} /> {STATUS_LABELS.learn}</button>
     <button type="button" class="st hard" class:on={status === 'hard'} aria-pressed={status === 'hard'} onclick={() => setStatus('hard')}><Flame size={16} /> {STATUS_LABELS.hard}</button>
     <button type="button" class="st known" class:on={status === 'known'} aria-pressed={status === 'known'} onclick={() => setStatus('known')}><Check size={16} /> {STATUS_LABELS.known}</button>
@@ -528,7 +606,19 @@
       {/if}
       {#if infoBusy}<p class="muted small">{m.t.askingAi}</p>{/if}
       {#if infoError}<p class="error small">{infoError}</p>{/if}
-      {#if !info && !quick && !infoBusy && !infoError && !aiReady(aiSettings)}<p class="muted">{m.t.noDictAi}</p>{/if}
+      {#if !info && !quick && !infoBusy && !infoError && !aiReady(aiSettings)}<p class="muted">{phrase ? m.t.phraseNoAi : m.t.noDictAi}</p>{/if}
+      {#if glossList.length}
+        <details class="glosses" open={glossList.length <= 8}>
+          <summary>{m.t.wordByWord}</summary>
+          {#each glossList as g (g.word)}
+            <div class="entry part">
+              <span class="ezh" {lang}>{g.word}</span>
+              {#if g.pron}<span class="epin">{g.pron}</span>{/if}
+              <span class="gm" title={g.meaning}>{g.meaning.split(' / ')[0] || '—'}</span>
+            </div>
+          {/each}
+        </details>
+      {/if}
     {:else if dictionary.status === 'loading'}
       <p class="muted">{dictPercent() ? m.t.dictPercent(dictPercent()) : m.t.dictLoading}<br /><span class="small">{m.t.dictWait}</span></p>
     {:else if dictionary.status !== 'ready'}
@@ -576,7 +666,7 @@
     {/if}
   </section>
 
-  {#if sentence}
+  {#if sentence && sentence !== word}
     <section class="context">
       <h3>{m.t.inText}</h3>
       <p lang={lang}>
@@ -625,6 +715,7 @@
   header { display: flex; align-items: flex-start; gap: var(--space-2); }
   .headword { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .word { margin: 0; font-family: var(--font-card); font-size: 2rem; font-weight: 600; line-height: 1.2; word-break: break-word; }
+  .word.long { font-size: 1.25rem; line-height: 1.4; }
   .pron { color: var(--accent-500); font-size: 1.0625rem; font-weight: 550; }
   .tools { display: flex; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -642,6 +733,10 @@
   .meanings { display: flex; flex-direction: column; gap: var(--space-3); }
   .entry { display: flex; flex-direction: column; gap: 4px; }
   .entry.part { flex-direction: row; gap: var(--space-2); align-items: baseline; }
+  .glosses summary { cursor: pointer; color: var(--text-muted); font-size: .8125rem; font-weight: 550; padding: 2px 0; }
+  .gm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .glosses .ezh, .glosses .epin { flex: none; }
+  .glosses .ezh { font-size: 1.0625rem; }
   .ehead { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
   .ezh { font-family: var(--font-card); font-size: 1.25rem; font-weight: 600; }
   .epin { color: var(--accent-500); font-weight: 550; }

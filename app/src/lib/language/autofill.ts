@@ -46,8 +46,12 @@ export async function dictDetails(word: string, lang: string, zhLang: string | u
   return { word: query, lang, pron: s.pron, pos: s.pos, meaning: s.meaning, examples: s.examples, note: '' };
 }
 
+/** A phrase or sentence: it has no word type, plural or tenses of its own. */
+const isLong = (text: string): boolean => /[.!?。！？，；]/.test(text) || text.trim().split(/\s+/).length > 3 || (HAN.test(text) && [...text].length > 6);
+
 /** The card for a word: its fields with word type and forms (plural, tenses, …). */
 export async function detailedFields(nt: NoteType, d: Details, other: string): Promise<Record<string, string>> {
+  if (isLong(d.word)) return cardFields(nt, d);
   const w = await wordDetails({ word: d.word, lang: d.lang, other, meaning: d.meaning, pos: d.pos });
   return cardFields(nt, { ...d, pos: w.pos }, w.forms.length ? w.forms : (d.forms ?? []));
 }

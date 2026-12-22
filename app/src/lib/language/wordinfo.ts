@@ -178,10 +178,11 @@ export async function aiWordInfos(
 
 // ------------------------------------------------------------------ sentences
 
-export function translatePrompt(text: string, from: string, to: string): string {
+export function translatePrompt(text: string, from: string, to: string, context = ''): string {
   return [
     `Translate this ${name(from)} text into ${name(to)}. Keep it natural and close to the meaning.`,
     base(to) === 'zh' ? 'Use simplified Chinese characters. Also give the pinyin of your translation with tone marks.' : base(from) === 'zh' ? 'Also give the pinyin of the original with tone marks.' : '',
+    context ? `It is part of this sentence; translate only the given text, with the meaning it has there: ${context}` : '',
     'Reply with JSON only, no code fences: {"translation": string, "pron": string}',
     `Text: ${text}`,
   ]
@@ -190,11 +191,11 @@ export function translatePrompt(text: string, from: string, to: string): string 
 }
 
 /** A sentence translated by the AI, with pinyin when Chinese is involved; cached. */
-export async function aiTranslate(settings: AiSettings, text: string, from: string, to: string, signal?: AbortSignal): Promise<{ translation: string; pron: string } | null> {
-  const key = `translate:${base(from)}>${base(to)}:${text.trim()}`;
+export async function aiTranslate(settings: AiSettings, text: string, from: string, to: string, signal?: AbortSignal, context = ''): Promise<{ translation: string; pron: string } | null> {
+  const key = `translate:${base(from)}>${base(to)}:${text.trim()}${context ? `|${context}` : ''}`;
   const hit = await get<{ translation: string; pron: string }>(key).catch(() => undefined);
   if (hit) return hit;
-  const res = await request(settings, { temperature: 0.1, max_tokens: 600, messages: [{ role: 'user', content: translatePrompt(text, from, to) }] }, signal);
+  const res = await request(settings, { temperature: 0.1, max_tokens: 600, messages: [{ role: 'user', content: translatePrompt(text, from, to, context) }] }, signal);
   const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const content = j.choices?.[0]?.message?.content ?? '';
   const start = content.indexOf('{');

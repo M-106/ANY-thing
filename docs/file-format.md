@@ -131,7 +131,7 @@ Written only when a project has texts or words, so general projects contain no `
 {"id":"01J…","word":"图书馆","lang":"zh-CN","status":"learn","note":"","pron":"tú shū guǎn","pos":"Noun","meaning":"Bibliothek","examples":["我去图书馆学习。"],"source":"01J…","noteId":"01J…","created":1766221000000,"m":"…"}
 ```
 
-`status`: `learn`, `hard`, `known` or empty. A word is unique per (`word`, base language). Limits on open: texts ≤ 200 000 characters, words ≤ 64, notes ≤ 4 000, ≤ 5 examples; HTML is stripped.
+`status`: `learn`, `hard`, `known` or empty. A word is unique per (`word`, base language). Limits on open: texts ≤ 200 000 characters, words, phrases and sentences ≤ 300, notes ≤ 4 000, ≤ 5 examples; HTML is stripped.
 
 ## Allowed HTML
 
