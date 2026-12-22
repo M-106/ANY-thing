@@ -80,6 +80,10 @@ test('cards get word details, also cards that exist already', async ({ page, req
   const id = projectId(page);
   await page.goto(`./#/p/${id}/add`);
   await page.locator('#f-f_term').fill('Kind');
+  // Shown as an overview, in the form and on the card; the text behind it can be edited.
+  await expect(page.locator('form').getByRole('region', { name: 'Word details' })).toContainText('die Kinder', { timeout: 30_000 });
+  await expect(page.locator('aside').getByRole('region', { name: 'Word details' }).first()).toContainText('das Kind');
+  await page.getByRole('button', { name: 'Edit text' }).click();
   await expect(page.locator('#f-f_expl')).toHaveValue(/Noun\nSingular: das Kind\nPlural: die Kinder/, { timeout: 30_000 });
   await expect(page.locator('#f-f_trans')).toHaveValue('孩子');
   // A card without details (as made by earlier versions) with a note of the user.
@@ -89,6 +93,8 @@ test('cards get word details, also cards that exist already', async ({ page, req
   await page.getByRole('button', { name: 'Add word details' }).click();
   await expect(page.getByText('Word details added to 1 word')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('link', { name: /Kind/ }).first().click();
+  await expect(page.locator('form').getByText('my hook')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit text' }).click();
   await expect(page.locator('#f-f_expl')).toHaveValue(/Plural: die Kinder[\s\S]*my hook$/);
   expect(errors).toEqual([]);
 });

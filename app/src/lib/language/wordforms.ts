@@ -12,7 +12,7 @@ import { englishComparison, englishPlural, englishVerb } from './english';
 import { comparison, imperative, PERSONS, tenses, verbForms, verbOf, type VerbForms } from './german';
 import { sameLang } from './project';
 import { isChinese } from './segment';
-import { posText } from './wordtype';
+import { posText, typeLabel } from './wordtype';
 
 const labels = {
   en: {
@@ -29,7 +29,7 @@ const labels = {
   },
 };
 const m = messages(labels);
-type Label = keyof (typeof labels)['en'];
+export type Label = keyof (typeof labels)['en'];
 const line = (label: Label, text: string) => `${m.t[label]}: ${text}`;
 
 /** Weather and events only exist as "es regnet", "es passiert". */
@@ -167,6 +167,48 @@ export async function wordDetails(o: { word: string; lang: string; other: string
   // The word's own type; what the Chinese word can be besides is less useful here.
   const pos = kinds.length ? kinds.filter(isWordType).map(posLabel).join(', ') : o.pos;
   return { pos, forms };
+}
+
+// ------------------------------------------------------------------ reading them back for display
+
+/** Label in the app language. */
+export const detailLabel = (key: Label): string => m.t[key];
+
+/** Every label in every app language → its key: a card made in German also reads well in Chinese. */
+const KEYS = new Map(Object.values(labels).flatMap((l) => (Object.entries(l) as [Label, string][]).map(([k, v]) => [v, k] as const)));
+
+export interface Details {
+  /** Word types, as English labels. */
+  types: string[];
+  rows: { key: Label; text: string }[];
+  /** Indexes of the lines that are the user's own text. */
+  rest: number[];
+}
+
+/** Reads the lines of an explanation; null when it holds no word details. */
+export function parseDetails(lines: string[]): Details | null {
+  const d: Details = { types: [], rows: [], rest: [] };
+  lines.forEach((raw, i) => {
+    const l = raw.trim();
+    if (!l) return;
+    const types = i === 0 ? l.split(/\s*,\s*/).map(typeLabel) : [''];
+    if (types.every(Boolean)) {
+      d.types = [...new Set(types)];
+      return;
+    }
+    const at = l.indexOf(': ');
+    const key = KEYS.get(at < 0 ? l : l.slice(0, at));
+    if (key && (at < 0) === (key === 'noPlural') && !d.rows.some((r) => r.key === key)) d.rows.push({ key, text: at < 0 ? '' : l.slice(at + 2).trim() });
+    else d.rest.push(i);
+  });
+  return d.types.length || d.rows.length ? d : null;
+}
+
+/** "ich gehe, du gehst" → persons and forms; null when the text was changed to something else. */
+export function personForms(text: string): { person: string; form: string }[] | null {
+  const out = text.split(/,\s*/).map((x) => /^(ich|du|er\/sie\/es|wir|ihr|sie\/Sie|es) (.+)$/.exec(x));
+  if (!out.every(Boolean) || new Set(out.map((x) => x![1])).size < out.length) return null;
+  return out.map((x) => ({ person: x![1]!, form: x![2]! }));
 }
 
 // ------------------------------------------------------------------ cards that exist already

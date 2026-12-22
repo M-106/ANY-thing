@@ -25,7 +25,7 @@ vi.mock('./dictionary.svelte', () => ({
   lookup: async (w: string, l: string) => dict.lookup(w, l),
 }));
 
-const { detailsForCard, hasDetails, headword, mergeDetails, wordDetails } = await import('./wordforms');
+const { detailsForCard, hasDetails, headword, mergeDetails, parseDetails, personForms, wordDetails } = await import('./wordforms');
 const { suggestCard } = await import('./autofill');
 const nt = {
   id: 'nt', name: 'Language', kind: 'standard', css: '', templates: [],
@@ -89,6 +89,30 @@ describe('word details on cards', () => {
     const own = await suggestCard(nt, '狗', 'zh-CN', 'de', ai, undefined, 'Hündchen');
     expect(own?.fields.f_term).toBe('Hündchen');
     expect(own?.fields.f_expl).not.toContain('Hunde');
+  });
+});
+
+describe('reading details back for the overview', () => {
+  it('types, rows and own notes, in any app language', () => {
+    expect(parseDetails(['Nomen, Verb', 'Einzahl: der Hund', 'keine Mehrzahl', 'Zählwort: 只 zhī', '', 'Merke: bellt', 'Einzahl: nochmal'])).toEqual({
+      types: ['Noun', 'Verb'], rows: [{ key: 'singular', text: 'der Hund' }, { key: 'noPlural', text: '' }, { key: 'measure', text: '只 zhī' }], rest: [5, 6],
+    });
+    expect(parseDetails(['名词', '复数: die Hunde'])?.rows).toEqual([{ key: 'plural', text: 'die Hunde' }]);
+    expect(parseDetails(['Eine Eselsbrücke', 'Nomen'])).toBeNull();
+    expect(parseDetails([''])).toBeNull();
+  });
+
+  it('every generated line is recognised', async () => {
+    for (const [word, meaning] of [['狗', 'der Hund'], ['去', 'gehen'], ['高兴', 'sich freuen'], ['漂亮', 'schön, hübsch']] as const) {
+      const w = await wordDetails({ ...zh, word, meaning });
+      expect(parseDetails([w.pos, ...w.forms])).toMatchObject({ types: [w.pos], rest: [] });
+    }
+  });
+
+  it('persons of a tense', () => {
+    expect(personForms('ich stehe auf, er/sie/es steht auf')).toEqual([{ person: 'ich', form: 'stehe auf' }, { person: 'er/sie/es', form: 'steht auf' }]);
+    expect(personForms('es regnet')).toEqual([{ person: 'es', form: 'regnet' }]);
+    expect(personForms('meistens ging')).toBeNull();
   });
 });
 

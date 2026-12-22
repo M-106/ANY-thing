@@ -2,6 +2,7 @@
 <!-- Add / edit a note (F-NOTE-04): Ctrl/Cmd+Enter saves and clears; note type and tags stay. -->
 <script lang="ts">
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import Pencil from '@lucide/svelte/icons/pencil';
   import Check from '@lucide/svelte/icons/check';
   import Plus from '@lucide/svelte/icons/plus';
   import ListPlus from '@lucide/svelte/icons/list-plus';
@@ -9,6 +10,8 @@
   import IconButton from '../lib/design/IconButton.svelte';
   import Kbd from '../lib/design/Kbd.svelte';
   import CardView from '../lib/components/CardView.svelte';
+  import WordForms from '../lib/components/WordForms.svelte';
+  import { parseDetails } from '../lib/language/wordforms';
   import { core } from '../lib/bridge';
   import { isLanguageProject, type NoteType, type RenderedCard } from '../lib/bridge/types';
   import { fieldName, noteTypeName, templateName } from '../lib/i18n/builtin';
@@ -43,6 +46,7 @@
       askTitle: (n: number) => (n === 1 ? 'Added — 1 card' : `Added — ${n} cards`),
       askText: 'Do you want to add another one, or are you done?',
       anotherWord: 'Add another word', anotherCard: 'Add another card', finished: 'Done, back to the overview',
+      editDetails: 'Edit text', showDetails: 'Show as overview',
       tags: 'Tags',
       deck: 'Deck',
       noDeck: 'No deck',
@@ -79,6 +83,7 @@
       askTitle: (n) => (n === 1 ? 'Hinzugefügt – 1 Karte' : `Hinzugefügt – ${n} Karten`),
       askText: 'Möchtest du noch eins hinzufügen oder bist du fertig?',
       anotherWord: 'Noch ein Wort hinzufügen', anotherCard: 'Noch eine Karte hinzufügen', finished: 'Fertig, zurück zur Übersicht',
+      editDetails: 'Text bearbeiten', showDetails: 'Als Übersicht zeigen',
       tags: 'Schlagwörter',
       deck: 'Stapel',
       noDeck: 'Ohne Stapel',
@@ -115,6 +120,7 @@
       askTitle: (n) => `已添加 · ${n} 张卡片`,
       askText: '还要再添加一个，还是完成了？',
       anotherWord: '再添加一个词语', anotherCard: '再添加一张卡片', finished: '完成，返回概览',
+      editDetails: '编辑文字', showDetails: '显示概览',
       tags: '标签',
       deck: '卡组',
       noDeck: '未分组',
@@ -317,6 +323,7 @@
   function addAnother() {
     asking = false;
     askDialog?.close();
+    editDetails = false;
     firstInput?.focus();
   }
 
@@ -357,6 +364,11 @@
     if (e.key === 'Escape') go(`/p/${id}`);
   }
 
+  // Word details show as an overview; the plain text behind it opens on request.
+  let editDetails = $state(false);
+  const detailLines = $derived((values.f_expl ?? '').split('\n'));
+  const details = $derived(language ? parseDetails(detailLines) : null);
+
   function placeholder(name: string): string {
     return m.t.placeholders[name] ?? '';
   }
@@ -385,11 +397,23 @@
 
         {#each visibleFields(noteType) as f, i (f.id)}
           <div class="field">
-            <label for="f-{f.id}">{fieldName(f.name, f.lang)}{#if i >= 2} <span class="opt">{m.t.optional}</span>{/if}</label>
-            {#if i === 0}
+            {#if f.id === 'f_expl' && details}
+              <div class="dhead">
+                <svelte:element this={editDetails ? 'label' : 'span'} class="dlabel" for={editDetails ? 'f-f_expl' : undefined}>{fieldName(f.name, f.lang)} <span class="opt">{m.t.optional}</span></svelte:element>
+                <Button size="s" variant="ghost" onclick={() => (editDetails = !editDetails)}><Pencil size={14} /> {editDetails ? m.t.showDetails : m.t.editDetails}</Button>
+              </div>
+            {:else}
+              <label for="f-{f.id}">{fieldName(f.name, f.lang)}{#if i >= 2} <span class="opt">{m.t.optional}</span>{/if}</label>
+            {/if}
+            {#if f.id === 'f_expl' && details && !editDetails}
+              <div class="dbox">
+                <WordForms {details} />
+                {#each details.rest as n (n)}<p>{detailLines[n]}</p>{/each}
+              </div>
+            {:else if i === 0}
               <textarea id="f-{f.id}" rows="2" lang={f.lang} bind:value={values[f.id]} bind:this={firstInput} placeholder={placeholder(f.name)}></textarea>
             {:else}
-              <textarea id="f-{f.id}" rows={f.id === 'f_expl' ? Math.min(12, Math.max(3, (values[f.id] ?? '').split('\n').length + 1)) : i < 3 ? 2 : 3} lang={f.lang} bind:value={values[f.id]} placeholder={placeholder(f.name)}></textarea>
+              <textarea id="f-{f.id}" onfocus={() => { if (f.id === 'f_expl') editDetails = true; }} rows={f.id === 'f_expl' ? Math.min(12, Math.max(3, (values[f.id] ?? '').split('\n').length + 1)) : i < 3 ? 2 : 3} lang={f.lang} bind:value={values[f.id]} placeholder={placeholder(f.name)}></textarea>
             {/if}
           </div>
         {/each}
@@ -480,6 +504,10 @@
   }
   .types button.on { background: var(--accent-50); border-color: var(--accent-500); color: var(--accent-600); }
   .field { display: flex; flex-direction: column; gap: 6px; }
+  .dhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .dlabel { font-weight: 550; font-size: .875rem; }
+  .dbox { border: 1px solid var(--border); border-radius: var(--radius-m); padding: 0 var(--space-3) var(--space-3); }
+  .dbox p { margin: var(--space-2) 0 0; }
   .fillhint { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text-muted); }
   textarea { font-family: var(--font-card); font-size: 1.0625rem; }
   .actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }

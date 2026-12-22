@@ -43,7 +43,7 @@ Principles: your data in your files · free because nothing runs on a server · 
 | F-NOTE-12 | Math (KaTeX) | S | ○ |
 | F-NOTE-13 | Decks inside a project: study one, several or all; move, rename, delete (keep or delete cards) (reader texts can be in decks too) | M | ✅ |
 | F-NOTE-15 | Add word in a language project: the word or sentence typed in one language fills in the others (translation, pinyin, word type, examples) — a word from the offline dictionary, a sentence or other languages from the AI, else the browser translator; only empty or not yet changed fields are written | M | ✅ |
-| F-NOTE-16 | Word details on every language card, filled in automatically and editable: word type; German nouns with article, plural, genitive; German verbs with all tenses and commands; comparison of adjectives; English verb forms and plurals; Chinese measure words; other languages from the AI. *Add word details* fills them in for existing cards (one undo step, own notes are kept) | M | ✅ |
+| F-NOTE-16 | Word details on every language card, filled in automatically and editable: word type; German nouns with article, plural, genitive; German verbs with all tenses and commands; comparison of adjectives; English verb forms and plurals; Chinese measure words; other languages from the AI. Shown as an overview (type, main forms, tenses in tabs), editable as text. *Add word details* fills them in for existing cards (one undo step, own notes are kept) | M | ✅ |
 | F-NOTE-14 | Add many at once: paste a list (dash, =, tab, "word 汉字"), words without meaning completed from the dictionary, doubles skipped, one undo step | M | ✅ |
 
 ## Review

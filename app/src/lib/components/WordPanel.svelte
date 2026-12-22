@@ -24,7 +24,8 @@
   import { ARTICLE } from '../language/dict';
   import { posName, posText } from '../language/wordtype';
   import { coversPair, dictionary, dictPercent, loadDictionary, lookup } from '../language/dictionary.svelte';
-  import { wordDetails } from '../language/wordforms';
+  import { parseDetails, wordDetails } from '../language/wordforms';
+  import WordForms from './WordForms.svelte';
   import { aiWordInfo, translateQuick, type WordInfo } from '../language/wordinfo';
   import { untrack } from 'svelte';
   import { detailedFields } from '../language/autofill';
@@ -330,6 +331,7 @@
       if (w === word) extra = d.forms;
     });
   });
+  const extraDetails = $derived(parseDetails(extra));
   const conj = $derived(verb ? tenses(verb) : null);
   let tense = $state(0);
 
@@ -506,7 +508,7 @@
       <div><dt>{m.t.nPl}</dt><dd lang="de">{noun.plural && noun.plural !== '—' ? `die ${noun.plural}` : m.t.noPlural}</dd></div>
     </dl>
   {/if}
-  {#if extra.length}<div class="extra small">{#each extra as l (l)}<div>{l}</div>{/each}</div>{/if}
+  {#if extraDetails}<WordForms details={extraDetails} />{/if}
 
   <div class="status" role="group" aria-label={m.t.markWord}>
     <button type="button" class="st learn" class:on={status === 'learn'} aria-pressed={status === 'learn'} onclick={() => setStatus('learn')}><Bookmark size={16} /> {STATUS_LABELS.learn}</button>
@@ -650,7 +652,6 @@
   .note { display: flex; flex-direction: column; gap: 4px; font-size: .8125rem; }
   .note summary { cursor: pointer; color: var(--text-muted); font-weight: 550; padding: 2px 0; }
   .note textarea { width: 100%; margin-top: 4px; }
-  .extra { background: var(--surface-2); border-radius: var(--radius-m); padding: var(--space-2) var(--space-3); line-height: 1.6; }
   .verb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--surface-2); }
   .verb dt { font-size: .6875rem; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
   .verb dd { margin: 0; font-weight: 600; }

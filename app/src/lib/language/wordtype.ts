@@ -7,7 +7,7 @@ import { POS_LABELS } from './dict';
 import { messages } from '../i18n/i18n.svelte';
 
 /** German and Chinese names for the English labels of dict.ts POS_LABELS. */
-const names = messages<Record<string, string>>({
+const table: Record<'en' | 'de' | 'zh', Record<string, string>> = {
   en: {},
   de: {
     Noun: 'Nomen', Verb: 'Verb', Adjective: 'Adjektiv', Adverb: 'Adverb', Pronoun: 'Pronomen', Numeral: 'Zahlwort',
@@ -23,7 +23,14 @@ const names = messages<Record<string, string>>({
     Question: '疑问句', Prefix: '前缀', Suffix: '后缀', Name: '专有名词', Surname: '姓氏',
     Place: '地名', Organisation: '机构', Person: '人名',
   },
-});
+};
+const names = messages(table);
+
+/** The English label of a word type written in any app language ("Nomen", "名词" → "Noun"), or ''. */
+export function typeLabel(text: string): string {
+  const t = text.trim().toLowerCase();
+  return Object.keys(table.de).find((en) => en.toLowerCase() === t || table.de[en]!.toLowerCase() === t || table.zh[en] === t) ?? '';
+}
 
 /** Case-insensitive lookup, so "noun" from an AI answer is translated too. */
 function one(label: string): string {
