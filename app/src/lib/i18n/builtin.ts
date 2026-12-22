@@ -20,7 +20,7 @@ const FIELDS: Names = {
   Term: { en: 'Word', de: 'Wort', zh: '词语' },
   Translation: { en: 'Translation', de: 'Übersetzung', zh: '翻译' },
   Pronunciation: { en: 'Pronunciation', de: 'Aussprache', zh: '发音' },
-  Explanation: { en: 'Explanation', de: 'Erklärung', zh: '说明' },
+  Explanation: { en: 'Word details', de: 'Wortinfos', zh: '词语信息' },
   Example: { en: 'Example sentence', de: 'Beispielsatz', zh: '例句' },
   Audio: { en: 'Audio', de: 'Audio', zh: '音频' },
 };

@@ -14,7 +14,7 @@
   import { messages } from '../lib/i18n/i18n.svelte';
 
   import { coversPair, dictionary, dictPercent, loadDictionary, lookup } from '../lib/language/dictionary.svelte';
-  import { cardFields, languageNoteType, projectLangs, sameLang } from '../lib/language/project';
+  import { languageNoteType, projectLangs, sameLang } from '../lib/language/project';
   import { isChinese } from '../lib/language/segment';
   import { deckForNewNotes, rememberDeckForNewNotes } from '../lib/stores/decks.svelte';
   import { apply, current, undo } from '../lib/stores/project.svelte';
@@ -24,7 +24,9 @@
   import { hasHanText, parseList, splitPinyin } from '../lib/util/bulk';
   import { aiReady, loadAi } from '../lib/language/ai';
   import { aiWordInfos, type WordInfo } from '../lib/language/wordinfo';
-  import { dictDetails } from '../lib/language/autofill';
+  import { detailedFields, dictDetails, isSingleWord } from '../lib/language/autofill';
+  import { wordDetails } from '../lib/language/wordforms';
+  import { posText } from '../lib/language/wordtype';
   import { takeHandOff } from '../lib/stores/handoff';
 
   const m = messages({
@@ -165,6 +167,8 @@
     return isChinese(langs.target) ? langs.user : langs.target;
   }
 
+  const otherOf = (lang: string) => (sameLang(lang, langs.target) ? langs.user : langs.target);
+
   async function toRow(cols: string[], dictReady: boolean): Promise<Row> {
     if (!nt) return { cols, fields: {}, state: 'missing' };
     const f: Record<string, string> = {};
@@ -200,6 +204,12 @@
           if (!f.f_pron || cut) f.f_pron = esc(exact.pinyin);
         }
       }
+      // Word type, plural, tenses …, when the list does not bring its own explanation.
+      if (dictReady && !f.f_expl && isSingleWord(a, term.lang || langs.user) && isSingleWord(b, trans.lang || langs.target)) {
+        const d = await wordDetails({ word: b, lang: trans.lang || langs.target, other: term.lang || langs.user, meaning: plain(f.f_term), pos: '' });
+        const lines = [posText(d.pos), ...d.forms].filter(Boolean);
+        if (lines.length) f.f_expl = esc(lines.join('\n'));
+      }
       return { cols, fields: f, state: dup ? 'dup' : 'ok' };
     }
     // Only the word: the dictionary fills in the rest.
@@ -209,10 +219,10 @@
     const d = dictReady ? await dictDetails(word, lang, zhLang) : null;
     if (!d) {
       const a = aiInfos.get(`${lang}\u0000${word}`);
-      if (a) return { cols, fields: cardFields(nt, { word, lang, pron: a.pron, pos: a.pos, meaning: a.meaning, examples: a.examples, note: '' }), state: dup ? 'dup' : 'ai' };
+      if (a) return { cols, fields: await detailedFields(nt, { word, lang, pron: a.pron, pos: a.pos, meaning: a.meaning, examples: a.examples, note: '', forms: a.forms }, otherOf(lang)), state: dup ? 'dup' : 'ai' };
       return { cols, fields: sameLang(term.lang, lang) ? { f_term: esc(word) } : { f_trans: esc(word) }, state: dup ? 'dup' : 'missing' };
     }
-    return { cols, fields: cardFields(nt, d), state: dup ? 'dup' : 'dict' };
+    return { cols, fields: await detailedFields(nt, d, otherOf(d.lang)), state: dup ? 'dup' : 'dict' };
   }
 
   // Rebuild the preview shortly after typing stops, and again when the dictionary is ready.

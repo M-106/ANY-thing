@@ -26,7 +26,9 @@
 //   uses   how common the word is (occurrences in film subtitles / 10; for words not among
 //          the 50,000 most common ones, up to 3 from the example sentences)
 // Part 1 also has t: [[word, [zh, weight, zh, weight, ...]], ...]: translations of German
-// (or English) words from Wiktionary, best first, used to rank the lookups.
+// (or English) words from Wiktionary, best first, used to rank the lookups;
+// k: { V: [verbs], Adj: [...], ... }, the word types of those words (German nouns are in
+// de-nouns.json); and m: [[noun, "只 zhī, 条 tiáo"], ...], the Chinese measure words.
 
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -115,15 +117,29 @@ function wikdict(file) {
   const db = new DatabaseSync(file, { readOnly: true });
   const out = new Map();
   const pos = new Map();
+  const kinds = new Map(); // word → every word type it has (walk: noun and verb)
   for (const r of db.prepare('select written_rep w, trans_list t, score s, lexentry x from translation').iterate()) {
     if (!r.w || !r.t) continue;
     const list = out.get(r.w) ?? out.set(r.w, new Map()).get(r.w);
     for (const t of r.t.split(' | ')) list.set(t, Math.max(list.get(t) ?? 0, r.s));
     const p = /__(Substantiv|Verb|Adjektiv|Adverb|Noun|Adjective)__/.exec(r.x ?? '')?.[1];
-    if (p) pos.set(r.w, { Substantiv: 'S', Noun: 'S', Verb: 'V', Adjektiv: 'Adj', Adjective: 'Adj', Adverb: 'Adv' }[p]);
+    if (!p) continue;
+    const code = { Substantiv: 'S', Noun: 'S', Verb: 'V', Adjektiv: 'Adj', Adjective: 'Adj', Adverb: 'Adv' }[p];
+    pos.set(r.w, code);
+    (kinds.get(r.w) ?? kinds.set(r.w, new Set()).get(r.w)).add(code);
   }
   db.close();
-  return { out, pos };
+  return { out, pos, kinds };
+}
+
+/** { V: [verbs], Adj: [...], ... }; `linked`: only words that have translations. */
+function wordTypes(kinds, codes, linked = kinds) {
+  return Object.fromEntries(codes.map((c) => [c, [...kinds].filter(([w, set]) => set.has(c) && linked.has(w)).map(([w]) => w).sort()]));
+}
+
+/** "CL:隻|只[zhi1],條|条[tiao2]" → "只 zhī, 条 tiáo" (at most three). */
+function measureWords(def) {
+  return [...def.matchAll(/(?:[^\s,|[\]]+\|)?([^\s,|[\]]+)\[([^\]]+)\]/g)].slice(0, 3).map((x) => `${x[1]} ${marks(x[2])}`).join(', ');
 }
 
 const HAN_ONLY = /^\p{Script=Han}+$/u;
@@ -244,6 +260,8 @@ function csvFields(line) {
 
 /** Gender, plural and genitive for the nouns in `wanted` (German Wiktionary). */
 async function nouns(file, wanted) {
+  // Wiktionary lists rare or technical plurals ("die Milche", "die Sporte") that mislead learners.
+  const noPlural = new Set('Milch Reis Honig Wasser Regen Musik Verkehr Hitze Post Sport Polizei Kleidung Mehl Zucker Liebe'.split(' '));
   const rl = createInterface({ input: createReadStream(file), crlfDelay: Infinity });
   let col = null;
   const found = new Map();
@@ -266,7 +284,7 @@ async function nouns(file, wanted) {
     if (!/^[mfn]$/.test(gender)) continue;
     // "des Hundes" rather than "des Hunds" when both are listed.
     const gen = [f[col['genitiv singular']], f[col['genitiv singular*']]].find((g) => g?.endsWith('es')) || pick('genitiv singular');
-    found.set(lemma, { plain, row: [lemma, gender, pick('nominativ plural'), gen] });
+    found.set(lemma, { plain, row: [lemma, gender, noPlural.has(lemma) ? '' : pick('nominativ plural'), gen] });
   }
   return [...found.values()].map((x) => x.row).sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
@@ -319,7 +337,7 @@ function parseSense(sense) {
   const parts = sense.split(/;\s*Bsp\.:\s*/);
   const head = parts.shift() ?? '';
   const pos = new Set();
-  const text = head
+  let text = head
     .replace(POS_TAG, (_, codes) => {
       for (const c of codes.split(/,\s*/)) pos.add(c);
       return '';
@@ -335,6 +353,8 @@ function parseSense(sense) {
     const simp = words.length % 2 === 0 ? words.slice(words.length / 2).join(' ') : words.join(' ');
     examples.push([simp, de.trim()]);
   }
+  // Measure words come from CC-CEDICT (with proper tone marks).
+  text = text.replace(/[,;]?\s*ZEW\s*:.*$/u, '').trim();
   if (!text && !examples.length) return null;
   if (/^Radikal Nr/.test(text)) return null; // notes on the character, not a meaning
   return [text, [...pos].join(','), examples.slice(0, 4)];
@@ -387,6 +407,7 @@ async function main() {
   // Old and variant forms of characters (鎭 for 镇, 戶 for 户): not modern simplified Chinese.
   const variants = new Set();
   const proper = new Set(); // characters with a meaning of their own in some line
+  const measures = new Map(); // noun → its measure words
   const pairs = []; // [trad, simp] of every CC-CEDICT line: CC-CEDICT decides what is simplified
   for await (const line of lines(files.cedict)) {
     const m = LINE.exec(line);
@@ -402,10 +423,12 @@ async function main() {
     // Keep the download small: skip names (capitalised pinyin) unless they are everyday
     // words (中国, 上帝), and long rare compounds.
     if ((/^[A-Z]/.test(pin) && !((freqZh.get(simp) ?? 0) >= 300)) || [...simp].length > 4) continue;
-    const enDefs = defs.filter((d) => !/^(old |archaic |ancient )?variant of|^see also|^see /i.test(d)).slice(0, 6).map((d) => d.replace(/^CL:/, 'measure word: '));
+    const cl = defs.find((d) => /^CL:/.test(d));
+    if (cl && !measures.has(simp)) measures.set(simp, measureWords(cl.slice(3)));
+    const enDefs = defs.filter((d) => !/^(old |archaic |ancient )?variant of|^see also|^see |^CL:/i.test(d)).slice(0, 6);
     if (enDefs.length) english.push([simp, trad === simp ? '' : trad, marks(pin), enDefs.map((d) => [d, '', []]), '']);
     if (covered.has(simp)) continue;
-    entries.push([simp, trad === simp ? '' : trad, marks(pin), [], defs.slice(0, 3).join('; ')]);
+    entries.push([simp, trad === simp ? '' : trad, marks(pin), [], defs.filter((d) => !/^CL:/.test(d)).slice(0, 3).join('; ')]);
     ced++;
   }
 
@@ -469,7 +492,8 @@ async function main() {
   // words HanDeDict does not have, and put the usual meaning first.
   const deZh = wikdict(files['wikdict-de-zh']);
   const german = links(deZh.out, wikdict(files['wikdict-zh-de']).out, t2s, new Set(entries.map((e) => e[0])));
-  const englishLinks = links(wikdict(files['wikdict-en-zh']).out, null, t2s, new Set(english.map((e) => e[0])));
+  const enZh = wikdict(files['wikdict-en-zh']);
+  const englishLinks = links(enZh.out, null, t2s, new Set(english.map((e) => e[0])));
   const freqDe = frequencies(files['freq-de']);
   const support = new Map(); // zh → Map(German word → weight)
   for (const [w, list] of german) for (const [zh, n] of list) (support.get(zh) ?? support.set(zh, new Map()).get(zh)).set(w, n);
@@ -539,7 +563,7 @@ async function main() {
   const parts = [entries.filter(common), entries.filter((e) => !common(e))];
   const out = join(outDir, 'zh-de-1.json');
   for (const [i, e] of parts.entries()) {
-    await writeFile(join(outDir, `zh-de-${i + 1}.json`), JSON.stringify({ v: 1, built, sources, gloss: 'de', part: i + 1, ...(i ? {} : { t: flat(german) }), e }));
+    await writeFile(join(outDir, `zh-de-${i + 1}.json`), JSON.stringify({ v: 1, built, sources, gloss: 'de', part: i + 1, ...(i ? {} : { t: flat(german), k: wordTypes(deZh.kinds, ['V', 'Adj', 'Adv']), m: [...measures] }), e }));
   }
   // English ↔ Chinese: CC-CEDICT only.
   english.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
@@ -547,7 +571,7 @@ async function main() {
   const enCommon = (e) => e[5] > 0 || [...e[0]].length <= 2;
   const enParts = [english.filter(enCommon), english.filter((e) => !enCommon(e))];
   for (const [i, e] of enParts.entries()) {
-    await writeFile(join(outDir, `zh-en-${i + 1}.json`), JSON.stringify({ v: 1, built, sources: enSources, gloss: 'en', part: i + 1, ...(i ? {} : { t: flat(englishLinks) }), e }));
+    await writeFile(join(outDir, `zh-en-${i + 1}.json`), JSON.stringify({ v: 1, built, sources: enSources, gloss: 'en', part: i + 1, ...(i ? {} : { t: flat(englishLinks), k: wordTypes(enZh.kinds, ['S', 'V', 'Adj', 'Adv'], englishLinks), m: [...measures] }), e }));
   }
   console.log(`English: ${english.length} entries; part 1: ${enParts[0].length}, part 2: ${enParts[1].length}`);
   await rm(join(outDir, 'zh-de.json'), { force: true });

@@ -57,7 +57,7 @@
       previewEmpty: 'Fill in the first field to see the cards it creates.',
       placeholders: {
         Term: 'e.g. Hund', Translation: 'e.g. 狗', Pronunciation: 'e.g. gǒu',
-        Explanation: 'e.g. measure word 只 (zhī)', Example: 'e.g. 我有一只狗。',
+        Explanation: 'Word type, plural, tenses … (filled in for you)', Example: 'e.g. 我有一只狗。',
         Front: 'Question', Back: 'Answer',
       } as Record<string, string>,
     },
@@ -93,7 +93,7 @@
       previewEmpty: 'Füll das erste Feld aus, um die Karten zu sehen, die daraus entstehen.',
       placeholders: {
         Term: 'z. B. Hund', Translation: 'z. B. 狗', Pronunciation: 'z. B. gǒu',
-        Explanation: 'z. B. Zählwort 只 (zhī)', Example: 'z. B. 我有一只狗。',
+        Explanation: 'Wortart, Mehrzahl, Zeitformen … (wird automatisch ausgefüllt)', Example: 'z. B. 我有一只狗。',
         Front: 'Frage', Back: 'Antwort',
       },
     },
@@ -129,7 +129,7 @@
       previewEmpty: '填写第一个字段，即可看到将生成的卡片。',
       placeholders: {
         Term: '例如 Hund', Translation: '例如 狗', Pronunciation: '例如 gǒu',
-        Explanation: '例如量词 只 (zhī)', Example: '例如 我有一只狗。',
+        Explanation: '词性、复数、时态……（自动填写）', Example: '例如 我有一只狗。',
         Front: '问题', Back: '答案',
       },
     },
@@ -209,17 +209,20 @@
       return;
     }
     // The field the user typed in, if only one of the two is theirs.
-    const src = userTerm && !userTrans ? 'f_term' : userTrans && !userTerm ? 'f_trans' : null;
-    if (!src) return;
+    // Both are theirs: the other fields (word type, forms, example) are still filled in.
+    const src = userTerm && !userTrans ? 'f_term' : 'f_trans';
     const text = src === 'f_term' ? term : trans;
-    const key = `${src}:${text}`;
+    const given = userTerm && userTrans ? term : '';
+    const key = `${src}:${text}:${given}`;
     if (untrack(() => auto?.from) === key) return;
     const seq = ++fillSeq;
-    const t = setTimeout(() => untrack(() => void fill(src, text, key, seq)), 800);
+    const t = setTimeout(() => untrack(() => void fill(src, text, key, seq, given)), 800);
     return () => clearTimeout(t);
   });
 
-  async function fill(src: 'f_term' | 'f_trans', text: string, key: string, seq: number) {
+  const bothTyped = $derived(!!values.f_term?.trim() && !!values.f_trans?.trim());
+
+  async function fill(src: 'f_term' | 'f_trans', text: string, key: string, seq: number, given: string) {
     if (!p || !noteType) return;
     const langs = projectLangs(p.manifest);
     const lang = noteType.fields.find((f) => f.id === src)?.lang || (src === 'f_term' ? langs.user : langs.target);
@@ -228,7 +231,7 @@
     fillAbort = new AbortController();
     filling = true;
     try {
-      const r = await suggestCard(noteType, text, lang, other, aiSettings, fillAbort.signal);
+      const r = await suggestCard(noteType, text, lang, other, aiSettings, fillAbort.signal, given);
       if (seq !== fillSeq) return;
       const vals: Record<string, string> = {};
       const next = { ...values };
@@ -386,12 +389,12 @@
             {#if i === 0}
               <textarea id="f-{f.id}" rows="2" lang={f.lang} bind:value={values[f.id]} bind:this={firstInput} placeholder={placeholder(f.name)}></textarea>
             {:else}
-              <textarea id="f-{f.id}" rows={i < 3 ? 2 : 3} lang={f.lang} bind:value={values[f.id]} placeholder={placeholder(f.name)}></textarea>
+              <textarea id="f-{f.id}" rows={f.id === 'f_expl' ? Math.min(12, Math.max(3, (values[f.id] ?? '').split('\n').length + 1)) : i < 3 ? 2 : 3} lang={f.lang} bind:value={values[f.id]} placeholder={placeholder(f.name)}></textarea>
             {/if}
           </div>
         {/each}
 
-        {#if fillable && (filling || auto)}
+        {#if fillable && (filling || (auto && !(auto.source === 'none' && bothTyped)))}
           <p class="fillhint small" aria-live="polite">
             <Sparkles size={14} />
             {filling ? m.t.filling : auto && auto.source !== 'none' ? m.t.filled(auto.source) : m.t.notFilled}

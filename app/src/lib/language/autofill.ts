@@ -9,10 +9,11 @@ import { ARTICLE, summarize } from './dict';
 import { coversPair, dictionary, loadDictionary, lookup } from './dictionary.svelte';
 import { cardFields } from './project';
 import { isChinese } from './segment';
+import { wordDetails } from './wordforms';
 import { aiTranslate, aiWordInfo, translateQuick } from './wordinfo';
 
 export type FillSource = 'dict' | 'ai' | 'browser';
-type Details = Pick<WordInput, 'word' | 'lang' | 'pron' | 'pos' | 'meaning' | 'examples' | 'note'>;
+type Details = Pick<WordInput, 'word' | 'lang' | 'pron' | 'pos' | 'meaning' | 'examples' | 'note'> & { forms?: string[] };
 
 const HAN = /\p{Script=Han}/u;
 
@@ -45,9 +46,16 @@ export async function dictDetails(word: string, lang: string, zhLang: string | u
   return { word: query, lang, pron: s.pron, pos: s.pos, meaning: s.meaning, examples: s.examples, note: '' };
 }
 
+/** The card for a word: its fields with word type and forms (plural, tenses, …). */
+export async function detailedFields(nt: NoteType, d: Details, other: string): Promise<Record<string, string>> {
+  const w = await wordDetails({ word: d.word, lang: d.lang, other, meaning: d.meaning, pos: d.pos });
+  return cardFields(nt, { ...d, pos: w.pos }, w.forms.length ? w.forms : (d.forms ?? []));
+}
+
 /**
  * Card fields (HTML) for what the user typed in `lang`, the other language being `other`;
- * null when nothing could be found.
+ * null when nothing could be found. `given`: the user typed the other side too; it is kept
+ * and only the remaining fields (word type, forms, examples …) are filled in.
  */
 export async function suggestCard(
   nt: NoteType,
@@ -56,6 +64,7 @@ export async function suggestCard(
   other: string,
   ai: AiSettings,
   signal?: AbortSignal,
+  given = '',
 ): Promise<{ fields: Record<string, string>; source: FillSource } | null> {
   const t = text.trim();
   if (!t) return null;
@@ -66,24 +75,25 @@ export async function suggestCard(
       if (dictionary.status === 'ready') {
         const d = await dictDetails(t, lang, zhLang);
         if (d) {
+          if (given) d.meaning = given;
+          const userLang = d.lang.slice(0, 2) === lang.slice(0, 2) ? other : lang;
           // The dictionary has no example (or word type): the AI adds them, so every field is filled.
           if ((!d.examples.length || !d.pos) && aiReady(ai)) {
-            const userLang = d.lang.slice(0, 2) === lang.slice(0, 2) ? other : lang;
             const info = await aiWordInfo(ai, { word: d.word, lang: d.lang, userLang }, signal).catch(() => null);
             if (info) {
               if (!d.examples.length) d.examples = info.examples;
               if (!d.pos) d.pos = info.pos;
             }
           }
-          return { fields: cardFields(nt, d), source: 'dict' };
+          return { fields: await detailedFields(nt, d, userLang), source: 'dict' };
         }
       }
     }
     if (aiReady(ai)) {
       const info = await aiWordInfo(ai, { word: t, lang, userLang: other }, signal).catch(() => null);
-      if (info) return { fields: cardFields(nt, { word: t, lang, pron: info.pron, pos: info.pos, meaning: info.meaning, examples: info.examples, note: '' }), source: 'ai' };
+      if (info) return { fields: await detailedFields(nt, { word: t, lang, pron: info.pron, pos: info.pos, meaning: given || info.meaning, examples: info.examples, note: '', forms: info.forms }, other), source: 'ai' };
     }
-  } else if (aiReady(ai)) {
+  } else if (!given && aiReady(ai)) {
     // A sentence: its translation (with pinyin when it is Chinese).
     const tr = await aiTranslate(ai, t, lang, other, signal).catch(() => null);
     if (tr) {
@@ -94,7 +104,12 @@ export async function suggestCard(
       };
     }
   }
+  if (given) {
+    // Both sides typed by hand: at least the word type and forms.
+    if (!isSingleWord(t, lang)) return null;
+    return { fields: await detailedFields(nt, { word: t, lang, pron: '', pos: '', meaning: given, examples: [], note: '' }, other), source: 'dict' };
+  }
   const quick = await translateQuick(t, lang, other);
-  if (quick) return { fields: cardFields(nt, { word: t, lang, pron: '', pos: '', meaning: quick, examples: [], note: '' }), source: 'browser' };
+  if (quick) return { fields: await detailedFields(nt, { word: t, lang, pron: '', pos: '', meaning: quick, examples: [], note: '' }, other), source: 'browser' };
   return null;
 }

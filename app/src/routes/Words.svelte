@@ -15,7 +15,9 @@
   import { core } from '../lib/bridge';
   import type { TextRow, Word, WordStatus } from '../lib/bridge/types';
   import { COPY_FORMATS, copyText, formatWords } from '../lib/language/copy';
-  import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../lib/language/project';
+  import { languageNoteType, projectLangs, sameLang, STATUS_LABELS, toInput } from '../lib/language/project';
+  import { detailedFields } from '../lib/language/autofill';
+  import { loadDictionary } from '../lib/language/dictionary.svelte';
   import { canSpeak, speech, toggleSpeak } from '../lib/language/speech.svelte';
   import Square from '@lucide/svelte/icons/square';
   import { prefs, savePrefs } from '../lib/stores/prefs.svelte';
@@ -221,14 +223,17 @@
 
   let making = $state(false);
   async function makeCards(list: Word[]) {
-    if (!nt || making) return;
+    if (!nt || !p || making) return;
     making = true;
+    const langs = projectLangs(p.manifest);
+    // The dictionary adds plural, tenses … (without it the card is made from the saved word).
+    await loadDictionary({ langs: [langs.target, langs.user] }).catch(() => undefined);
     // Words that got a card meanwhile (e.g. a second click) are looked up fresh.
     const fresh = new Map(words.map((x) => [x.id, x]));
     let made = 0;
     for (const w of list.map((x) => fresh.get(x.id) ?? x).filter((x) => !x.noteId)) {
       try {
-        const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, w), tags: ['reader'], deck: p ? deckForNewNotes(p.projectId, p.decks) || null : null });
+        const res = await apply({ type: 'addNote', noteType: nt.id, fields: await detailedFields(nt, toInput(w), sameLang(w.lang, langs.target) ? langs.user : langs.target), tags: ['reader'], deck: p ? deckForNewNotes(p.projectId, p.decks) || null : null });
         await apply({ type: 'saveWord', ...toInput(w), noteId: res.ids[0], status: w.status || 'learn' });
         made++;
       } catch (e) {

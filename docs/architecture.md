@@ -91,7 +91,7 @@ On open, journal entries newer than the file are replayed with the same ids, and
 
 ## Performance
 
-Projects are loaded fully into memory (≈ 10–20 MB for 20 000 notes). Measured on a test project with 20 000 cards and 100 000 reviews: next card ≈ 1.3 ms, queue ≈ 1 ms, save ≈ 0.2 s, open ≈ 0.16 s. The whole app must stay under 850 KB (gzip; about 600 KB of it is the Rust core), checked in CI — raised from 800 KB in 0.6 for the dictionary, AI and reading-aloud features; the flag font and the dictionary load separately.
+Projects are loaded fully into memory (≈ 10–20 MB for 20 000 notes). Measured on a test project with 20 000 cards and 100 000 reviews: next card ≈ 1.3 ms, queue ≈ 1 ms, save ≈ 0.2 s, open ≈ 0.16 s. The whole app must stay under 900 KB (gzip; about 600 KB of it is the Rust core), checked in CI — raised from 800 KB in 0.6 for the dictionary, AI and reading-aloud features; the flag font and the dictionary load separately.
 
 ## Native shell (on hold)
 

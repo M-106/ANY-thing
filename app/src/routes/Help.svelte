@@ -20,6 +20,7 @@
           '<ol><li><strong>Create a project</strong> under <em>New project</em>. Choose <em>A language</em> (with reader and dictionary) or <em>Anything else</em> (classic front/back cards).</li><li><strong>Fill it.</strong> Language: open <em>Read</em>, paste a text and tap words. General: <em>Add cards</em> with a front and a back.</li><li><strong>Study a few minutes every day.</strong> <em>Study</em> shows the cards that are due. You say how well you knew each one, and ANY-thing plans when you see it again.</li></ol>',
           'Not sure where to save? Take <em>In this browser</em> — you can change it later.',
           '<strong>Many at once:</strong> <em>Many at once</em> (next to <em>Add word</em>) takes a whole list, one per line — like <em>Hund – 狗</em>, or tab-separated from Excel or Anki. In language projects you can type just the word: the meaning comes from the dictionary. Doubles are skipped, and one <em>Undo</em> takes the whole list back.',
+          '<strong>Word details:</strong> cards of a language project also show the word type and its forms: article, plural and genitive of nouns, the tenses of verbs, the comparison of adjectives and Chinese measure words. They are filled in by themselves and you can change them. For cards you already have, press <em>Add word details</em> on the project page.',
         ] },
         { id: 'language', title: 'Language projects: Read and Words', body: [
           '<strong>Read</strong> is your reading room: paste any text — an article, a chat message, song lyrics. Every word becomes tappable and shows its meaning, pronunciation (pinyin), word type and examples, and can be read aloud.',
@@ -82,6 +83,7 @@
           '<ol><li><strong>Projekt erstellen</strong> unter <em>Neues Projekt</em>. Wähle <em>Eine Sprache</em> (mit Lesen und Wörterbuch) oder <em>Etwas anderes</em> (klassische Karten mit Vorder- und Rückseite).</li><li><strong>Füllen.</strong> Sprache: Öffne <em>Lesen</em>, füge einen Text ein und tippe auf Wörter. Sonst: <em>Karten hinzufügen</em> mit Vorder- und Rückseite.</li><li><strong>Jeden Tag ein paar Minuten lernen.</strong> <em>Lernen</em> zeigt die fälligen Karten. Du sagst, wie gut du jede wusstest, und ANY-thing plant, wann sie wiederkommt.</li></ol>',
           'Unsicher, wo du speichern sollst? Nimm <em>In diesem Browser</em> – du kannst es später ändern.',
           '<strong>Viele auf einmal:</strong> <em>Mehrere auf einmal</em> (neben <em>Wort hinzufügen</em>) nimmt eine ganze Liste, eine Zeile pro Eintrag – z. B. <em>Hund – 狗</em> oder mit Tabs getrennt aus Excel oder Anki. In Sprachprojekten reicht das Wort allein: Die Bedeutung kommt aus dem Wörterbuch. Doppelte werden übersprungen, und ein <em>Rückgängig</em> nimmt die ganze Liste zurück.',
+          '<strong>Wortinfos:</strong> Karten in Sprachprojekten zeigen auch die Wortart und die Formen: Artikel, Mehrzahl und Genitiv bei Nomen, die Zeitformen bei Verben, die Steigerung bei Adjektiven und chinesische Zählwörter. Das wird automatisch eingetragen, und du kannst alles ändern. Für Karten, die du schon hast, drücke auf der Projektseite <em>Wortinfos ergänzen</em>.',
         ] },
         { id: 'language', title: 'Sprachprojekte: Lesen und Wörter', body: [
           '<strong>Lesen</strong> ist dein Leseraum: Füge irgendeinen Text ein – einen Artikel, eine Chatnachricht, einen Songtext. Jedes Wort wird antippbar und zeigt Bedeutung, Aussprache (Pinyin), Wortart und Beispiele und kann vorgelesen werden.',
@@ -144,6 +146,7 @@
           '<ol><li>在<em>新建项目</em>中<strong>创建项目</strong>。选择<em>一门语言</em>（带阅读和词典）或<em>其他内容</em>（经典的正反面卡片）。</li><li><strong>添加内容。</strong>语言项目：打开<em>阅读</em>，粘贴文本并点击词语。其他项目：<em>添加卡片</em>，填写正面和背面。</li><li><strong>每天学习几分钟。</strong><em>学习</em>会显示待复习的卡片。你告诉应用自己记得多好，ANY-thing 会安排下次复习的时间。</li></ol>',
           '不确定保存在哪里？选<em>保存在此浏览器</em>就好——之后可以更改。',
           '<strong>批量添加：</strong><em>批量添加</em>（在<em>添加词语</em>旁边）可以一次输入整个列表，每行一条——例如 <em>Hund – 狗</em>，或从 Excel、Anki 复制的制表符分隔列表。在语言项目中只写词语即可，释义会从词典补全。重复的会被跳过，一次<em>撤销</em>就能撤回整个列表。',
+          '<strong>词语信息：</strong>语言项目的卡片还会显示词性和词形：名词的冠词、复数和第二格，动词的时态，形容词的比较级，以及汉语量词。这些会自动填写，你可以随意修改。已有的卡片，请在项目页面点<em>补充词语信息</em>。',
         ] },
         { id: 'language', title: '语言项目：阅读和词语', body: [
           '<strong>阅读</strong>是你的阅读室：粘贴任何文本——文章、聊天消息、歌词。每个词都可以点击，显示释义、发音（拼音）、词性和例句，还可以朗读。',

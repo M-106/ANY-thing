@@ -26,6 +26,8 @@ test('picture tool: files are read exactly (CSV, subtitles)', async ({ page }) =
   const errors = trackErrors(page);
   await createProject(page, 'Dateien', 'language');
   await page.goto(`./#/p/${projectId(page)}/scan`);
+  // The screen loads on demand: paste once it is there.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Pictures & documents/);
   await page.evaluate(() => {
     const dt = new DataTransfer();
     dt.items.add(new File(['Hund;狗\nKatze;猫\n'], 'liste.csv', { type: 'text/csv' }));

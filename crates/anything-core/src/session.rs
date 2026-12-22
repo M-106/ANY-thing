@@ -95,6 +95,11 @@ pub enum Command {
         #[serde(default)]
         deck: Option<String>,
     },
+    /// Sets some fields of several notes in one step (word details); all or nothing.
+    /// Other fields and the tags stay as they are.
+    FillNotes {
+        notes: Vec<FilledNote>,
+    },
     UpdateNote {
         id: String,
         fields: BTreeMap<String, String>,
@@ -305,8 +310,20 @@ pub struct NewNote {
     pub tags: Vec<String>,
 }
 
+/// One note of [`Command::FillNotes`]: the fields to set.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilledNote {
+    pub id: String,
+    pub fields: BTreeMap<String, String>,
+}
+
 #[derive(Clone, Debug)]
 enum Undo {
+    FillNotes {
+        notes: Vec<Note>,
+        added_cards: Vec<String>,
+    },
     Answer {
         card: Card,
         review_id: String,
@@ -737,6 +754,7 @@ impl ProjectSession {
                 deck,
             } => self.add_note(&note_type, &fields, &tags, deck.as_deref(), now),
             Command::AddNotes { notes, deck } => self.add_notes(&notes, deck.as_deref(), now),
+            Command::FillNotes { notes } => self.fill_notes(&notes, now),
             Command::UpdateNote { id, fields, tags } => self.update_note(&id, &fields, &tags, now),
             Command::DeleteNote { id } => self.delete_note(&id, now),
             Command::UpdateMeta {
@@ -1181,6 +1199,49 @@ impl ProjectSession {
         self.project.notes.push(note);
         Ok(Applied {
             ids,
+            ..Applied::default()
+        })
+    }
+
+    fn fill_notes(&mut self, list: &[FilledNote], now: i64) -> Result<Applied, SessionError> {
+        let mut updates = Vec::with_capacity(list.len());
+        for f in list {
+            let note = self
+                .project
+                .note(&f.id)
+                .ok_or_else(|| not_found("note", &f.id))?;
+            let mut fields = note.fields.clone();
+            fields.extend(f.fields.clone());
+            let nt = self.note_type_of(&note.note_type)?;
+            if Self::templates_with_content(nt, &Self::clean_fields(nt, &fields)).is_empty() {
+                return Err(SessionError::Invalid(
+                    "The first field cannot be empty.".into(),
+                ));
+            }
+            updates.push((f.id.clone(), fields, note.tags.clone()));
+        }
+        let mut notes = Vec::with_capacity(updates.len());
+        let mut added_cards = Vec::new();
+        for (id, fields, tags) in updates {
+            self.update_note(&id, &fields, &tags, now)?;
+            // One undo step for the whole list instead of one per note.
+            if let Some(Undo::UpdateNote {
+                note,
+                added_cards: a,
+            }) = self.undo.pop()
+            {
+                notes.push(note);
+                added_cards.extend(a);
+            }
+        }
+        // The first state of a note wins when it is listed twice.
+        notes.reverse();
+        self.push_undo(Undo::FillNotes {
+            notes,
+            added_cards: added_cards.clone(),
+        });
+        Ok(Applied {
+            ids: added_cards,
             ..Applied::default()
         })
     }
@@ -1649,6 +1710,13 @@ impl ProjectSession {
                 self.project
                     .cards
                     .retain(|c| !ids.contains(c.note.as_str()));
+            }
+            Undo::FillNotes { notes, added_cards } => {
+                self.project.cards.retain(|c| !added_cards.contains(&c.id));
+                for mut note in notes {
+                    note.m = self.hlc.tick(now);
+                    self.replace_note(note);
+                }
             }
             Undo::UpdateNote {
                 mut note,
@@ -2347,6 +2415,46 @@ mod tests {
         assert!(s.undo(NOW + 3 * MINUTE));
         assert!(s.project().notes.is_empty() && s.project().cards.is_empty());
         assert!(!s.undo(NOW));
+    }
+
+    #[test]
+    fn fill_notes_sets_fields_and_is_one_undo_step() {
+        let mut s = session();
+        let a = add_word(&mut s, "Hund", "狗", "gǒu").ids[0].clone();
+        let b = add_word(&mut s, "Haus", "房子", "").ids[0].clone();
+        let fill = |id: &str, text: &str| FilledNote {
+            id: id.into(),
+            fields: BTreeMap::from([("f_expl".to_string(), text.to_string())]),
+        };
+        // All or nothing: an unknown note changes nothing.
+        let bad = Command::FillNotes {
+            notes: vec![fill(&a, "x"), fill("missing", "y")],
+        };
+        assert!(s.apply(bad, NOW).is_err());
+        assert_ne!(
+            s.project()
+                .note(&a)
+                .unwrap()
+                .fields
+                .get("f_expl")
+                .map(String::as_str),
+            Some("x")
+        );
+
+        let cmd = Command::FillNotes {
+            notes: vec![fill(&a, "Mehrzahl: die Hunde<br>x"), fill(&b, "Nomen")],
+        };
+        s.apply(cmd, NOW + 1).unwrap();
+        let n = s.project().note(&a).unwrap();
+        assert_eq!(n.fields["f_expl"], "Mehrzahl: die Hunde<br>x");
+        assert_eq!(n.fields["f_trans"], "狗");
+        assert_eq!(s.project().cards.len(), 4);
+        assert!(s.undo(NOW + 2));
+        for id in [&a, &b] {
+            let n = s.project().note(id).unwrap();
+            assert!(n.fields.get("f_expl").is_none_or(String::is_empty));
+        }
+        assert_eq!(s.project().notes.len(), 2);
     }
 
     #[test]

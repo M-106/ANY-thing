@@ -41,7 +41,7 @@ Generated and downloaded folders are ignored by git: `target/`, `node_modules/`,
 | Scale | `tests/scale.rs` (ignored by default) | timings on a 20 000-card project |
 | Web units | Vitest | router, formatting, language helpers (segmentation, copy formats) |
 | Browser | Playwright (`app/e2e/`, against `vite preview`) | general and language flows, decks, odd texts, offline start, language switch, storage overview, help, licence page, broken links |
-| Budget | `scripts/size-check.mjs` | all app files ≤ 850 KB gzip (flag font, dictionary and licence text excluded) |
+| Budget | `scripts/size-check.mjs` | all app files ≤ 900 KB gzip (flag font, dictionary and licence text excluded) |
 
 Playwright uses the installed **Microsoft Edge** locally (`PW_CHANNEL=chrome` for Chrome) and Chromium in CI. Stop a running `pnpm preview` before `pnpm e2e` — they share port 4173.
 

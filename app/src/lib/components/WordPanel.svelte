@@ -20,13 +20,15 @@
   import { aiReady, explain, loadAi, type Explanation } from '../language/ai';
   import { copyText, formatWords } from '../language/copy';
   import { germanKeys, isWordType, summarize, type Lookup } from '../language/dict';
-  import { PERSONS, tenses, verbLine, verbOf } from '../language/german';
+  import { PERSONS, tenses, verbOf } from '../language/german';
   import { ARTICLE } from '../language/dict';
   import { posName, posText } from '../language/wordtype';
   import { coversPair, dictionary, dictPercent, loadDictionary, lookup } from '../language/dictionary.svelte';
+  import { wordDetails } from '../language/wordforms';
   import { aiWordInfo, translateQuick, type WordInfo } from '../language/wordinfo';
   import { untrack } from 'svelte';
-  import { cardFields, languageNoteType, STATUS_LABELS, toInput } from '../language/project';
+  import { detailedFields } from '../language/autofill';
+  import { languageNoteType, STATUS_LABELS, toInput } from '../language/project';
   import { germanForms, isChinese } from '../language/segment';
   import type { Entry } from '../language/dict';
   import { canSpeak, speech, stopSpeaking, toggleSpeak } from '../language/speech.svelte';
@@ -316,9 +318,18 @@
 
   // German nouns: article, genitive and plural (German Wiktionary data).
   const noun = $derived(zh || !/^de/i.test(lang) ? null : (result?.noun ?? null));
-  const nounLine = $derived(
-    noun ? [`${ARTICLE[noun.gender]} ${noun.lemma}`, noun.genitive ? `${noun.gender === 'f' ? 'der' : 'des'} ${noun.genitive}` : '', noun.plural && noun.plural !== '—' ? `die ${noun.plural}` : ''].filter(Boolean).join(', ') : '',
-  );
+  /** Comparison of adjectives, measure words, English forms: what the boxes above do not show. */
+  let extra = $state<string[]>([]);
+  $effect(() => {
+    const w = word;
+    const r = result;
+    extra = [];
+    if (!r?.entries.length || verb || noun) return;
+    const s = summarize(r, lang);
+    void wordDetails({ word: w, lang, other: userLang, meaning: s.meaning, pos: s.pos }).then((d) => {
+      if (w === word) extra = d.forms;
+    });
+  });
   const conj = $derived(verb ? tenses(verb) : null);
   let tense = $state(0);
 
@@ -400,7 +411,7 @@
       }
       if (needInfo) await infoRun;
       const w = base();
-      const res = await apply({ type: 'addNote', noteType: nt.id, fields: cardFields(nt, { ...w, note }, verb ? verbLine(verb) : nounLine), tags: ['reader'], deck: (deck && p.decks.some((d) => d.id === deck) ? deck : deckForNewNotes(p.projectId, p.decks)) || null });
+      const res = await apply({ type: 'addNote', noteType: nt.id, fields: await detailedFields(nt, { ...w, note, forms: needInfo ? (info?.forms ?? []) : [] }, userLang), tags: ['reader'], deck: (deck && p.decks.some((d) => d.id === deck) ? deck : deckForNewNotes(p.projectId, p.decks)) || null });
       await save({ noteId: res.ids[0], status: w.status || 'learn', note }, m.t.cardCreated);
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
@@ -495,6 +506,7 @@
       <div><dt>{m.t.nPl}</dt><dd lang="de">{noun.plural && noun.plural !== '—' ? `die ${noun.plural}` : m.t.noPlural}</dd></div>
     </dl>
   {/if}
+  {#if extra.length}<div class="extra small">{#each extra as l (l)}<div>{l}</div>{/each}</div>{/if}
 
   <div class="status" role="group" aria-label={m.t.markWord}>
     <button type="button" class="st learn" class:on={status === 'learn'} aria-pressed={status === 'learn'} onclick={() => setStatus('learn')}><Bookmark size={16} /> {STATUS_LABELS.learn}</button>
@@ -638,6 +650,7 @@
   .note { display: flex; flex-direction: column; gap: 4px; font-size: .8125rem; }
   .note summary { cursor: pointer; color: var(--text-muted); font-weight: 550; padding: 2px 0; }
   .note textarea { width: 100%; margin-top: 4px; }
+  .extra { background: var(--surface-2); border-radius: var(--radius-m); padding: var(--space-2) var(--space-3); line-height: 1.6; }
   .verb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--surface-2); }
   .verb dt { font-size: .6875rem; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
   .verb dd { margin: 0; font-weight: 600; }

@@ -19,6 +19,10 @@ export interface DictData {
   e: RawEntry[];
   /** Wiktionary translations of German or English words: [word, [zh, weight 0–100, …]], best first. */
   t?: [string, (string | number)[]][];
+  /** Word types of those words: { V: [verbs], Adj: [...] }. */
+  k?: Record<string, string[]>;
+  /** Chinese measure words: [noun, "只 zhī, 条 tiáo"]. */
+  m?: [string, string][];
 }
 
 export interface Sense { text: string; pos: string[]; examples: { zh: string; de: string }[] }
@@ -45,6 +49,10 @@ export interface Lookup {
   parts: { word: string; entries: Entry[] }[];
   /** A German noun: its gender, plural and genitive. */
   noun?: Noun | null;
+  /** Word types of a German or English word (codes as in POS_LABELS). */
+  kinds?: string[];
+  /** Measure words of a Chinese noun. */
+  measure?: string;
 }
 
 /** HanDeDict word types → short English labels; other codes are subject tags. */
@@ -127,6 +135,8 @@ export class Dictionary {
   private readonly nounForms = new Map<string, string>();
   private maxLen = 1;
   private readonly links = new Map<string, (string | number)[]>();
+  private readonly kinds = new Map<string, string[]>();
+  private readonly measures: Map<string, string>;
 
   /** Language of the meanings (German or English). */
   readonly gloss: 'de' | 'en';
@@ -138,6 +148,8 @@ export class Dictionary {
     this.sources = data.sources;
     this.size = 0;
     for (const [w, list] of data.t ?? []) this.links.set(w, list);
+    this.measures = new Map(data.m ?? []);
+    for (const [code, words] of Object.entries(data.k ?? {})) for (const w of words) this.kinds.set(w, [...(this.kinds.get(w) ?? []), code]);
     this.addEntries(data.e);
   }
 
@@ -324,10 +336,10 @@ export class Dictionary {
         entries.length || [...word].length < 2
           ? []
           : [...word].map((ch) => ({ word: ch, entries: this.zh(ch).slice(0, 2) }));
-      return { query: word, found: entries.length ? word : '', entries, parts };
+      return { query: word, found: entries.length ? word : '', entries, parts, measure: this.measures.get(word) };
     }
     const { found, entries } = this.de(word);
-    return { query: word, found, entries, parts: [], noun: this.gloss === 'de' ? this.noun(word) : null };
+    return { query: word, found, entries, parts: [], noun: this.gloss === 'de' ? this.noun(word) : null, kinds: this.kinds.get(word) ?? this.kinds.get(found) ?? [] };
   }
 
   tokenize(text: string, lang: string): Token[] {

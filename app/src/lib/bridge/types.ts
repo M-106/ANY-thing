@@ -138,6 +138,7 @@ export interface AnswerCheck {
 
 export interface NoteRow {
   id: string;
+  /** Name of the note type, not its id. */
   noteType: string;
   sortText: string;
   secondText: string;
@@ -163,6 +164,7 @@ export interface ProjectMeta {
 export type Command =
   | { type: 'addNote'; noteType: string; fields: Record<string, string>; tags: string[]; deck?: string | null }
   | { type: 'addNotes'; notes: { noteType: string; fields: Record<string, string>; tags: string[] }[]; deck?: string | null }
+  | { type: 'fillNotes'; notes: { id: string; fields: Record<string, string> }[] }
   | { type: 'updateNote'; id: string; fields: Record<string, string>; tags: string[] }
   | { type: 'deleteNote'; id: string }
   | { type: 'updateMeta'; name?: string; description?: string; icon?: string; color?: string }

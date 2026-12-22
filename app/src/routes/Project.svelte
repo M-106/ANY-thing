@@ -32,7 +32,10 @@
   import { errorMessage, toast } from '../lib/stores/toast.svelte';
   import { messages } from '../lib/i18n/i18n.svelte';
   import { coversPair, dictionary, dictPercent, loadDictionary } from '../lib/language/dictionary.svelte';
-  import { projectLangs } from '../lib/language/project';
+  import { languageNoteType, projectLangs } from '../lib/language/project';
+  import { detailsForCard, mergeDetails } from '../lib/language/wordforms';
+  import { textToHtml } from '../lib/util/format';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
 
   const m = messages({
     en: {
@@ -117,6 +120,8 @@
       noMatch: (f: string) => `Nothing matches "${f}".`,
       studying: (names: string) => `Studying: ${names}`,
       noDeck: 'No deck',
+      details: 'Add word details', detailsBusy: (n: number, all: number) => `Adding word details… ${n} of ${all}`,
+      detailsDone: (n: number) => (n === 0 ? 'Nothing to add: every known word already has its details.' : n === 1 ? 'Word details added to 1 word' : `Word details added to ${n} words`),
       moveMode: 'Move to a deck', picked: (n: number) => (n === 1 ? '1 selected' : `${n} selected`), pickAll: 'Select all', moveTo: 'Move to', moveBtn: 'Move', pick: (t: string) => `Select "${t}"`,
       moved: (n: number, d: string) => (n === 1 ? `1 note moved to "${d}"` : `${n} notes moved to "${d}"`),
       noNotes: 'Nothing here yet. Each word becomes cards in both directions; a flashcard has a question and an answer.',
@@ -203,6 +208,8 @@
       noMatch: (f) => `Nichts passt zu „${f}“.`,
       studying: (names) => `Du lernst: ${names}`,
       noDeck: 'Ohne Stapel',
+      details: 'Wortinfos ergänzen', detailsBusy: (n, all) => `Wortinfos werden ergänzt … ${n} von ${all}`,
+      detailsDone: (n) => (n === 0 ? 'Nichts zu ergänzen: Alle bekannten Wörter haben schon Wortinfos.' : n === 1 ? 'Wortinfos bei 1 Wort ergänzt' : `Wortinfos bei ${n} Wörtern ergänzt`),
       moveMode: 'In Stapel verschieben', picked: (n) => `${n} ausgewählt`, pickAll: 'Alle auswählen', moveTo: 'Verschieben nach', moveBtn: 'Verschieben', pick: (t) => `„${t}“ auswählen`,
       moved: (n, d) => (n === 1 ? `1 Notiz nach „${d}“ verschoben` : `${n} Notizen nach „${d}“ verschoben`),
       noNotes: 'Noch nichts da. Aus jedem Wort werden Karten in beide Richtungen; eine Karteikarte hat eine Frage und eine Antwort.',
@@ -289,6 +296,8 @@
       noMatch: (f) => `没有符合“${f}”的内容。`,
       studying: (names) => `正在学习：${names}`,
       noDeck: '未分组',
+      details: '补充词语信息', detailsBusy: (n, all) => `正在补充词语信息… ${n}/${all}`,
+      detailsDone: (n) => (n === 0 ? '没有可补充的内容：已知的词语都有信息了。' : `已为 ${n} 个词语补充信息`),
       moveMode: '移到卡组', picked: (n) => `已选 ${n} 条`, pickAll: '全选', moveTo: '移到', moveBtn: '移动', pick: (t) => `选择“${t}”`,
       moved: (n, d) => `已将 ${n} 条笔记移到“${d}”`,
       noNotes: '这里还没有内容。每个词语会生成双向卡片；一张抽认卡有问题和答案。',
@@ -404,6 +413,12 @@
     }
   }
 
+  const hasDict = $derived.by(() => {
+    if (!p || !language || !languageNoteType(p.noteTypes)) return false;
+    const l = projectLangs(p.manifest);
+    return coversPair(l.target, l.user);
+  });
+
   function togglePick(noteId: string) {
     picked = picked.includes(noteId) ? picked.filter((x) => x !== noteId) : [...picked, noteId];
   }
@@ -422,6 +437,37 @@
       stopPicking();
     } catch (err) {
       toast(errorMessage(err), { kind: 'error' });
+    }
+  }
+
+  // Word type, plural, tenses … for cards made before this was filled in automatically.
+  let detailing = $state<{ done: number; total: number } | null>(null);
+  async function addDetails() {
+    if (!p || detailing) return;
+    const h = p.handle;
+    const langs = projectLangs(p.manifest);
+    const nt = languageNoteType(p.noteTypes);
+    if (!nt) return;
+    detailing = { done: 0, total: 0 };
+    try {
+      await loadDictionary({ langs: [langs.target, langs.user], retry: true });
+      if (dictionary.status !== 'ready') throw new Error(m.t.dictFailed);
+      const ids = picking && picked.length ? $state.snapshot(picked) : (await core.notes(h, '', 100_000, null)).map((n) => n.id);
+      const fill: { id: string; fields: Record<string, string> }[] = [];
+      for (const [i, noteId] of ids.entries()) {
+        if (i % 20 === 0) detailing = { done: i, total: ids.length };
+        const n = await core.note(h, noteId);
+        const d = n.type === nt.id ? await detailsForCard(nt, n.fields, langs) : null;
+        if (d) fill.push({ id: noteId, fields: { f_expl: textToHtml(mergeDetails(d, n.fields.f_expl).join('\n')) } });
+      }
+      // The user may have opened another project meanwhile.
+      if (current.p?.handle !== h) return;
+      if (fill.length) await apply({ type: 'fillNotes', notes: fill });
+      toast(m.t.detailsDone(fill.length), fill.length ? { kind: 'success', action: { label: m.t.undo, run: () => void undo() } } : {});
+    } catch (err) {
+      toast(errorMessage(err), { kind: 'error' });
+    } finally {
+      detailing = null;
     }
   }
 
@@ -569,9 +615,10 @@
           <Button variant="primary" size="s" href="#/p/{id}/add"><Plus size={16} /> {language ? m.t.addWord : m.t.addCard}</Button>
         </div>
       </div>
-      {#if p.decks.length && notes.length && !p.readOnly}
+      {#if notes.length && !p.readOnly && (p.decks.length || hasDict)}
         <div class="move-row">
-          <Button variant="ghost" size="s" aria-pressed={picking} onclick={() => (picking ? stopPicking() : (picking = true))}><Layers size={16} /> {picking ? m.t.cancel : m.t.moveMode}</Button>
+          {#if hasDict}<Button variant="ghost" size="s" disabled={!!detailing} onclick={addDetails}><Sparkles size={16} /> {detailing ? m.t.detailsBusy(detailing.done, detailing.total) : m.t.details}</Button>{/if}
+          {#if p.decks.length}<Button variant="ghost" size="s" aria-pressed={picking} onclick={() => (picking ? stopPicking() : (picking = true))}><Layers size={16} /> {picking ? m.t.cancel : m.t.moveMode}</Button>{/if}
         </div>
       {/if}
       {#if picking}
@@ -724,7 +771,7 @@
   .tags { display: flex; gap: 4px; }
   .tag { font-size: .6875rem; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--project) 12%, transparent); color: var(--text-muted); }
   .tag.deck { color: var(--text); font-weight: 550; }
-  .move-row { margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
+  .move-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0 var(--space-3); }
   .mode-head { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
   .mode-head.read { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid color-mix(in srgb, var(--project) 25%, var(--border)); }
   .mode-head h2 { margin: 0; font-size: 1.25rem; }

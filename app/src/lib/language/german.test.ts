@@ -1,6 +1,6 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 import { describe, expect, it } from 'vitest';
-import { infinitiveOf, regularCandidates, tenses, verbForms, verbLine, verbOf } from './german';
+import { comparison, imperative, infinitiveOf, regularCandidates, tenses, verbForms, verbLine, verbOf } from './german';
 import { germanForms } from './segment';
 import { Dictionary } from './dict';
 
@@ -12,6 +12,36 @@ describe('German verb forms', () => {
     expect(verbForms('reisen')).toMatchObject({ past: 'reiste', participle: 'gereist', aux: 'sein' });
     expect(verbForms('verstehen')).toMatchObject({ past: 'verstand', participle: 'verstanden', aux: 'haben' });
     expect(verbForms('anerkennen')).toMatchObject({ past: 'erkannte an', participle: 'anerkannt' });
+  });
+
+  it('prefixes: attached, separated, or only looking like one', () => {
+    const f = (v: string) => { const x = verbForms(v)!; return `${x.past}, ${x.aux} ${x.participle}`; };
+    expect(f('meinen')).toBe('meinte, haben gemeint');
+    expect(f('rechnen')).toBe('rechnete, haben gerechnet');
+    expect(f('unterschreiben')).toBe('unterschrieb, haben unterschrieben');
+    expect(f('übersetzen')).toBe('übersetzte, haben übersetzt');
+    expect(f('wiederholen')).toBe('wiederholte, haben wiederholt');
+    expect(f('vorbereiten')).toBe('bereitete vor, haben vorbereitet');
+    expect(f('umarmen')).toBe('umarmte, haben umarmt');
+    expect(f('untergehen')).toBe('ging unter, sein untergegangen');
+    expect(f('kennenlernen')).toBe('lernte kennen, haben kennengelernt');
+    expect(f('teilnehmen')).toBe('nahm teil, haben teilgenommen');
+    expect(f('einatmen')).toBe('atmete ein, haben eingeatmet');
+    expect(f('missverstehen')).toBe('missverstand, haben missverstanden');
+    expect(f('bekommen')).toBe('bekam, haben bekommen');
+    expect(f('beten')).toBe('betete, haben gebetet');
+    expect(f('reinigen')).toBe('reinigte, haben gereinigt');
+    expect(f('aufhängen')).toBe('hängte auf, haben aufgehängt');
+  });
+
+  it('commands and comparison', () => {
+    expect(imperative(verbForms('geben')!)).toEqual(['gib!', 'gebt!', 'geben Sie!']);
+    expect(imperative(verbForms('fahren')!)?.[0]).toBe('fahr!');
+    expect(imperative(verbForms('anfangen')!)).toEqual(['fang an!', 'fangt an!', 'fangen Sie an!']);
+    expect(imperative(verbForms('können')!)).toBeNull();
+    expect(comparison('groß')).toEqual({ more: 'größer', most: 'am größten' });
+    expect(comparison('teuer')).toEqual({ more: 'teurer', most: 'am teuersten' });
+    expect(comparison('tot')).toBeNull();
   });
 
   it('builds regular forms', () => {

@@ -37,7 +37,16 @@ const IRREGULAR: Record<string, [string, string, 'h' | 's']> = Object.fromEntrie
   |vergessen vergaß vergessen h|verlieren verlor verloren h|verschwinden verschwand verschwunden s|wachsen wuchs gewachsen s
   |waschen wusch gewaschen h|weisen wies gewiesen h|werben warb geworben h|werden wurde geworden s
   |werfen warf geworfen h|wiegen wog gewogen h|wissen wusste gewusst h|wollen wollte gewollt h
-  |ziehen zog gezogen h|zwingen zwang gezwungen h`
+  |ziehen zog gezogen h|zwingen zwang gezwungen h|bergen barg geborgen h|dringen drang gedrungen s
+  |spinnen spann gesponnen h|schlingen schlang geschlungen h|gebären gebar geboren h|genesen genas genesen s
+  |weichen wich gewichen s|ringen rang gerungen h|schwinden schwand geschwunden s|fechten focht gefochten h
+  |flechten flocht geflochten h|schreiten schritt geschritten s|sinnen sann gesonnen h|verzeihen verzieh verziehen h
+  |gedeihen gedieh gediehen s|preisen pries gepriesen h|schmeißen schmiss geschmissen h|schleifen schliff geschliffen h
+  |trügen trog getrogen h|winden wand gewunden h|schwellen schwoll geschwollen s|bersten barst geborsten s
+  |saufen soff gesoffen h|schwingen schwang geschwungen h|scheißen schiss geschissen h|kneifen kniff gekniffen h
+  |hauen haute gehauen h|schelten schalt gescholten h|spalten spaltete gespalten h|mahlen mahlte gemahlen h
+  |salzen salzte gesalzen h|erschrecken erschrak erschrocken s|erlöschen erlosch erloschen s|scheren schor geschoren h
+  |wringen wrang gewrungen h`
     .split('|')
     .map((l) => l.trim().split(/\s+/))
     .map(([inf, praet, part, aux]) => [inf!, [praet!, part!, aux as 'h' | 's']]),
@@ -59,20 +68,45 @@ const PRESENT: Record<string, string> = {
 };
 
 /** Separable prefixes (aufstehen → stand auf, aufgestanden), longest first. */
-const SEPARABLE = ['zusammen', 'zurück', 'weiter', 'wieder', 'heraus', 'herein', 'hinaus', 'vorbei', 'fest', 'fort', 'nach', 'auf', 'aus', 'bei', 'ein', 'her', 'hin', 'los', 'mit', 'vor', 'weg', 'ab', 'an', 'um', 'zu', 'da'];
+const SEPARABLE = (
+  'auseinander gegenüber zusammen entgegen spazieren herunter hinunter zurecht überein hervor herauf herein heraus herbei heran herum ' +
+  'hinein hinaus hinauf hinweg hinzu zurück weiter wieder vorbei voraus vorher voran vorüber kennen fertig bekannt kaputt bereit runter ' +
+  'rüber davon dabei daran dazu statt sicher stand preis klar krank wahr fern frei groß dicht hoch still heim teil fest fort nach ' +
+  'raus rein rauf ran rum da fremd durch auf aus bei ein dar her hin los mit vor weg tot gut ab an um zu'
+).split(' ').sort((a, b) => b.length - a.length);
 /** Prefixes that stay attached and take no ge- (verstehen → verstand, verstanden). */
-const INSEPARABLE = ['miss', 'emp', 'ent', 'zer', 'be', 'er', 'ge', 'ver'];
+const INSEPARABLE = ['hinter', 'unter', 'wider', 'über', 'miss', 'emp', 'ent', 'zer', 'ver', 'be', 'er', 'ge'];
 
-/** Common regular verbs that take separable prefixes (einkaufen, aufhören, vorstellen …). */
-const REGULAR_ROOTS = new Set(
-  'stellen machen hören kaufen räumen holen legen füllen passen suchen wachen zahlen bauen packen probieren schalten teilen richten kochen lernen setzen zeigen sagen fragen melden bilden arbeiten reisen wandern ändern drücken hängen putzen ziehen schauen steigen wählen fassen leben laden lachen spielen tauschen wecken'.split(' '),
+/** Prefixes that can be both: here they stay attached (wiederholen, umarmen, vollenden) … */
+const ATTACHED: Record<string, string> = {
+  wiederholen: 'wieder', vollenden: 'voll', vollbringen: 'voll', vollziehen: 'voll', vollstrecken: 'voll', offenbaren: 'offen',
+  ...Object.fromEntries('umarmen umgeben umfassen umzingeln umkreisen umklammern umhüllen umrunden umschließen umwerben'.split(' ').map((v) => [v, 'um'])),
+  ...Object.fromEntries('durchsuchen durchqueren durchschauen durchbohren durchleben durchkreuzen durchlöchern durchdringen durchforsten'.split(' ').map((v) => [v, 'durch'])),
+};
+/** … and here they are separated (untergehen → ging unter). */
+const DETACHED: Record<string, string> = {
+  ...Object.fromEntries('untergehen unterbringen unterkommen untertauchen unterkriegen unterordnen'.split(' ').map((v) => [v, 'unter'])),
+  überkochen: 'über', widerspiegeln: 'wider',
+};
+/** Verbs that only look as if they had a prefix (antworten, danken, ernten, beichten). */
+const SIMPLE = new Set(
+  ('antworten angeln ankern einigen hindern hinken herrschen losen zucken zupfen zuckern zurren reinigen rauschen rumpeln festigen teilen ' +
+   'beichten beißen beugen beulen bellen bessern betteln beizen ernten erben erden geizen geigen gellen zerren entern missen freien ' +
+   'mitteln wegen klären standen heimen sichern fertigen stillen hocken nachten totschen anden ranken guten einen umen rauchen raufen reinen beuten dauern dampfen dämmern dämpfen beten geben gehen gelten gären gerben').split(' '),
 );
+/** A regular root although a strong verb hides in it (begleiten is not be- + gleiten). */
+const REGULAR_ANYWAY = /(begleiten|bereiten|bescheren|beantragen|beauftragen|veranlassen|beherbergen|handhaben)$/;
 
-/** Verbs whose perfect takes "sein" although their root does not (aufstehen, einschlafen),
+/** Verbs whose perfect takes "sein" although their root does not (aufstehen, einschlafen, eintreffen),
  *  and regular verbs of movement or change (reisen, passieren). */
 const WITH_SEIN = new Set(
-  'aufstehen einschlafen aufwachen aufwachsen eintreten auftreten umziehen ausziehen einziehen umsteigen zurückkehren reisen wandern passieren begegnen folgen landen klettern joggen rennen'.split(' '),
+  ('aufstehen auferstehen entstehen einschlafen aufwachen erwachen aufwachsen eintreten auftreten beitreten zurücktreten vortreten umziehen einziehen ' +
+   'erscheinen ertrinken erfrieren ersticken verhungern verbluten eintreffen zusammenbrechen ausbrechen einbrechen aufbrechen abhauen ' +
+   'umkehren zurückkehren heimkehren reisen wandern passieren begegnen folgen erfolgen landen klettern joggen scheitern platzen explodieren ' +
+   'stürzen stolpern rutschen flüchten marschieren schrumpfen eilen kentern verwelken umkippen ausrasten durchdrehen widerfahren verreisen').split(' '),
 );
+/** Attached prefixes make verbs of movement transitive: hat bekommen, hat erfahren, hat gefallen. */
+const MAKES_HABEN = new Set(['be', 'er', 'ge', 'miss', 'über', 'unter', 'hinter', 'um', 'durch']);
 
 export interface VerbForms {
   infinitive: string;
@@ -86,27 +120,60 @@ export interface VerbForms {
   prefix?: string;
 }
 
-const isInfinitive = (w: string) => /^[a-zäöüß]{3,}(en|ern|eln)$/.test(w) || w === 'tun' || w === 'sein';
+const isInfinitive = (w: string) => /^[a-zäöüß]{2,}(en|ern|eln)$/.test(w) || /^([a-zäöü]{2,})?tun$/.test(w) || w === 'sein';
 
-function regular(inf: string, insep: boolean): Omit<VerbForms, 'infinitive'> {
+/** Endings need an extra e: arbeit-ete, red-ete, rechn-ete, atm-ete — but lern-te, mein-te, film-te. */
+const needsE = (stem: string) => /[td]$/.test(stem) || /(ch|[bdfgkpstz])[mn]$/.test(stem);
+
+type Parts = Omit<VerbForms, 'infinitive'>;
+
+function regular(inf: string, attached: boolean): Parts {
   const stem = /(ern|eln)$/.test(inf) ? inf.slice(0, -1) : inf.slice(0, -2);
-  // arbeitete, redete, atmete, öffnete — but lernte, wohnte, filmte.
-  const e = /[td]$/.test(stem) || /[^lrmnh][mn]$/.test(stem) ? 'e' : '';
-  const ge = insep || inf.endsWith('ieren') ? '' : 'ge';
+  const e = needsE(stem) ? 'e' : '';
+  const ge = attached || /[aeiouyäöü].*ieren$/.test(inf) ? '' : 'ge';
   return { past: `${stem}${e}te`, participle: `${ge}${stem}${e}t`, aux: 'haben' };
 }
 
-function base(inf: string): Omit<VerbForms, 'infinitive'> | null {
+/** The attached prefix of a verb (ver-stehen, über-setzen), or ''. */
+function attachedPrefix(inf: string): string {
+  if (ATTACHED[inf]) return ATTACHED[inf];
+  if (SIMPLE.has(inf)) return '';
+  return INSEPARABLE.find((p) => inf.startsWith(p) && inf.length - p.length >= 4 && !/^([bcdfgklmnprst])\1/.test(inf.slice(p.length))) ?? '';
+}
+
+function base(inf: string): Parts | null {
   const hit = IRREGULAR[inf];
   if (hit) return { past: hit[0], participle: hit[1], aux: hit[2] === 's' ? 'sein' : 'haben' };
-  for (const pre of INSEPARABLE) {
+  const pre = attachedPrefix(inf) || (INSEPARABLE.find((p) => inf.startsWith(p) && !!IRREGULAR[inf.slice(p.length)]) ?? '');
+  if (pre && !REGULAR_ANYWAY.test(inf)) {
     const rest = inf.slice(pre.length);
-    if (!inf.startsWith(pre) || rest.length < 3) continue;
     const r = IRREGULAR[rest];
-    if (r) return { past: pre + r[0], participle: pre + r[1].replace(/^ge/, ''), aux: r[2] === 's' ? 'sein' : 'haben' };
+    if (r) return { past: pre + r[0], participle: pre + r[1].replace(/^ge/, ''), aux: r[2] === 's' && !MAKES_HABEN.has(pre) ? 'sein' : 'haben' };
+    // Two prefixes: missverstehen, überbewerten.
+    const inner = attachedPrefix(rest);
+    if (inner && IRREGULAR[rest.slice(inner.length)]) {
+      const b = base(rest)!;
+      return { past: pre + b.past, participle: pre + b.participle, aux: 'haben' };
+    }
   }
   if (!isInfinitive(inf)) return null;
-  return regular(inf, INSEPARABLE.some((pre) => inf.startsWith(pre) && inf.length - pre.length >= 4));
+  return regular(inf, !!pre);
+}
+
+/** Roots that begin with a vowel (aus-arbeiten, an-erkennen); others are part of the word (ein-igen). */
+const VOWEL_ROOT = /^(arbeiten|atmen|achten|ändern|eignen|ehren|essen|erkennen|erziehen|erhalten|enthalten|üben|ordnen|ölen)$/;
+/** hängen with an object is regular: hängte auf, aufgehängt. */
+const HUNG = new Set(['aufhängen', 'anhängen', 'umhängen', 'einhängen']);
+
+/** The separable prefix of a verb (auf-stehen, zurück-kehren), or ''. */
+function detachedPrefix(inf: string): string {
+  if (DETACHED[inf]) return DETACHED[inf];
+  if (ATTACHED[inf] || SIMPLE.has(inf) || IRREGULAR[inf] || /^(über(?!ein)|unter|hinter|wider)/.test(inf)) return '';
+  // Real verbs start with a possible syllable: "ein" + "igen" or "an" + "tworten" do not count.
+  return SEPARABLE.find((p) => {
+    const rest = inf.slice(p.length);
+    return inf.startsWith(p) && (rest === 'tun' || rest === 'sein' || VOWEL_ROOT.test(rest) || (rest.length >= 4 && isInfinitive(rest) && !SIMPLE.has(inf) && /^(sch[lmnrw]?|sp[lr]?|st[r]?|[bfgkp][lr]|[dt]r|kn|gn|pf[l]?|qu|zw|[a-zäöü])[aeiouäöüy]/.test(rest) && !/^(igen|chen|keln|cken|ssen)$/.test(rest)));
+  }) ?? '';
 }
 
 /** The forms of a German verb given as an infinitive; null if it does not look like one. */
@@ -118,14 +185,11 @@ export function verbForms(infinitive: string): VerbForms | null {
 
 function forms(inf: string): VerbForms | null {
   if (!isInfinitive(inf)) return null;
-  if (IRREGULAR[inf]) return { infinitive: inf, ...base(inf)! };
-  for (const pre of SEPARABLE) {
-    const rest = inf.slice(pre.length);
-    if (!inf.startsWith(pre) || rest.length < 3 || !isInfinitive(rest)) continue;
-    // Only known roots: "antworten" is not an- + "tworten".
-    const known = !!IRREGULAR[rest] || REGULAR_ROOTS.has(rest) || INSEPARABLE.some((i) => rest.startsWith(i) && !!IRREGULAR[rest.slice(i.length)]);
-    const r = known ? base(rest) : null;
-    if (r) return { infinitive: inf, past: `${r.past} ${pre}`, participle: pre + r.participle, aux: r.aux, prefix: pre };
+  const pre = detachedPrefix(inf);
+  if (pre) {
+    const root = inf.slice(pre.length);
+    const r = HUNG.has(inf) ? regular(root, false) : base(root);
+    if (r) return { infinitive: inf, past: `${r.past} ${pre}`, participle: pre + r.participle, aux: WITH_SEIN.has(root) ? 'sein' : r.aux, prefix: pre };
   }
   const r = base(inf);
   return r && { infinitive: inf, ...r };
@@ -238,7 +302,8 @@ const PRESENT_CHANGE: Record<string, [string, string]> = Object.fromEntries(
   |schlafen schläfst schläft|tragen trägst trägt|fallen fällst fällt|halten hältst hält|lassen lässt lässt
   |laufen läufst läuft|waschen wäschst wäscht|wachsen wächst wächst|schlagen schlägst schlägt|graben gräbst gräbt
   |laden lädst lädt|braten brätst brät|raten rätst rät|blasen bläst bläst|fangen fängst fängt|backen bäckst bäckt
-  |stoßen stößt stößt`
+  |stoßen stößt stößt|bergen birgst birgt|saufen säufst säuft|erschrecken erschrickst erschrickt|bersten birst birst
+  |fechten fichtst ficht|flechten flichtst flicht|schelten schiltst schilt|schwellen schwillst schwillt|gebären gebierst gebiert`
     .split('|')
     .map((l) => l.trim().split(/\s+/))
     .map(([inf, du, er]) => [inf!, [du!, er!]]),
@@ -250,7 +315,7 @@ function present(root: string): string[] {
   let change = PRESENT_CHANGE[root];
   if (!change) {
     const pre = INSEPARABLE.find((p) => root.startsWith(p) && PRESENT_CHANGE[root.slice(p.length)]);
-    if (pre) change = PRESENT_CHANGE[root.slice(pre.length)]!.map((x) => pre + x) as [string, string];
+    if (pre && !REGULAR_ANYWAY.test(root)) change = PRESENT_CHANGE[root.slice(pre.length)]!.map((x) => pre + x) as [string, string];
   }
   let forms: string[];
   if (root.endsWith('eln')) {
@@ -261,7 +326,7 @@ function present(root: string): string[] {
     forms = [`${st}e`, `${st}st`, `${st}t`, root, `${st}t`, root];
   } else {
     const st = root.slice(0, -2);
-    const e = /[td]$/.test(st) || /[^lrmnh][mn]$/.test(st) ? 'e' : '';
+    const e = needsE(st) ? 'e' : '';
     const du = e ? 'est' : /(s|ß|z|x)$/.test(st) ? 't' : 'st';
     forms = [`${st}e`, st + du, `${st}${e}t`, root, `${st}${e}t`, root];
   }
@@ -301,4 +366,57 @@ export function tenses(v: VerbForms): Tenses {
     pastPerfect: auxPast.map((a) => `${a} ${v.participle}`),
     future: will.map((w) => `${w} ${v.infinitive}`),
   };
+}
+
+/** Commands: du, ihr, Sie ("steh auf!", "steht auf!", "stehen Sie auf!"); null for modal verbs. */
+export function imperative(v: VerbForms): string[] | null {
+  const pre = v.prefix ? ` ${v.prefix}` : '';
+  const root = v.prefix ? v.infinitive.slice(v.prefix.length) : v.infinitive;
+  if (/^(können|müssen|sollen|wollen|dürfen|mögen)$/.test(root)) return null;
+  if (root === 'sein') return ['sei', 'seid', 'seien Sie'].map((x) => `${x}${pre}!`);
+  const now = present(root);
+  const stem = root.replace(/e?n$/, '');
+  let du = root === 'werden' ? 'werde' : root === 'wissen' ? 'wisse' : root.endsWith('eln') ? now[0]! : root.endsWith('ern') || needsE(stem) || /[^e]ig$/.test(stem) ? now[0]! : stem;
+  // e → i stays in the command (gib, nimm, lies); a → ä does not (fahr, lauf).
+  const attached = attachedPrefix(root);
+  const change = PRESENT_CHANGE[root] ?? PRESENT_CHANGE[root.slice(attached.length)];
+  const er = change?.[1] ?? '';
+  if (er && /i/.test(er) && !/[äöü]/.test(er)) du = (PRESENT_CHANGE[root] ? '' : attached) + (/^(tritt|birst|ficht|flicht|schilt|gilt)$/.test(er) ? er : er.replace(/t$/, ''));
+  return [`${du}${pre}!`, `${now[4]}${pre}!`, `${root} Sie${pre}!`];
+}
+
+// ------------------------------------------------------------------ adjectives
+
+const COMPARE: Record<string, [string, string]> = {
+  gut: ['besser', 'besten'], viel: ['mehr', 'meisten'], gern: ['lieber', 'liebsten'], hoch: ['höher', 'höchsten'], nah: ['näher', 'nächsten'], nahe: ['näher', 'nächsten'], groß: ['größer', 'größten'], früh: ['früher', 'frühesten'],
+};
+const UMLAUT = new Set('alt arm dumm gesund grob hart jung kalt klug krank kurz lang rot scharf schwach schwarz stark warm'.split(' '));
+/** Adjectives that are compared. Others are left out: "toter" or "täglicher" would be wrong. */
+const COMPARABLE = new Set(
+  ('alt neu jung groß klein lang kurz hoch tief breit schmal eng weit nah nahe dick dünn schlank schwer leicht hart weich fest locker dicht heiß kalt warm kühl nass trocken feucht hell dunkel laut leise still ruhig ' +
+   'schnell langsam früh spät gut schlecht böse schlimm schön hübsch hässlich süß sauer bitter salzig scharf lecker frisch fett mager reich arm teuer billig günstig wertvoll klug dumm schlau intelligent weise ' +
+   'stark schwach gesund krank müde wach fit fleißig faul nett freundlich unfreundlich höflich unhöflich frech brav lieb treu ehrlich mutig feige vorsichtig stolz streng gerecht fair grausam brutal lustig ' +
+   'witzig komisch seltsam merkwürdig langweilig interessant spannend aufregend wichtig unwichtig richtig einfach schwierig kompliziert klar deutlich genau sicher unsicher gefährlich harmlos glücklich ' +
+   'unglücklich froh fröhlich traurig wütend zornig ängstlich nervös entspannt zufrieden unzufrieden einsam eifersüchtig neugierig hungrig durstig satt bequem gemütlich praktisch nützlich angenehm unangenehm ' +
+   'sauber schmutzig dreckig ordentlich voll leer modern altmodisch berühmt bekannt beliebt erfolgreich selten häufig flach steil glatt rau krumm schief spitz stumpf blass bunt rot schwarz weiß blau grün ' +
+   'grau gelb braun elegant schick attraktiv sympathisch zuverlässig geduldig ungeduldig aufmerksam großzügig geizig ernst ernsthaft romantisch stabil nüchtern schüchtern albern offen ehrgeizig ' +
+   'freiwillig_ frei nötig notwendig normal natürlich gewöhnlich üblich typisch schrecklich furchtbar wunderbar herrlich köstlich zart grob fein edel mächtig heftig tapfer geschickt ungeschickt ' +
+   'begabt gebildet erfahren wild zahm träge aktiv positiv negativ kreativ passend geeignet effektiv effizient flexibel dankbar bescheiden arrogant egoistisch verrückt blöd doof toll cool heiter windig ' +
+   'sonnig neblig nebelig wolkig schattig gern viel gesprächig vernünftig fähig schädlich giftig lebhaft munter reif roh zäh eilig dringend persönlich öffentlich privat groß günstig sparsam gründlich schlicht ' +
+   'zärtlich liebevoll herzlich warmherzig peinlich ärgerlich enttäuschend anstrengend beeindruckend überzeugend realistisch pünktlich unordentlich ungesund bitter lästig sinnvoll hilfreich optimistisch ' +
+   'pessimistisch empfindlich zerbrechlich kostbar knusprig saftig kräftig stolz').split(' '),
+);
+
+/** "schön" → schöner, am schönsten; null when the adjective is not (known to be) compared. */
+export function comparison(adjective: string): { more: string; most: string } | null {
+  const a = adjective.trim();
+  if (!/^[a-zäöüß]{2,}$/.test(a)) return null;
+  const own = COMPARE[a];
+  if (own) return { more: own[0], most: `am ${own[1]}` };
+  if (!COMPARABLE.has(a) && !/.(sam|haft)$/.test(a)) return null;
+  const st = UMLAUT.has(a) ? a.replace(/au|[aou]/, (v) => ({ a: 'ä', o: 'ö', u: 'ü', au: 'au' })[v]!) : a;
+  // dunkel → dunkler, teuer → teurer, leise → leiser.
+  const more = /el$/.test(st) ? `${st.slice(0, -2)}ler` : /(eu|au)er$/.test(st) ? `${st.slice(0, -2)}rer` : st.endsWith('e') ? `${st}r` : `${st}er`;
+  const most = st.endsWith('e') ? `${st}sten` : /(end|isch|igt|ert)$/.test(st) ? `${st}sten` : /([dtsßxz]|sch|[^aeio]eu|[^aeio]au)$/.test(st) ? `${st}esten` : `${st}sten`;
+  return { more, most: `am ${most}` };
 }

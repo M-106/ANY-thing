@@ -15,6 +15,11 @@
   .card-content :global(.big) { font-size: clamp(1.75rem, 6vw, 2.25rem); font-weight: 550; line-height: 1.3; }
   .card-content :global(.muted) { color: var(--text-muted); font-size: 1.0625rem; }
   .card-content :global(p) { margin: .6em 0 0; font-size: 1.0625rem; }
+  /* Word details (plural, tenses …): several lines, smaller and left-aligned. */
+  .card-content :global(p:not(.muted):has(br)) {
+    width: fit-content; max-width: 34rem; margin-inline: auto; padding: .6em .9em; text-align: start; font-size: .9375rem; line-height: 1.6;
+    background: var(--surface-2); border-radius: var(--radius-m);
+  }
   .card-content :global(hr) {
     border: 0; height: 1px; margin: 1.4rem auto; width: min(320px, 70%);
     background: linear-gradient(90deg, transparent, var(--border), transparent);

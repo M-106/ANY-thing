@@ -72,6 +72,27 @@ test('empty text cannot be saved', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Read it' })).toBeDisabled();
 });
 
+test('cards get word details, also cards that exist already', async ({ page, request }) => {
+  const dict = await request.get('./dict/zh-de-1.json');
+  test.skip(!(dict.headers()['content-type'] ?? '').includes('json'), 'needs the dictionary (pnpm dict)');
+  const errors = trackErrors(page);
+  await createProject(page, 'Details', 'language');
+  const id = projectId(page);
+  await page.goto(`./#/p/${id}/add`);
+  await page.locator('#f-f_term').fill('Kind');
+  await expect(page.locator('#f-f_expl')).toHaveValue(/Noun\nSingular: das Kind\nPlural: die Kinder/, { timeout: 30_000 });
+  await expect(page.locator('#f-f_trans')).toHaveValue('孩子');
+  // A card without details (as made by earlier versions) with a note of the user.
+  await page.locator('#f-f_expl').fill('my hook');
+  await page.getByRole('button', { name: /^Add\b/ }).last().click();
+  await page.getByRole('button', { name: 'Done, back to the overview' }).click();
+  await page.getByRole('button', { name: 'Add word details' }).click();
+  await expect(page.getByText('Word details added to 1 word')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('link', { name: /Kind/ }).first().click();
+  await expect(page.locator('#f-f_expl')).toHaveValue(/Plural: die Kinder[\s\S]*my hook$/);
+  expect(errors).toEqual([]);
+});
+
 test('adding a word fills in the translation by itself', async ({ page }) => {
   const errors = trackErrors(page);
   await createProject(page, 'Wörter', 'language');

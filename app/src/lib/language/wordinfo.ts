@@ -13,6 +13,8 @@ export interface WordInfo {
   pron: string;
   pos: string;
   examples: string[];
+  /** Plural, tenses, comparison … one line each (languages without built-in rules). */
+  forms: string[];
 }
 
 const LANG_NAMES: Record<string, string> = { zh: 'Chinese (Mandarin, simplified characters)', de: 'German', en: 'English', es: 'Spanish', fr: 'French', it: 'Italian', ja: 'Japanese', ko: 'Korean', pt: 'Portuguese', ru: 'Russian', tr: 'Turkish', ar: 'Arabic', pl: 'Polish', nl: 'Dutch', vi: 'Vietnamese', th: 'Thai' };
@@ -72,7 +74,7 @@ export async function translateQuick(text: string, from: string, to: string): Pr
 
 // ------------------------------------------------------------------ AI
 
-const cacheKey = (word: string, lang: string, userLang: string) => `wordinfo:${base(lang)}>${base(userLang)}:${word.trim().toLowerCase()}`;
+const cacheKey = (word: string, lang: string, userLang: string) => `wordinfo2:${base(lang)}>${base(userLang)}:${word.trim().toLowerCase()}`;
 
 /** Tolerant reading of the model's JSON (code fences, text around it). */
 export function parseWordInfos(text: string): Record<string, WordInfo> {
@@ -98,10 +100,14 @@ export function parseWordInfos(text: string): Record<string, WordInfo> {
       pron: str(r.pron),
       pos: str(r.pos),
       examples: Array.isArray(r.examples) ? r.examples.map(str).filter(Boolean).slice(0, 2) : [],
+      forms: Array.isArray(r.forms) ? r.forms.map(str).filter(Boolean).slice(0, 8) : [],
     };
   }
   return out;
 }
+
+/** German and English forms are made by rules on the device (wordforms.ts); Chinese words have none. */
+const ownRules = (lang: string) => /^(de|en|zh)$/.test(base(lang));
 
 export function wordPrompt(words: string[], lang: string, userLang: string, sentence = ''): string {
   const target = name(lang);
@@ -110,10 +116,11 @@ export function wordPrompt(words: string[], lang: string, userLang: string, sent
     `You are a precise bilingual dictionary for a learner of ${target} whose language is ${user}.`,
     `For each ${target} word give: "meaning" (short ${user} translation, the 1–3 most common meanings, comma-separated; for nouns in German include the article, e.g. "der Hund"),`,
     `"pron" (${base(lang) === 'zh' ? 'pinyin with tone marks' : base(lang) === 'ja' ? 'reading in hiragana and romaji' : 'pronunciation hint, or "" when spelling is enough'}),`,
+    ownRules(lang) ? '' : `"forms" (list of short lines "${user} label: ${target} forms"; nouns: article and plural; verbs: present, past, perfect and future; adjectives: comparative and superlative; otherwise []),`,
     `"pos" (word type in English: noun, verb, adjective, adverb, phrase …), "examples" (one short ${target} example sentence written as "sentence — ${user} translation").`,
     base(lang) === 'zh' || base(userLang) === 'zh' ? 'Use simplified Chinese characters only.' : '',
     sentence ? `The word appears in this sentence: ${sentence}` : '',
-    'Reply with JSON only, no code fences: [{"word": string, "meaning": string, "pron": string, "pos": string, "examples": [string]}]',
+    'Reply with JSON only, no code fences: [{"word": string, "meaning": string, "pron": string, "pos": string, "forms": [string], "examples": [string]}]',
     `Words: ${words.map((w) => JSON.stringify(w)).join(', ')}`,
   ]
     .filter(Boolean)
@@ -121,7 +128,7 @@ export function wordPrompt(words: string[], lang: string, userLang: string, sent
 }
 
 async function askAi(settings: AiSettings, words: string[], lang: string, userLang: string, sentence: string, signal?: AbortSignal): Promise<Record<string, WordInfo>> {
-  const res = await request(settings, { temperature: 0.1, max_tokens: Math.min(1024, 120 + 110 * words.length), messages: [{ role: 'user', content: wordPrompt(words, lang, userLang, sentence) }] }, signal);
+  const res = await request(settings, { temperature: 0.1, max_tokens: Math.min(1024, 120 + 180 * words.length), messages: [{ role: 'user', content: wordPrompt(words, lang, userLang, sentence) }] }, signal);
   const j = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   return parseWordInfos(j.choices?.[0]?.message?.content ?? '');
 }
@@ -154,8 +161,8 @@ export async function aiWordInfos(
     else todo.push(w);
   }
   onProgress?.(out.size);
-  for (let i = 0; i < todo.length; i += 8) {
-    const group = todo.slice(i, i + 8);
+  for (let i = 0; i < todo.length; i += 5) {
+    const group = todo.slice(i, i + 5);
     const r = await askAi(settings, group, lang, userLang, '', signal);
     for (const w of group) {
       const info = r[w.trim().toLowerCase()];

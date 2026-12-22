@@ -6,7 +6,7 @@ import worker, { checkBody, eventText, ThinkFilter } from '../../../../server/ai
 describe('AI word details', () => {
   it('reads the model reply, with or without code fences', () => {
     const r = parseWordInfos('```json\n[{"word":"Mariposa","meaning":"der Schmetterling","pron":"","pos":"noun","examples":["La mariposa vuela. — Der Schmetterling fliegt."]}]\n```');
-    expect(r.mariposa).toEqual({ meaning: 'der Schmetterling', pron: '', pos: 'noun', examples: ['La mariposa vuela. — Der Schmetterling fliegt.'] });
+    expect(r.mariposa).toEqual({ meaning: 'der Schmetterling', pron: '', pos: 'noun', examples: ['La mariposa vuela. — Der Schmetterling fliegt.'], forms: [] });
     expect(parseWordInfos('{"word":"chat","meaning":"Katze"}').chat?.meaning).toBe('Katze');
     expect(parseWordInfos('no json here')).toEqual({});
   });
@@ -16,6 +16,9 @@ describe('AI word details', () => {
     expect(p).toContain('pinyin with tone marks');
     expect(p).toContain('simplified Chinese');
     expect(wordPrompt(['gato'], 'es', 'de')).toContain('learner of Spanish whose language is German');
+    // Plural, tenses … come from the AI only where the app has no rules of its own.
+    expect(wordPrompt(['gato'], 'es', 'de')).toContain('"forms"');
+    expect(wordPrompt(['Katze'], 'de', 'zh-CN')).not.toContain('"forms" (list');
   });
 });
 

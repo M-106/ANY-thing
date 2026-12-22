@@ -43,6 +43,7 @@ Principles: your data in your files · free because nothing runs on a server · 
 | F-NOTE-12 | Math (KaTeX) | S | ○ |
 | F-NOTE-13 | Decks inside a project: study one, several or all; move, rename, delete (keep or delete cards) (reader texts can be in decks too) | M | ✅ |
 | F-NOTE-15 | Add word in a language project: the word or sentence typed in one language fills in the others (translation, pinyin, word type, examples) — a word from the offline dictionary, a sentence or other languages from the AI, else the browser translator; only empty or not yet changed fields are written | M | ✅ |
+| F-NOTE-16 | Word details on every language card, filled in automatically and editable: word type; German nouns with article, plural, genitive; German verbs with all tenses and commands; comparison of adjectives; English verb forms and plurals; Chinese measure words; other languages from the AI. *Add word details* fills them in for existing cards (one undo step, own notes are kept) | M | ✅ |
 | F-NOTE-14 | Add many at once: paste a list (dash, =, tab, "word 汉字"), words without meaning completed from the dictionary, doubles skipped, one undo step | M | ✅ |
 
 ## Review
@@ -130,7 +131,7 @@ Details in [storage.md](storage.md).
 | N-PERF-01 | Start (cached) to usable | < 1.5 s on a mid-range phone | ○ not measured |
 | N-PERF-02 | Open 20 000 cards / 200 000 reviews | < 1 s | ✅ 0.16 s (100 000 reviews) |
 | N-PERF-03 | Answer → next card | < 50 ms | ✅ ≈ 1.3 ms in the core |
-| N-PERF-04 | App download (gzip) | < 850 KB (800 KB until 0.5) | ✅ checked in CI |
+| N-PERF-04 | App download (gzip) | < 900 KB (800 KB until 0.5, then 850 KB) | ✅ checked in CI |
 | N-PERF-05 | Search 20 000 notes | < 100 ms | ○ |
 | N-REL-01 | A crash loses at most the last unsaved 2 s; answers are journaled first | | ✅ |
 | N-REL-02 | A broken file never crashes the app; it offers a backup | | ✅ |
