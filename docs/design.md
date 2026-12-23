@@ -44,7 +44,7 @@ Hash routes (work on GitHub Pages without rewrites): `#/` library · `#/new` · 
 
 ## Interaction
 
-- **Keys** (review): Space/Enter show answer, then Good or the suggested rating · 1–4 rate · U or Ctrl+Z undo · T typing on/off · R read aloud · Esc close.
+- **Keys** (review): Space/Enter show answer, then Good or the suggested rating · 1–4 rate · U or Ctrl+Z undo · T typing on/off · R read aloud (question, then answer; Shift+R the question again) · Esc close.
 - **Toasts** bottom centre (above the tab bar on phones), with *Undo* where possible.
 - **Errors** in plain words with a way out ("Couldn't open the project — restore a backup").
 - **Never a blank screen:** placeholders while loading, cached app shell offline.

@@ -81,6 +81,11 @@ export function bestVoice(lang: string): SpeechSynthesisVoice | null {
   return pick;
 }
 
+/** False when the device lists its voices and none speaks this language (it would stay silent). */
+export function hasVoice(lang: string): boolean {
+  return !!native() || !voices.length || !!bestVoice(lang);
+}
+
 // ------------------------------------------------------------------ playing
 
 /** Sentences of at most ~200 characters. */

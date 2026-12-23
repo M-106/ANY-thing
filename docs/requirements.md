@@ -53,7 +53,7 @@ Principles: your data in your files · free because nothing runs on a server · 
 | F-REV-01 | Show answer, then Again / Hard / Good / Easy with the next interval; keys 1–4, Space | M | ✅ |
 | F-REV-02 | FSRS with per-project retention, limits, steps, maximum interval ([scheduling.md](scheduling.md)) | M | ✅ |
 | F-REV-03 | Order: learning → reviews by overdueness → new cards, mixed | M | ✅ |
-| F-REV-04 | Text-to-speech per field language, auto-play option | M | ◐ no auto-play |
+| F-REV-04 | Text-to-speech on both sides of language cards, each in its field's language, auto-play option | M | ◐ no auto-play |
 | F-REV-05 | Type the answer with diff, case/punctuation tolerant, pinyin in any form | S | ✅ |
 | F-REV-06 | Swipe gestures and haptics on touch | S | ○ |
 | F-REV-07 | Session summary: cards, time, retention, streak | M | ◐ |

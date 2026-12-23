@@ -29,9 +29,9 @@ How to work with ANY-thing. The same help is inside the app under **Help** (in E
 | Good | 3 or Space | I knew it | the normal interval |
 | Easy | 4 | Too easy | much later |
 
-Each button shows the next interval, and rating a card brings the next one. Be honest: the schedule only works if the ratings match what you really remembered. Undo the last answer with **U** (or Ctrl+Z); **R** reads the card aloud.
+Each button shows the next interval, and rating a card brings the next one. Be honest: the schedule only works if the ratings match what you really remembered. Undo the last answer with **U** (or Ctrl+Z); **R** reads the question aloud, and the answer once it is shown (**Shift+R**: the question again).
 
-**Reading aloud** uses the best voice your device has (natural-sounding voices come with Edge, Chrome online and the speech settings of phones and computers). Long texts are read sentence by sentence; pressing the speaker again — it shows a square while it plays — stops at once, and so does leaving the screen. Speed: *Settings → Language tools → Reading aloud* (slow, normal, fast).
+**Reading aloud:** language cards have a speaker on both sides, for the question and for the answer, each in its own language. It uses the best voice your device has (natural-sounding voices come with Edge, Chrome online and the speech settings of phones and computers). Long texts are read sentence by sentence; pressing the speaker again — it shows a square while it plays — stops at once, and so does leaving the screen. Speed: *Settings → Language tools → Reading aloud* (slow, normal, fast).
 
 **Not ready to rate?** The arrow **→** (button or key) skips a card for now: it comes back later in the same session and nothing is saved. **←** goes back to the card before — to a skipped card, or it takes back the last rating.
 

@@ -2148,6 +2148,40 @@ fn field_map<'a>(nt: &'a NoteType, fields: &'a BTreeMap<String, String>) -> Fiel
         .collect()
 }
 
+/// What a side can read aloud: its `{{tts}}` tags, and every field it shows whose language
+/// is known. So both sides of a language card can be heard, also in projects whose
+/// templates only name one of them.
+fn spoken(
+    template: &str,
+    nt: &NoteType,
+    fields: &BTreeMap<String, String>,
+    mut tts: Vec<TtsDirective>,
+) -> Vec<TtsDirective> {
+    for f in &nt.fields {
+        let Some(lang) = f.lang.as_deref().filter(|l| !l.is_empty()) else {
+            continue;
+        };
+        // Romanisation (zh-Latn-pinyin) is for reading, not for speaking.
+        if lang.to_ascii_lowercase().contains("-latn") {
+            continue;
+        }
+        let shown = [
+            format!("{{{{{}}}}}", f.name),
+            format!("{{{{ruby:{}|", f.name),
+        ]
+        .iter()
+        .any(|tag| template.contains(tag.as_str()));
+        let text = strip_html(fields.get(&f.id).map_or("", String::as_str));
+        if shown && !text.is_empty() && !tts.iter().any(|t| t.text == text) {
+            tts.push(TtsDirective {
+                lang: lang.to_owned(),
+                text,
+            });
+        }
+    }
+    tts
+}
+
 fn render_template(
     card_id: &str,
     tpl: &Template,
@@ -2162,8 +2196,8 @@ fn render_template(
         template_name: tpl.name.clone(),
         front: sanitize_html(&front.html),
         back: sanitize_html(&back.html),
-        tts_front: front.tts,
-        tts_back: back.tts,
+        tts_front: spoken(&tpl.front, nt, fields, front.tts),
+        tts_back: spoken(&tpl.back, nt, fields, back.tts),
         type_answer: type_target(tpl, nt, fields).map(|t| t.spec),
     }
 }
@@ -2336,9 +2370,18 @@ mod tests {
         let fwd = s.render(&a.ids[1]).unwrap();
         assert!(fwd.front.contains("Hund"));
         assert!(fwd.back.contains("<rt>gǒu</rt>"), "{}", fwd.back);
-        assert_eq!(fwd.tts_back[0].lang, "zh-CN");
         let rev = s.render(&a.ids[2]).unwrap();
         assert!(rev.front.contains('狗'));
+        // Both sides can be read aloud, each once and in its own language (no pinyin).
+        let said = |t: &[TtsDirective]| {
+            t.iter()
+                .map(|d| format!("{} {}", d.lang, d.text))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(said(&fwd.tts_front), ["de Hund"]);
+        assert_eq!(said(&fwd.tts_back), ["zh-CN 狗"]);
+        assert_eq!(said(&rev.tts_front), ["zh-CN 狗"]);
+        assert_eq!(said(&rev.tts_back), ["de Hund"]);
     }
 
     #[test]

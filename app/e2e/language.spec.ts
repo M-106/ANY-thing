@@ -165,3 +165,43 @@ test('several words, single characters and whole sentences can be saved from a t
   await expect(page.getByRole('button', { name: /^学习汉语/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^我每天早上七点起床，然后去图书馆学习汉语。/ })).toBeVisible();
 });
+
+test('both sides of a language card can be read aloud', async ({ page }) => {
+  // Records what would be spoken instead of making a sound.
+  await page.addInitScript(() => {
+    const said: string[] = [];
+    (window as unknown as { said: string[] }).said = said;
+    SpeechSynthesis.prototype.getVoices = () => [];
+    SpeechSynthesis.prototype.speak = (u) => {
+      said.push(`${u.lang} ${u.text}`);
+      setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 50);
+    };
+  });
+  const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said.splice(0));
+  await createProject(page, 'Hören', 'language');
+  const id = projectId(page);
+  await page.goto(`./#/p/${id}/add/many`);
+  await page.getByRole('textbox', { name: 'Add many at once' }).fill('Fenster = 窗户 = chuāng hu');
+  await page.getByRole('button', { name: 'Add 1' }).click();
+  // Adding leads back to the project page.
+  await expect(page).toHaveURL(/#\/p\/\w+$/);
+  await page.goto(`./#/p/${id}/review`);
+  const front = page.getByRole('button', { name: /Read the question aloud/ });
+  const back = page.getByRole('button', { name: 'Read the answer aloud (R)' });
+  await expect(front).toBeVisible();
+  await expect(back).toHaveCount(0);
+  await front.click();
+  const question = (await said())[0]!;
+  // The speaker does not turn the card over.
+  await expect(back).toHaveCount(0);
+  await page.getByRole('button', { name: /Show answer/ }).click();
+  await back.click();
+  const answer = (await said())[0]!;
+  expect([question, answer].sort()).toEqual(['de Fenster', 'zh-CN 窗户']);
+  // Keys: R the answer, Shift+R the question.
+  await expect.poll(() => back.locator('rect').count()).toBe(0);
+  await page.keyboard.press('r');
+  expect(await said()).toEqual([answer]);
+  await page.keyboard.press('Shift+R');
+  expect(await said()).toEqual([question]);
+});

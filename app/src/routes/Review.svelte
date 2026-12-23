@@ -17,7 +17,7 @@
   import type { AnswerCheck, Outcome, Queue, Rating, RenderedCard, TtsDirective } from '../lib/bridge/types';
   import { answer, current, saveNow, undo } from '../lib/stores/project.svelte';
   import { prefs, savePrefs } from '../lib/stores/prefs.svelte';
-  import { canSpeak, speak, speech, stopSpeaking } from '../lib/language/speech.svelte';
+  import { canSpeak, hasVoice, speak, speech, stopSpeaking } from '../lib/language/speech.svelte';
   import Square from '@lucide/svelte/icons/square';
   import { onDestroy } from 'svelte';
   onDestroy(stopSpeaking);
@@ -42,7 +42,9 @@
       readOnlyTitle: 'Read-only here',
       readOnlyText: 'This project is open in another tab or window (or was made with a newer ANY-thing). Study there, or close it there and reload this page.',
       backToProject: 'Back to project',
-      playAudio: 'Play audio (R)',
+      hearFront: (key: string) => `Read the question aloud (${key})`,
+      hearBack: 'Read the answer aloud (R)',
+      noVoice: 'This device has no voice for this language. You can add one in the speech settings of your device, or use Edge or Chrome.',
       yourAnswerField: (field: string) => `Your answer: ${field}`,
       typeThe: (field: string) => `Type the ${field.toLowerCase()}…`,
       pinyinHint: 'Characters or pinyin — with tone marks, numbers (ni3 hao3) or none.',
@@ -84,7 +86,9 @@
       readOnlyTitle: 'Hier nur lesbar',
       readOnlyText: 'Dieses Projekt ist in einem anderen Tab oder Fenster geöffnet (oder wurde mit einer neueren ANY-thing-Version erstellt). Lerne dort, oder schließe es dort und lade diese Seite neu.',
       backToProject: 'Zurück zum Projekt',
-      playAudio: 'Audio abspielen (R)',
+      hearFront: (key) => `Frage vorlesen (${key === 'Shift+R' ? 'Umschalt+R' : key})`,
+      hearBack: 'Antwort vorlesen (R)',
+      noVoice: 'Auf diesem Gerät gibt es keine Stimme für diese Sprache. Du kannst sie in den Spracheinstellungen des Geräts hinzufügen oder Edge oder Chrome benutzen.',
       yourAnswerField: (field) => `Deine Antwort: ${field}`,
       typeThe: (field) => `${field} eintippen …`,
       pinyinHint: 'Schriftzeichen oder Pinyin – mit Tonzeichen, Ziffern (ni3 hao3) oder ohne.',
@@ -126,7 +130,9 @@
       readOnlyTitle: '此处为只读',
       readOnlyText: '此项目已在另一个标签页或窗口中打开（或由更新版本的 ANY-thing 创建）。请在那里学习，或在那里关闭后重新加载此页面。',
       backToProject: '返回项目',
-      playAudio: '播放音频 (R)',
+      hearFront: (key) => `朗读问题 (${key})`,
+      hearBack: '朗读答案 (R)',
+      noVoice: '此设备没有这种语言的语音。你可以在设备的语音设置中添加，或使用 Edge 或 Chrome 浏览器。',
       yourAnswerField: (field) => `你的答案：${field}`,
       typeThe: (field) => `输入${field}…`,
       pinyinHint: '汉字或拼音均可——带声调符号、数字 (ni3 hao3) 或不带声调。',
@@ -225,7 +231,7 @@
     revealed = false;
     typed = '';
     check = null;
-    if (speech.key === 'card') stopSpeaking(); // the next card: the old one stops talking
+    stopSpeaking(); // the next card: the old one stops talking
     card = rendered;
     outcomes = previews;
     shownAt = performance.now();
@@ -355,9 +361,16 @@
     go(`/p/${id}`);
   }
 
-  function playTts(list: TtsDirective[]) {
-    if (speech.key === 'card') return stopSpeaking();
-    list.forEach((d, i) => speak(d.text, d.lang, { queue: i > 0, key: 'card' }));
+  /** Reads one side of the card aloud; again while it plays: stop. */
+  function playSide(side: 'front' | 'back') {
+    const list: TtsDirective[] = (side === 'front' ? card?.ttsFront : card?.ttsBack) ?? [];
+    if (speech.key === side) return stopSpeaking();
+    if (list.length && !list.some((d) => hasVoice(d.lang))) {
+      toast(m.t.noVoice);
+      return;
+    }
+    // "Hund / Köter": a pause instead of "slash".
+    list.forEach((d, i) => speak(d.text.replace(/\s+\/\s+/g, ', '), d.lang, { queue: i > 0, key: side }));
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -378,12 +391,12 @@
       } else void rate(check?.suggested ?? 3);
       return;
     }
-    if (e.key.toLowerCase() === 'r' && canSpeak) playTts(revealed ? [...card.ttsFront, ...card.ttsBack] : card.ttsFront);
+    // R: the side in question — first the question, then the answer (Shift+R: the question again).
+    if (e.key.toLowerCase() === 'r' && canSpeak) playSide(revealed && !e.shiftKey && card.ttsBack.length ? 'back' : 'front');
     if (revealed && ['1', '2', '3', '4'].includes(e.key)) void rate(Number(e.key) as Rating);
   }
 
   const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
-  const tts = $derived(card ? (revealed ? [...card.ttsFront, ...card.ttsBack] : card.ttsFront) : []);
   const backOnly = $derived(card ? card.back.replace(card.front, '') : '');
 </script>
 
@@ -412,12 +425,14 @@
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <article class="card" onclick={reveal} class:revealed>
-          {#if tts.length && canSpeak}
-            <span class="speak">
-              <IconButton label={m.t.playAudio} onclick={(e) => { e.stopPropagation(); playTts(tts); }}>{#if speech.key === 'card'}<Square size={18} />{:else}<Volume2 size={20} />{/if}</IconButton>
-            </span>
-          {/if}
-          <CardView html={card.front} />
+          <div class="side">
+            {#if card.ttsFront.length && canSpeak}
+              <span class="speak">
+                <IconButton label={m.t.hearFront(revealed && card.ttsBack.length ? 'Shift+R' : 'R')} onclick={(e) => { e.stopPropagation(); playSide('front'); }}>{#if speech.key === 'front'}<Square size={18} />{:else}<Volume2 size={20} />{/if}</IconButton>
+              </span>
+            {/if}
+            <CardView html={card.front} />
+          </div>
           {#if typeMode && card.typeAnswer && !revealed}
             <div class="type">
               <input
@@ -453,7 +468,14 @@
                   {/if}
                 </div>
               {/if}
-              <CardView html={backOnly} lang={backLang} />
+              <div class="side back">
+                {#if card.ttsBack.length && canSpeak}
+                  <span class="speak">
+                    <IconButton label={m.t.hearBack} onclick={(e) => { e.stopPropagation(); playSide('back'); }}>{#if speech.key === 'back'}<Square size={18} />{:else}<Volume2 size={20} />{/if}</IconButton>
+                  </span>
+                {/if}
+                <CardView html={backOnly} lang={backLang} />
+              </div>
             </div>
           {/if}
         </article>
@@ -524,7 +546,11 @@
   }
   .card.revealed { cursor: default; }
   @media (max-width: 560px) { .card { padding: var(--space-6) var(--space-4); border-radius: var(--radius-l); } }
-  .speak { position: absolute; top: var(--space-3); right: var(--space-3); color: var(--text-muted); }
+  /* Each side has its own speaker beside its word; long words keep clear of it. */
+  .side { position: relative; }
+  .side :global(.big) { padding-inline: 44px; }
+  .speak { position: absolute; top: 0; right: 0; color: var(--text-muted); z-index: 1; }
+  .side.back .speak { top: 1.4rem; }
   .answer { animation: expand var(--dur) var(--ease-out); }
   .top :global(.icon-btn.on) { color: var(--accent-500); background: color-mix(in srgb, var(--accent-500) 14%, transparent); }
   .type { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); margin-top: var(--space-6); }
